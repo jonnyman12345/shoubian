@@ -4,7 +4,7 @@ import UniformTypeIdentifiers
 import PDFKit
 
 enum Tool: String, CaseIterable, Identifiable {
-    case home, ofd, images
+    case home, ofd, images, idphoto
     var id: String { rawValue }
 }
 
@@ -12,7 +12,7 @@ struct RecentItem: Codable, Identifiable, Equatable {
     var id = UUID()
     var path: String
     var name: String
-    var tool: String   // "ofd" | "pdf"
+    var tool: String   // "ofd" | "pdf" | "idphoto"
     var date: Date
     var detail: String
 }
@@ -171,9 +171,10 @@ final class AppState: ObservableObject {
 
     let ofd = OFDStore()
     let images = ImagesStore()
+    let idphoto = IDPhotoStore()
 
     var version: String {
-        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.1.0"
+        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.2.0"
     }
 
     func addRecent(path: String, name: String, tool: String, detail: String) {
@@ -194,6 +195,22 @@ final class AppState: ObservableObject {
     func openImages(_ urls: [URL]) {
         tool = .images
         images.add(urls: urls)
+    }
+
+    func openIDPhoto(_ url: URL) {
+        tool = .idphoto
+        idphoto.load(url: url)
+    }
+
+    func chooseIDPhoto() {
+        let p = NSOpenPanel()
+        p.allowedContentTypes = [.image]
+        p.allowsOtherFileTypes = true
+        p.allowsMultipleSelection = false
+        p.title = "选择正面照片"
+        if p.runModal() == .OK, let u = p.url {
+            openIDPhoto(u)
+        }
     }
 
     func chooseOFD() {
@@ -222,6 +239,11 @@ final class AppState: ObservableObject {
         guard !urls.isEmpty else { return }
         if let ofdURL = urls.first(where: { $0.pathExtension.lowercased() == "ofd" }) {
             openOFD(ofdURL)
+            return
+        }
+        // 在证件照页拖入图片：替换当前用于制作证件照的照片
+        if tool == .idphoto, let img = urls.first(where: { isImageURL($0) }) {
+            openIDPhoto(img)
             return
         }
         let imgs = urls.filter { isImageURL($0) || isDirectory($0) }

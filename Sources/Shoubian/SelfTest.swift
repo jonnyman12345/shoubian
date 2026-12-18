@@ -3,6 +3,33 @@ import AppKit
 import PDFKit
 
 enum SelfTest {
+    /// CLI: --idphoto-preview <input image> <output jpg> — renders the ID-photo pipeline for visual checks.
+    @MainActor
+    static func idphotoPreview(input: String, output: String) -> Int32 {
+        let store = IDPhotoStore()
+        store.format = .jpg
+        store.background = .blue
+        store.spec = IDPhotoSpec.all[0]
+        guard let cg = IDPhotoProcessor.loadCGImage(url: URL(fileURLWithPath: input), maxPixel: 2000) else {
+            print("IDPHOTO FAIL load \(input)")
+            return 1
+        }
+        store.sourceImage = cg
+        let face = IDPhotoProcessor.detectFace(in: cg)
+        store.faceBox = face
+        store.cutoutImage = IDPhotoProcessor.makeCutout(of: cg)
+        store.outputDir = URL(fileURLWithPath: (output as NSString).deletingLastPathComponent)
+        store.outputName = (output as NSString).lastPathComponent
+        try? FileManager.default.removeItem(atPath: output)
+        print("IDPHOTO face=\(face == nil ? "none" : "detected") cutout=\(store.cutoutImage == nil ? "no" : "yes")")
+        if store.export(), let u = store.lastOutput {
+            print("IDPHOTO OK \(u.path)")
+            return 0
+        }
+        print("IDPHOTO FAIL \(store.errorMessage ?? "export")")
+        return 1
+    }
+
     @MainActor
     static func run() -> Int32 {
         var ok = true
@@ -114,6 +141,60 @@ enum SelfTest {
         } else {
             ok = false
             print("SELFTEST FAIL store generate: \(store.errorMessage ?? "no output")")
+        }
+
+        // 4. ID photo (render → export with 300 DPI metadata)
+        let idStore = IDPhotoStore()
+        idStore.outputDir = FileManager.default.temporaryDirectory
+        idStore.revealAfter = false
+        idStore.format = .jpg
+        idStore.background = .blue
+        idStore.spec = IDPhotoSpec.all[0]
+        if let f = files.first, let cg = IDPhotoProcessor.loadCGImage(url: f, maxPixel: 1200) {
+            idStore.sourceImage = cg
+            let ps = idStore.spec.pixelSize
+            if let rendered = idStore.renderPhoto() {
+                print("SELFTEST idphoto render=\(rendered.width)x\(rendered.height) expect=\(Int(ps.width))x\(Int(ps.height))")
+                if rendered.width != Int(ps.width) || rendered.height != Int(ps.height) {
+                    ok = false
+                    print("SELFTEST FAIL idphoto render size")
+                }
+            } else {
+                ok = false
+                print("SELFTEST FAIL idphoto render nil")
+            }
+            idStore.outputName = "shoubian-idphoto-test"
+            if idStore.export(), let u = idStore.lastOutput,
+               let src = CGImageSourceCreateWithURL(u as CFURL, nil),
+               let props = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any] {
+                let dpiW = (props[kCGImagePropertyDPIWidth] as? Double) ?? 0
+                let pw = (props[kCGImagePropertyPixelWidth] as? Int) ?? 0
+                let ph = (props[kCGImagePropertyPixelHeight] as? Int) ?? 0
+                print("SELFTEST idphoto export=\(u.lastPathComponent) px=\(pw)x\(ph) dpi=\(Int(dpiW.rounded()))")
+                if abs(dpiW - 300) > 1 || pw != Int(ps.width) || ph != Int(ps.height) {
+                    ok = false
+                    print("SELFTEST FAIL idphoto export metadata")
+                }
+            } else {
+                ok = false
+                print("SELFTEST FAIL idphoto export: \(idStore.errorMessage ?? "no output")")
+            }
+        } else {
+            ok = false
+            print("SELFTEST FAIL idphoto source image")
+        }
+
+        // 5. Optional portrait pipeline check (face detect + Vision cutout) when a sample exists
+        let portrait = URL(fileURLWithPath: "/Users/jonny/projects/Shoubian/samples/idphoto/portrait.jpg")
+        if FileManager.default.fileExists(atPath: portrait.path),
+           let pcg = IDPhotoProcessor.loadCGImage(url: portrait, maxPixel: 1600) {
+            let face = IDPhotoProcessor.detectFace(in: pcg)
+            let cut = IDPhotoProcessor.makeCutout(of: pcg)
+            print("SELFTEST idphoto portrait face=\(face == nil ? "none" : "detected") cutout=\(cut == nil ? "failed" : "ok(\(cut!.width)x\(cut!.height))")")
+            if face == nil || cut == nil {
+                ok = false
+                print("SELFTEST FAIL idphoto portrait pipeline")
+            }
         }
 
         print(ok ? "SELFTEST PASS" : "SELFTEST FAIL")

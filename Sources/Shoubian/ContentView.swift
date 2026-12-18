@@ -15,6 +15,8 @@ struct ContentView: View {
                     OFDReaderView(store: app.ofd)
                 case .images:
                     ImagesToPDFView(store: app.images)
+                case .idphoto:
+                    IDPhotoView(store: app.idphoto)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -29,6 +31,11 @@ struct ContentView: View {
         .onReceive(NotificationCenter.default.publisher(for: .shoubianOpenURLs)) { note in
             if let urls = note.object as? [URL] {
                 app.handleDroppedURLs(urls)
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .shoubianOpenIDPhoto)) { note in
+            if let urls = note.object as? [URL], let u = urls.first {
+                app.openIDPhoto(u)
             }
         }
         .sheet(isPresented: $app.showAbout) {

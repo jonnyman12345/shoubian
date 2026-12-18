@@ -12,6 +12,7 @@ struct HomeView: View {
                     HStack(alignment: .top, spacing: 16) {
                         ofdCard
                         imagesCard
+                        idphotoCard
                     }
                     recentSection
                     upcomingSection
@@ -64,6 +65,19 @@ struct HomeView: View {
         )
     }
 
+    private var idphotoCard: some View {
+        ToolCard(
+            title: "证件照",
+            desc: "选择正面照片，自动抠图换底，按一寸 / 二寸等标准规格裁切保存。",
+            icon: "person.crop.rectangle",
+            iconColors: [Color(hex: 0x9B85FF), Color(hex: 0x6B4CE6)],
+            glow: Color(hex: 0x7C5CFF).opacity(0.10),
+            dropHint: "拖入正面照片",
+            buttonTitle: "选择照片…",
+            action: { app.chooseIDPhoto() }
+        )
+    }
+
     private var recentSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("最近使用")
@@ -73,7 +87,7 @@ struct HomeView: View {
                 .padding(.leading, 2)
             if app.recents.isEmpty {
                 HStack {
-                    Text("还没有最近使用的记录 —— 打开一个 OFD 或生成一个 PDF 就会出现在这里。")
+                    Text("还没有最近使用的记录 —— 打开一个 OFD、生成一个 PDF 或保存一张证件照就会出现在这里。")
                         .font(.system(size: 12))
                         .foregroundColor(Theme.faint)
                     Spacer()
@@ -103,17 +117,17 @@ struct HomeView: View {
             app.openRecent(r)
         } label: {
             HStack(spacing: 10) {
-                Image(systemName: r.tool == "ofd" ? "doc.text" : "photo.on.rectangle")
+                Image(systemName: recentIcon(r))
                     .font(.system(size: 13, weight: .medium))
-                    .foregroundColor(r.tool == "ofd" ? Color(hex: 0x0B6FE0) : Color(hex: 0x159957))
+                    .foregroundColor(recentTint(r))
                     .frame(width: 26, height: 26)
-                    .background(r.tool == "ofd" ? Color(hex: 0xEAF3FF) : Color(hex: 0xE9F7EF),
+                    .background(recentSoft(r),
                                 in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-                Text(r.name + (r.tool == "pdf" ? "" : ""))
+                Text(r.name)
                     .font(.system(size: 12.5, weight: .medium))
                     .foregroundColor(Color(hex: 0x2C2C2E))
                     .lineLimit(1)
-                Text(r.tool == "ofd" ? "OFD 阅读" : "图片转 PDF")
+                Text(recentToolName(r))
                     .font(.system(size: 10.5))
                     .foregroundColor(Color(hex: 0x7C7C82))
                     .padding(.horizontal, 7)
@@ -132,6 +146,38 @@ struct HomeView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+    }
+
+    private func recentIcon(_ r: RecentItem) -> String {
+        switch r.tool {
+        case "ofd": return "doc.text"
+        case "idphoto": return "person.crop.rectangle"
+        default: return "photo.on.rectangle"
+        }
+    }
+
+    private func recentTint(_ r: RecentItem) -> Color {
+        switch r.tool {
+        case "ofd": return Color(hex: 0x0B6FE0)
+        case "idphoto": return Color(hex: 0x6B4CE6)
+        default: return Color(hex: 0x159957)
+        }
+    }
+
+    private func recentSoft(_ r: RecentItem) -> Color {
+        switch r.tool {
+        case "ofd": return Color(hex: 0xEAF3FF)
+        case "idphoto": return Color(hex: 0xF1ECFF)
+        default: return Color(hex: 0xE9F7EF)
+        }
+    }
+
+    private func recentToolName(_ r: RecentItem) -> String {
+        switch r.tool {
+        case "ofd": return "OFD 阅读"
+        case "idphoto": return "证件照"
+        default: return "图片转 PDF"
+        }
     }
 
     private var upcomingSection: some View {

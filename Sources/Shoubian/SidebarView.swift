@@ -12,6 +12,7 @@ struct SidebarView: View {
                 navItem(.home, title: "全部工具", icon: "square.grid.2x2")
                 navItem(.ofd, title: "OFD 阅读", icon: "doc.text")
                 navItem(.images, title: "图片转 PDF", icon: "photo.on.rectangle")
+                navItem(.idphoto, title: "证件照", icon: "person.crop.rectangle")
 
                 sectionLabel("最近打开")
                 if app.recents.isEmpty {
@@ -121,7 +122,7 @@ struct SidebarView: View {
         } label: {
             HStack(spacing: 8) {
                 Circle()
-                    .fill(r.tool == "ofd" ? Color(hex: 0x3F8CFF) : Color(hex: 0x34A853))
+                    .fill(r.tool == "ofd" ? Color(hex: 0x3F8CFF) : (r.tool == "idphoto" ? Color(hex: 0x7C5CFF) : Color(hex: 0x34A853)))
                     .frame(width: 6, height: 6)
                 Text(r.name)
                     .font(.system(size: 12))

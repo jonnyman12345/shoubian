@@ -29,6 +29,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let code = MainActor.assumeIsolated { SelfTest.run() }
             exit(code)
         }
+        let args = CommandLine.arguments
+        if let i = args.firstIndex(of: "--idphoto-preview"), i + 2 < args.count {
+            let code = MainActor.assumeIsolated { SelfTest.idphotoPreview(input: args[i + 1], output: args[i + 2]) }
+            exit(code)
+        }
+        if let i = args.firstIndex(of: "--idphoto"), i + 1 < args.count {
+            let u = URL(fileURLWithPath: args[i + 1])
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+                NotificationCenter.default.post(name: .shoubianOpenIDPhoto, object: [u])
+            }
+        }
         let fileArgs = CommandLine.arguments.dropFirst().filter {
             !$0.hasPrefix("-") && FileManager.default.fileExists(atPath: $0)
         }
@@ -53,6 +64,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
 extension Notification.Name {
     static let shoubianOpenURLs = Notification.Name("shoubian.openURLs")
+    static let shoubianOpenIDPhoto = Notification.Name("shoubian.openIDPhoto")
 }
 
 struct WindowConfigurator: NSViewRepresentable {

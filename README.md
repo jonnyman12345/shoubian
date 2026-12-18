@@ -1,6 +1,6 @@
 # 手边
 
-macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。首批工具：**OFD 阅读 / 打印**、**图片转 PDF**。所有文件只在本机处理，不上传服务器。
+macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包含工具：**OFD 阅读 / 打印**、**图片转 PDF**、**证件照**。所有文件只在本机处理，不上传服务器。
 
 ![首页](docs/screenshots/home.png)
 
@@ -30,6 +30,23 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。首批
 
 ![图片转 PDF](docs/screenshots/images-to-pdf.png)
 
+### 证件照
+- 选择或拖入一张正面照片，自动分析：人脸检测、主体抠图
+- **自动抠图换底**：Vision 前景实例蒙版 + CoreImage 合成，可选 白底 / 蓝底 / 红底（保留原背景开关可关闭抠图）
+- **人脸自动构图**：按最大人脸自动缩放居中；右侧「缩放 / 左右 / 上下」滑块可微调，「自动对准」一键重置
+- **标准规格**（300 DPI 输出像素）：
+  - 一寸 25 × 35 mm（295 × 413 px）
+  - 小一寸 22 × 32 mm（260 × 378 px）
+  - 大一寸 33 × 48 mm（390 × 567 px）
+  - 二寸 35 × 49 mm（413 × 579 px）
+  - 小二寸 35 × 45 mm（413 × 531 px）
+  - 护照 / 签证 33 × 48 mm（390 × 567 px）
+  - 社保卡 26 × 32 mm（307 × 378 px）
+- 导出 JPG（质量 0.95）或 PNG，写入 300 DPI 元数据；文件名 / 保存位置可改，保存后可自动在访达中显示并记入最近使用
+- 未检测到人脸时自动退回到居中裁切，可用滑块手动定位
+
+![证件照](docs/screenshots/idphoto.png)
+
 ### 其他
 - 首页：工具卡片、最近使用（本地最多 12 条）、即将推出占位、隐私说明
 - 把 `.ofd` / 图片 / 文件夹拖进窗口自动切换到对应工具
@@ -38,7 +55,7 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。首批
 
 ## 技术栈
 
-- **应用**：SwiftUI + AppKit + PDFKit + CoreGraphics / ImageIO（Swift Package，`swift build -c release`）
+- **应用**：SwiftUI + AppKit + PDFKit + CoreGraphics / ImageIO + Vision（人脸检测 `VNDetectFaceRectanglesRequest`、主体抠图 `VNGenerateForegroundInstanceMaskRequest`）+ CoreImage（蒙版合成）
 - **OFD → PDF**：`ofdconverter/` 为独立 Java 21 工程，使用 [ofdrw-converter](https://github.com/ofdrw/ofdrw) 2.3.7（默认 iText 引擎）将 OFD 转成 PDF；打包时用 `jlink` 生成精简 JRE 与依赖一起内嵌进 `.app`
 - **打包**：`build.command`（Swift 构建 → Gradle 拉取/构建转换器 → jlink → 组装 .app → ad-hoc 签名 → DMG）
 
@@ -54,7 +71,7 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。首批
 ./build.command
 ```
 
-产物：`build/手边.app` 和 `~/Downloads/手边-0.1.0-arm64.dmg`（约 78 MB）。
+产物：`build/手边.app` 和 `~/Downloads/手边-0.2.0-arm64.dmg`（约 79 MB）。
 
 ## 自测
 
@@ -66,8 +83,18 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。首批
 1. 把 `samples/invoice.ofd` 用内置 JRE + ofdconverter 转成 PDF，校验页数
 2. 用 `samples/images/` 的 4 张测试图生成 PDF（A4、自动方向、旋转、每页 2 张）
 3. 驱动 `ImagesStore` 的添加图片 → 元数据/缩略图加载 → 生成 PDF 流程
+4. 证件照渲染与导出：校验输出像素尺寸与 JPG 的 300 DPI 元数据
+5. 可选：若 `samples/idphoto/portrait.jpg` 存在，校验人脸检测与 Vision 抠图是否成功
 
 > 仓库**不包含真实电子发票**（`samples/invoice.ofd` 已加入 `.gitignore`，因为发票含真实公司与个人信息）。运行自测前请把你自己的任意 `.ofd` 放到 `samples/invoice.ofd`。
+
+命令行验证证件照流水线（输出一张蓝底一寸 JPG 到 `/tmp`）：
+
+```bash
+"build/手边.app/Contents/MacOS/Shoubian" --idphoto-preview 你的照片.jpg /tmp/idphoto.jpg
+```
+
+也可直接以证件照模式打开指定照片：`Shoubian --idphoto 照片.jpg`。
 
 ## 目录结构
 
@@ -82,6 +109,8 @@ Sources/Shoubian/
   OFDReaderView.swift    OFD 阅读页
   PDFKitView.swift       PDFView 封装 + 缩放/旋转/翻页/打印控制
   ImagesToPDFView.swift  图片转 PDF 页
+  IDPhotoStore.swift     证件照：规格、抠图/人脸检测、渲染、导出
+  IDPhotoView.swift      证件照页
   Components.swift / Theme.swift
   SelfTest.swift         --selftest
 ofdconverter/            Java 21 + Gradle：OFD→PDF 转换器（local.shoubian.OfdConvert）
@@ -91,7 +120,6 @@ samples/invoice.ofd      （不提交；自备真实 OFD 用于验证）
 docs/screenshots/        README 截图（OFD 页为界面设计稿）
 assets/                  应用图标
 Info.plist / Package.swift / build.command
-使用说明.txt
 ```
 
 ## 说明与限制
@@ -99,4 +127,5 @@ Info.plist / Package.swift / build.command
 - OFD 转换必须使用 ofdrw-converter 的默认 **iText 引擎**；切换 PDFBox 引擎会丢失中文文本（已在真实发票上验证）。
 - iText 7 采用 AGPL 许可，`ofdrw-converter` 为 Apache-2.0。再分发本应用前请确认许可证义务（保留源码公开或购买 iText 商业许可）。
 - 仅支持 Apple 芯片、macOS 14+；ad-hoc 签名，首次打开可能被 Gatekeeper 拦截（右键 → 打开）。
+- 证件照抠图使用 macOS Vision 主体蒙版，发丝/半透明边缘可能有轻微过渡；预览可切换背景色确认后再保存。证件照规格为标准尺寸参考，不同机构可能有额外要求（露耳、表情、着装等），请按需人工微调。
 - 暂未添加开源许可证（默认保留所有权利）。

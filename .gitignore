@@ -7,3 +7,5 @@ samples/invoice.ofd
 samples/*.ofd
 *.dmg
 *.log
+
+samples/idphoto/
