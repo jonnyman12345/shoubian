@@ -213,18 +213,23 @@ struct IDPhotoView: View {
 
             field("照片规格") {
                 Picker("", selection: $store.spec) {
-                    ForEach(IDPhotoSpec.all) { s in
-                        Text(s.name).tag(s)
+                    ForEach(IDPhotoSpec.regions, id: \.self) { region in
+                        Section(header: Text(region)) {
+                            ForEach(IDPhotoSpec.all.filter { $0.region == region }) { s in
+                                Text(s.name).tag(s)
+                            }
+                        }
                     }
                 }
                 .labelsHidden()
                 .pickerStyle(.menu)
                 .frame(width: 242, alignment: .leading)
                 let ps = store.spec.pixelSize
-                Text("\(Int(ps.width)) × \(Int(ps.height)) px · 300 DPI")
-                    .font(.system(size: 10.5))
-                    .foregroundColor(Color(hex: 0x93939A))
-                    .monospacedDigit()
+                Text(store.spec.note + "\n" + "\(Int(ps.width)) × \(Int(ps.height)) px · 300 DPI")
+                    .font(.system(size: 10))
+                    .foregroundColor(Color(hex: 0x8C8C92))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .lineSpacing(1)
                     .padding(.top, 3)
             }
 

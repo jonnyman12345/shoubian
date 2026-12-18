@@ -9,23 +9,79 @@ import UniformTypeIdentifiers
 
 struct IDPhotoSpec: Identifiable, Hashable {
     let id: String
-    let name: String
+    let region: String
     let shortName: String
     let widthMM: Double
     let heightMM: Double
+    let note: String
 
     var pixelSize: CGSize {
         CGSize(width: (widthMM / 25.4 * 300).rounded(), height: (heightMM / 25.4 * 300).rounded())
     }
 
+    var name: String {
+        if abs(widthMM - 50.8) < 0.01 && abs(heightMM - 50.8) < 0.01 {
+            return "\(shortName)　2×2 in"
+        }
+        return "\(shortName)　\(Int(widthMM.rounded()))×\(Int(heightMM.rounded()))mm"
+    }
+
+    static let regions: [String] = ["中国证件", "亚洲", "欧洲", "美洲", "大洋洲", "中东与非洲"]
+
     static let all: [IDPhotoSpec] = [
-        IDPhotoSpec(id: "one", name: "一寸　　　25 × 35 mm", shortName: "一寸", widthMM: 25, heightMM: 35),
-        IDPhotoSpec(id: "small1", name: "小一寸　　22 × 32 mm", shortName: "小一寸", widthMM: 22, heightMM: 32),
-        IDPhotoSpec(id: "big1", name: "大一寸　　33 × 48 mm", shortName: "大一寸", widthMM: 33, heightMM: 48),
-        IDPhotoSpec(id: "two", name: "二寸　　　35 × 49 mm", shortName: "二寸", widthMM: 35, heightMM: 49),
-        IDPhotoSpec(id: "small2", name: "小二寸　　35 × 45 mm", shortName: "小二寸", widthMM: 35, heightMM: 45),
-        IDPhotoSpec(id: "passport", name: "护照 / 签证　33 × 48 mm", shortName: "护照", widthMM: 33, heightMM: 48),
-        IDPhotoSpec(id: "social", name: "社保卡　　26 × 32 mm", shortName: "社保卡", widthMM: 26, heightMM: 32)
+        // 中国证件
+        IDPhotoSpec(id: "one", region: "中国证件", shortName: "一寸", widthMM: 25, heightMM: 35, note: "标准一寸 · 25 × 35 mm"),
+        IDPhotoSpec(id: "small1", region: "中国证件", shortName: "小一寸", widthMM: 22, heightMM: 32, note: "小一寸 · 22 × 32 mm"),
+        IDPhotoSpec(id: "big1", region: "中国证件", shortName: "大一寸", widthMM: 33, heightMM: 48, note: "大一寸 · 33 × 48 mm"),
+        IDPhotoSpec(id: "two", region: "中国证件", shortName: "二寸", widthMM: 35, heightMM: 49, note: "标准二寸 · 35 × 49 mm"),
+        IDPhotoSpec(id: "small2", region: "中国证件", shortName: "小二寸", widthMM: 35, heightMM: 45, note: "小二寸 · 35 × 45 mm"),
+        IDPhotoSpec(id: "social", region: "中国证件", shortName: "社保卡", widthMM: 26, heightMM: 32, note: "社保卡 · 26 × 32 mm · 白底"),
+        IDPhotoSpec(id: "cnpass", region: "中国证件", shortName: "中国护照", widthMM: 33, heightMM: 48, note: "护照 / 旅行证 / 中国签证 · 白底 · 头部高 28–33 mm"),
+        IDPhotoSpec(id: "hk", region: "中国证件", shortName: "香港护照", widthMM: 40, heightMM: 50, note: "香港特区护照 / 签证 · 白底"),
+        IDPhotoSpec(id: "tw", region: "中国证件", shortName: "台湾护照", widthMM: 35, heightMM: 45, note: "台湾护照 / 入台证 · 白底"),
+        // 亚洲
+        IDPhotoSpec(id: "jp", region: "亚洲", shortName: "日本签证", widthMM: 45, heightMM: 45, note: "日本签证 / 护照 · 白底 · 头部高约 32–36 mm"),
+        IDPhotoSpec(id: "kr", region: "亚洲", shortName: "韩国签证", widthMM: 35, heightMM: 45, note: "韩国签证 / 护照 · 白底"),
+        IDPhotoSpec(id: "sg", region: "亚洲", shortName: "新加坡签证", widthMM: 35, heightMM: 45, note: "新加坡签证 / 护照 · 白底"),
+        IDPhotoSpec(id: "my", region: "亚洲", shortName: "马来西亚签证", widthMM: 35, heightMM: 50, note: "马来西亚签证 / 护照 · 白底或蓝底"),
+        IDPhotoSpec(id: "th", region: "亚洲", shortName: "泰国签证", widthMM: 35, heightMM: 45, note: "泰国签证 / 护照 · 白底"),
+        IDPhotoSpec(id: "vn", region: "亚洲", shortName: "越南签证", widthMM: 40, heightMM: 60, note: "越南签证 / 护照 · 白底 · 4 × 6 cm"),
+        IDPhotoSpec(id: "id", region: "亚洲", shortName: "印尼签证", widthMM: 35, heightMM: 45, note: "印尼签证 / 护照 · 白底或红底"),
+        IDPhotoSpec(id: "ph", region: "亚洲", shortName: "菲律宾签证", widthMM: 35, heightMM: 45, note: "菲律宾签证 / 护照 · 白底"),
+        IDPhotoSpec(id: "in", region: "亚洲", shortName: "印度签证", widthMM: 50.8, heightMM: 50.8, note: "2 × 2 in（51×51 mm）· 白底 · 头部高 25–35 mm"),
+        IDPhotoSpec(id: "kh", region: "亚洲", shortName: "柬埔寨签证", widthMM: 35, heightMM: 45, note: "柬埔寨签证 · 白底"),
+        IDPhotoSpec(id: "lk", region: "亚洲", shortName: "斯里兰卡签证", widthMM: 35, heightMM: 45, note: "斯里兰卡签证 · 白底"),
+        IDPhotoSpec(id: "pk", region: "亚洲", shortName: "巴基斯坦签证", widthMM: 35, heightMM: 45, note: "巴基斯坦签证 · 白底"),
+        IDPhotoSpec(id: "bd", region: "亚洲", shortName: "孟加拉签证", widthMM: 45, heightMM: 55, note: "孟加拉签证 · 白底 · 4.5 × 5.5 cm"),
+        IDPhotoSpec(id: "np", region: "亚洲", shortName: "尼泊尔签证", widthMM: 35, heightMM: 45, note: "尼泊尔签证 · 白底"),
+        IDPhotoSpec(id: "kz", region: "亚洲", shortName: "哈萨克斯坦签证", widthMM: 35, heightMM: 45, note: "哈萨克斯坦签证 · 白底"),
+        // 欧洲
+        IDPhotoSpec(id: "schengen", region: "欧洲", shortName: "申根签证", widthMM: 35, heightMM: 45, note: "法 / 德 / 意 / 西 / 荷 / 瑞士等 · 白底 · 头部高 70–80%"),
+        IDPhotoSpec(id: "uk", region: "欧洲", shortName: "英国签证", widthMM: 35, heightMM: 45, note: "英国签证 / 护照 · 浅色底 · 头部高 29–34 mm"),
+        IDPhotoSpec(id: "ie", region: "欧洲", shortName: "爱尔兰签证", widthMM: 35, heightMM: 45, note: "爱尔兰签证 · 白底"),
+        IDPhotoSpec(id: "ru", region: "欧洲", shortName: "俄罗斯签证", widthMM: 35, heightMM: 45, note: "俄罗斯签证 / 护照 · 白底"),
+        IDPhotoSpec(id: "tr", region: "欧洲", shortName: "土耳其签证", widthMM: 50, heightMM: 60, note: "土耳其签证 / 护照 · 白底 · 5 × 6 cm"),
+        IDPhotoSpec(id: "ua", region: "欧洲", shortName: "乌克兰签证", widthMM: 35, heightMM: 45, note: "乌克兰签证 · 白底"),
+        IDPhotoSpec(id: "rs", region: "欧洲", shortName: "塞尔维亚签证", widthMM: 35, heightMM: 45, note: "塞尔维亚签证 · 白底"),
+        // 美洲
+        IDPhotoSpec(id: "us", region: "美洲", shortName: "美国签证", widthMM: 50.8, heightMM: 50.8, note: "2 × 2 in（51×51 mm）· 白底 · 头部高 50–69%"),
+        IDPhotoSpec(id: "ca", region: "美洲", shortName: "加拿大签证", widthMM: 35, heightMM: 45, note: "加拿大签证 / 护照 · 白底 · 头部高 31–36 mm"),
+        IDPhotoSpec(id: "br", region: "美洲", shortName: "巴西签证", widthMM: 50, heightMM: 70, note: "巴西签证 / 护照 · 白底 · 5 × 7 cm"),
+        IDPhotoSpec(id: "mx", region: "美洲", shortName: "墨西哥签证", widthMM: 35, heightMM: 45, note: "墨西哥签证 / 护照 · 白底"),
+        IDPhotoSpec(id: "cl", region: "美洲", shortName: "智利签证", widthMM: 35, heightMM: 45, note: "智利签证 / 护照 · 白底"),
+        IDPhotoSpec(id: "co", region: "美洲", shortName: "哥伦比亚签证", widthMM: 35, heightMM: 45, note: "哥伦比亚签证 · 白底"),
+        IDPhotoSpec(id: "pe", region: "美洲", shortName: "秘鲁签证", widthMM: 35, heightMM: 45, note: "秘鲁签证 · 白底"),
+        // 大洋洲
+        IDPhotoSpec(id: "au", region: "大洋洲", shortName: "澳大利亚签证", widthMM: 35, heightMM: 45, note: "澳大利亚签证 / 护照 · 白底 · 头部高 32–36 mm"),
+        IDPhotoSpec(id: "nz", region: "大洋洲", shortName: "新西兰签证", widthMM: 35, heightMM: 45, note: "新西兰签证 / 护照 · 白底 · 头部高 32–36 mm"),
+        // 中东与非洲
+        IDPhotoSpec(id: "ae", region: "中东与非洲", shortName: "阿联酋签证", widthMM: 43, heightMM: 55, note: "阿联酋签证 / 护照 · 白底 · 4.3 × 5.5 cm"),
+        IDPhotoSpec(id: "sa", region: "中东与非洲", shortName: "沙特签证", widthMM: 40, heightMM: 60, note: "沙特签证 / 护照 · 白底 · 4 × 6 cm"),
+        IDPhotoSpec(id: "qa", region: "中东与非洲", shortName: "卡塔尔签证", widthMM: 40, heightMM: 60, note: "卡塔尔签证 / 护照 · 白底"),
+        IDPhotoSpec(id: "il", region: "中东与非洲", shortName: "以色列签证", widthMM: 50, heightMM: 50, note: "以色列签证 · 白底 · 5 × 5 cm"),
+        IDPhotoSpec(id: "ir", region: "中东与非洲", shortName: "伊朗签证", widthMM: 35, heightMM: 45, note: "伊朗签证 · 白底"),
+        IDPhotoSpec(id: "za", region: "中东与非洲", shortName: "南非签证", widthMM: 35, heightMM: 45, note: "南非签证 / 护照 · 白底"),
+        IDPhotoSpec(id: "eg", region: "中东与非洲", shortName: "埃及签证", widthMM: 40, heightMM: 60, note: "埃及签证 · 白底 · 4 × 6 cm")
     ]
 }
 

@@ -144,6 +144,13 @@ enum SelfTest {
         }
 
         // 4. ID photo (render → export with 300 DPI metadata)
+        let specs = IDPhotoSpec.all
+        let us = specs.first { $0.id == "us" }
+        print("SELFTEST idphoto specs=\(specs.count) regions=\(IDPhotoSpec.regions.count) us=\(us.map { "\(Int($0.pixelSize.width))x\(Int($0.pixelSize.height))" } ?? "-")")
+        if specs.count < 40 || us?.pixelSize != CGSize(width: 600, height: 600) {
+            ok = false
+            print("SELFTEST FAIL idphoto specs")
+        }
         let idStore = IDPhotoStore()
         idStore.outputDir = FileManager.default.temporaryDirectory
         idStore.revealAfter = false
