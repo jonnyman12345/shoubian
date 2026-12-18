@@ -1,0 +1,244 @@
+import SwiftUI
+
+struct HomeView: View {
+    @EnvironmentObject var app: AppState
+
+    var body: some View {
+        VStack(spacing: 0) {
+            topbar
+            Rectangle().fill(Theme.hairline).frame(height: 1)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(alignment: .top, spacing: 16) {
+                        ofdCard
+                        imagesCard
+                    }
+                    recentSection
+                    upcomingSection
+                    privacyFooter
+                }
+                .padding(.horizontal, 28)
+                .padding(.top, 24)
+                .padding(.bottom, 8)
+            }
+        }
+        .background(Color.white)
+    }
+
+    private var topbar: some View {
+        HStack(spacing: 12) {
+            Text("全部工具").font(.system(size: 19, weight: .semibold))
+            Text("选一个工具开始，或直接把文件拖进窗口")
+                .font(.system(size: 12))
+                .foregroundColor(Theme.sub)
+            Spacer()
+            ChipView(icon: "lock.fill", text: "本地处理 · 文件不上传")
+        }
+        .padding(.horizontal, 26)
+        .frame(height: 58)
+    }
+
+    private var ofdCard: some View {
+        ToolCard(
+            title: "OFD 阅读",
+            desc: "打开电子发票 / OFD 文档，分页浏览、缩放，一键打印或导出 PDF。",
+            icon: "doc.text",
+            iconColors: [Color(hex: 0x4CA2FF), Color(hex: 0x0B6FE0)],
+            glow: Color(hex: 0x0071E3).opacity(0.10),
+            dropHint: "拖入 .ofd 文件到这里",
+            buttonTitle: "打开 OFD…",
+            action: { app.chooseOFD() }
+        )
+    }
+
+    private var imagesCard: some View {
+        ToolCard(
+            title: "图片转 PDF",
+            desc: "选择多张图片，拖动调整顺序，合并成一个排版整齐的 PDF。",
+            icon: "photo.on.rectangle",
+            iconColors: [Color(hex: 0x4CC38A), Color(hex: 0x159957)],
+            glow: Color(hex: 0x159957).opacity(0.11),
+            dropHint: "拖入图片或文件夹",
+            buttonTitle: "选择图片…",
+            action: { app.chooseImages() }
+        )
+    }
+
+    private var recentSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("最近使用")
+                .font(.system(size: 11.5, weight: .semibold))
+                .foregroundColor(Color(hex: 0x86868B))
+                .tracking(0.4)
+                .padding(.leading, 2)
+            if app.recents.isEmpty {
+                HStack {
+                    Text("还没有最近使用的记录 —— 打开一个 OFD 或生成一个 PDF 就会出现在这里。")
+                        .font(.system(size: 12))
+                        .foregroundColor(Theme.faint)
+                    Spacer()
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 16)
+                .background(Color.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Color(hex: 0xEBEBEF), lineWidth: 1))
+            } else {
+                VStack(spacing: 0) {
+                    ForEach(Array(app.recents.prefix(3).enumerated()), id: \.element.id) { idx, r in
+                        recentRow(r)
+                        if idx < min(3, app.recents.count) - 1 {
+                            Rectangle().fill(Color(hex: 0xF1F1F4)).frame(height: 1)
+                        }
+                    }
+                }
+                .background(Color.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Color(hex: 0xEBEBEF), lineWidth: 1))
+            }
+        }
+        .padding(.top, 24)
+    }
+
+    private func recentRow(_ r: RecentItem) -> some View {
+        Button {
+            app.openRecent(r)
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: r.tool == "ofd" ? "doc.text" : "photo.on.rectangle")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundColor(r.tool == "ofd" ? Color(hex: 0x0B6FE0) : Color(hex: 0x159957))
+                    .frame(width: 26, height: 26)
+                    .background(r.tool == "ofd" ? Color(hex: 0xEAF3FF) : Color(hex: 0xE9F7EF),
+                                in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                Text(r.name + (r.tool == "pdf" ? "" : ""))
+                    .font(.system(size: 12.5, weight: .medium))
+                    .foregroundColor(Color(hex: 0x2C2C2E))
+                    .lineLimit(1)
+                Text(r.tool == "ofd" ? "OFD 阅读" : "图片转 PDF")
+                    .font(.system(size: 10.5))
+                    .foregroundColor(Color(hex: 0x7C7C82))
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 2)
+                    .background(Color(hex: 0xF4F4F6), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+                Spacer()
+                Text("\(app.relativeTime(r.date)) · \(r.detail)")
+                    .font(.system(size: 11.5))
+                    .foregroundColor(Color(hex: 0x8C8C92))
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundColor(Color(hex: 0xC2C2C8))
+            }
+            .padding(.horizontal, 14)
+            .frame(height: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var upcomingSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("即将推出")
+                .font(.system(size: 11.5, weight: .semibold))
+                .foregroundColor(Color(hex: 0x86868B))
+                .tracking(0.4)
+                .padding(.leading, 2)
+            HStack(spacing: 8) {
+                ForEach(["图片压缩", "PDF 合并 / 拆分", "二维码生成", "格式转换"], id: \.self) { t in
+                    Text(t)
+                        .font(.system(size: 12))
+                        .foregroundColor(Color(hex: 0x7C7C84))
+                        .padding(.horizontal, 14)
+                        .frame(height: 30)
+                        .background(Color(hex: 0xFAFAFB), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .overlay(DashBorder())
+                }
+                Text("更多工具陆续加入…")
+                    .font(.system(size: 11))
+                    .foregroundColor(Color(hex: 0xA5A5AB))
+                    .padding(.leading, 4)
+                Spacer()
+            }
+        }
+        .padding(.top, 22)
+    }
+
+    private var privacyFooter: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "lock.fill").font(.system(size: 9.5))
+            Text("所有文件只在本机处理，不会上传到任何服务器")
+                .font(.system(size: 11))
+        }
+        .foregroundColor(Color(hex: 0x9A9AA0))
+        .frame(maxWidth: .infinity)
+        .padding(.top, 26)
+        .padding(.bottom, 10)
+    }
+}
+
+struct ToolCard: View {
+    let title: String
+    let desc: String
+    let icon: String
+    let iconColors: [Color]
+    let glow: Color
+    let dropHint: String
+    let buttonTitle: String
+    let action: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: icon)
+                    .font(.system(size: 20, weight: .regular))
+                    .foregroundColor(.white)
+                    .frame(width: 42, height: 42)
+                    .background(
+                        LinearGradient(colors: iconColors, startPoint: .topLeading, endPoint: .bottomTrailing),
+                        in: RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    )
+                    .shadow(color: iconColors.last?.opacity(0.25) ?? .clear, radius: 7, x: 0, y: 4)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(title).font(.system(size: 15.5, weight: .semibold))
+                    Text(desc)
+                        .font(.system(size: 12))
+                        .foregroundColor(Theme.sub)
+                        .lineSpacing(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+            }
+            Spacer(minLength: 8)
+            Rectangle().fill(Color(hex: 0xECECEF)).frame(height: 1)
+                .overlay(
+                    Rectangle().fill(Color.white).frame(height: 2).mask(
+                        HStack(spacing: 5) {
+                            ForEach(0..<60, id: \.self) { _ in Rectangle().frame(width: 2) }
+                        }
+                    )
+                )
+            HStack(spacing: 8) {
+                Image(systemName: "arrow.up.to.line.compact")
+                    .font(.system(size: 11, weight: .medium))
+                Text(dropHint).font(.system(size: 11))
+                Spacer()
+                Button(buttonTitle, action: action)
+                    .buttonStyle(PrimaryButtonStyle(height: 28, horizontal: 10, fontSize: 12))
+            }
+            .foregroundColor(Color(hex: 0x93939A))
+            .padding(.top, 12)
+        }
+        .padding(.horizontal, 18)
+        .padding(.top, 18)
+        .padding(.bottom, 14)
+        .frame(maxWidth: .infinity, minHeight: 198, maxHeight: 198, alignment: .topLeading)
+        .background(Color.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(
+            ZStack(alignment: .topTrailing) {
+                RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color(hex: 0xE6E6EA), lineWidth: 1)
+                Circle().fill(glow).frame(width: 170, height: 170).blur(radius: 40).offset(x: 36, y: -46)
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .allowsHitTesting(false)
+        )
+        .shadow(color: .black.opacity(0.04), radius: 2, x: 0, y: 1)
+    }
+}

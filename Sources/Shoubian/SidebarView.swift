@@ -1,0 +1,140 @@
+import SwiftUI
+
+struct SidebarView: View {
+    @EnvironmentObject var app: AppState
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            LinearGradient(colors: [Theme.sidebarTop, Theme.sidebarBottom], startPoint: .top, endPoint: .bottom)
+            VStack(alignment: .leading, spacing: 0) {
+                brand
+                sectionLabel("工具")
+                navItem(.home, title: "全部工具", icon: "square.grid.2x2")
+                navItem(.ofd, title: "OFD 阅读", icon: "doc.text")
+                navItem(.images, title: "图片转 PDF", icon: "photo.on.rectangle")
+
+                sectionLabel("最近打开")
+                if app.recents.isEmpty {
+                    Text("暂无记录")
+                        .font(.system(size: 11))
+                        .foregroundColor(Color(hex: 0xB0B0B6))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 4)
+                } else {
+                    ForEach(app.recents.prefix(4)) { r in
+                        recentRow(r)
+                    }
+                }
+
+                Spacer(minLength: 8)
+
+                Rectangle().fill(Color(hex: 0xE4E4E8)).frame(height: 1).padding(.horizontal, 4)
+                Button {
+                    app.showAbout = true
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: "gearshape").font(.system(size: 12.5))
+                        Text("设置").font(.system(size: 11.5))
+                        Spacer()
+                        Text("v\(app.version)").font(.system(size: 11))
+                    }
+                    .foregroundColor(Theme.faint)
+                    .padding(.horizontal, 10)
+                    .padding(.top, 10)
+                    .padding(.bottom, 6)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .frame(width: 228)
+    }
+
+    private var brand: some View {
+        HStack(spacing: 10) {
+            Text("手")
+                .font(.system(size: 16, weight: .bold))
+                .foregroundColor(.white)
+                .frame(width: 30, height: 30)
+                .background(
+                    LinearGradient(colors: [Color(hex: 0x3B9CFF), Color(hex: 0x0A6BD6)],
+                                   startPoint: .topLeading, endPoint: .bottomTrailing),
+                    in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+                )
+                .shadow(color: Theme.accent.opacity(0.28), radius: 5, x: 0, y: 3)
+            VStack(alignment: .leading, spacing: 1) {
+                Text("手边").font(.system(size: 14, weight: .bold))
+                Text("常用工具合集").font(.system(size: 10.5)).foregroundColor(Theme.faint)
+            }
+            Spacer()
+        }
+        .padding(.horizontal, 6)
+        .padding(.top, 44)
+        .padding(.bottom, 6)
+    }
+
+    private func sectionLabel(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 10.5, weight: .semibold))
+            .foregroundColor(Color(hex: 0x9A9AA0))
+            .padding(.leading, 10)
+            .padding(.top, 14)
+            .padding(.bottom, 6)
+    }
+
+    private func navItem(_ tool: Tool, title: String, icon: String) -> some View {
+        let active = app.tool == tool
+        return Button {
+            app.tool = tool
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: icon)
+                    .font(.system(size: 13.5, weight: .regular))
+                    .frame(width: 18)
+                Text(title)
+                    .font(.system(size: 13, weight: active ? .medium : .regular))
+                Spacer()
+            }
+            .foregroundColor(active ? Color.white : Color(hex: 0x2C2C2E))
+            .padding(.horizontal, 10)
+            .frame(height: 36)
+            .background(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(
+                        active
+                        ? AnyShapeStyle(LinearGradient(colors: [Color(hex: 0x0B7BEA), Color(hex: 0x006AD8)],
+                                                       startPoint: .top, endPoint: .bottom))
+                        : AnyShapeStyle(Color.clear)
+                    )
+            )
+            .shadow(color: active ? Theme.accent.opacity(0.28) : Color.clear, radius: 3, x: 0, y: 2)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 8)
+        .padding(.bottom, 2)
+    }
+
+    private func recentRow(_ r: RecentItem) -> some View {
+        Button {
+            app.openRecent(r)
+        } label: {
+            HStack(spacing: 8) {
+                Circle()
+                    .fill(r.tool == "ofd" ? Color(hex: 0x3F8CFF) : Color(hex: 0x34A853))
+                    .frame(width: 6, height: 6)
+                Text(r.name)
+                    .font(.system(size: 12))
+                    .foregroundColor(Color(hex: 0x48484A))
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 10)
+            .frame(height: 28)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(r.path)
+    }
+}

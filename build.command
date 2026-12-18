@@ -1,0 +1,51 @@
+#!/bin/zsh
+# 构建「手边」.app 和 DMG（macOS 14+，Apple 芯片；需要 Swift 工具链与 JDK 21）
+set -eu
+cd "${0:A:h}"
+
+APP_NAME="手边"
+VERSION="0.1.0"
+
+if [ -z "${JAVA_HOME:-}" ]; then
+  JAVA_HOME="$(/usr/libexec/java_home -v 21 2>/dev/null || true)"
+fi
+if [ -z "${JAVA_HOME:-}" ] || [ ! -x "$JAVA_HOME/bin/jlink" ]; then
+  echo "错误：未找到 JDK 21。请安装 JDK 21 并设置 JAVA_HOME（例如：brew install openjdk@21）。"
+  exit 1
+fi
+export JAVA_HOME
+
+echo "==> 1/5 Swift build"
+swift build -c release
+
+echo "==> 2/5 OFD converter jars"
+(cd ofdconverter && ./gradlew --no-daemon --console=plain -q copyDist)
+
+echo "==> 3/5 jlink runtime"
+rm -rf build/ofd-jre
+"$JAVA_HOME/bin/jlink" \
+  --add-modules java.base,java.desktop,java.xml,java.logging,java.naming,java.sql,java.management,java.security.sasl,jdk.crypto.ec,jdk.unsupported,jdk.zipfs,jdk.charsets,jdk.localedata \
+  --strip-debug --no-header-files --no-man-pages --compress=2 \
+  --output build/ofd-jre
+
+echo "==> 4/5 assemble app bundle"
+APP="build/${APP_NAME}.app"
+rm -rf "$APP"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/ofd-helper/lib"
+cp .build/release/Shoubian "$APP/Contents/MacOS/Shoubian"
+cp Info.plist "$APP/Contents/Info.plist"
+cp assets/Shoubian.icns "$APP/Contents/Resources/Shoubian.icns"
+cp ofdconverter/build/dist/lib/*.jar "$APP/Contents/Resources/ofd-helper/lib/"
+rm -rf "$APP/Contents/Resources/ofd-jre"
+cp -R build/ofd-jre "$APP/Contents/Resources/ofd-jre"
+printf "APPL????" > "$APP/Contents/PkgInfo"
+codesign --force --deep --sign - "$APP"
+codesign --verify --deep --strict "$APP"
+
+echo "==> 5/5 DMG"
+STAGE=$(mktemp -d)
+cp -R "$APP" "$STAGE/"
+ln -s /Applications "$STAGE/Applications"
+hdiutil create -volname "$APP_NAME" -srcfolder "$STAGE" -ov -format UDZO "$HOME/Downloads/${APP_NAME}-${VERSION}-arm64.dmg" >/dev/null
+rm -rf "$STAGE"
+echo "Built: $HOME/Downloads/${APP_NAME}-${VERSION}-arm64.dmg"

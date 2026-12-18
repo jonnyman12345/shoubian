@@ -1,0 +1,283 @@
+import SwiftUI
+import AppKit
+import UniformTypeIdentifiers
+import PDFKit
+
+enum Tool: String, CaseIterable, Identifiable {
+    case home, ofd, images
+    var id: String { rawValue }
+}
+
+struct RecentItem: Codable, Identifiable, Equatable {
+    var id = UUID()
+    var path: String
+    var name: String
+    var tool: String   // "ofd" | "pdf"
+    var date: Date
+    var detail: String
+}
+
+enum RecentStore {
+    static let key = "shoubian.recents.v1"
+
+    static func load() -> [RecentItem] {
+        guard let data = UserDefaults.standard.data(forKey: key) else { return [] }
+        return (try? JSONDecoder().decode([RecentItem].self, from: data)) ?? []
+    }
+
+    static func save(_ items: [RecentItem]) {
+        if let d = try? JSONEncoder().encode(items) {
+            UserDefaults.standard.set(d, forKey: key)
+        }
+    }
+}
+
+func formatBytes(_ n: Int64) -> String {
+    let f = ByteCountFormatter()
+    f.countStyle = .file
+    f.allowedUnits = [.useKB, .useMB]
+    return f.string(fromByteCount: n)
+}
+
+var ofdType: UTType {
+    UTType(filenameExtension: "ofd") ?? .data
+}
+
+// MARK: - OFD conversion (via bundled ofdrw helper)
+
+enum OFDError: LocalizedError {
+    case helperMissing
+    case failed(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .helperMissing:
+            return "找不到 OFD 解析组件（应用资源不完整）。"
+        case .failed(let msg):
+            return msg
+        }
+    }
+}
+
+struct OFDConverter {
+    static func convert(ofd url: URL) -> Result<URL, Error> {
+        guard let res = Bundle.main.resourceURL else { return .failure(OFDError.helperMissing) }
+        let helperDir = res.appendingPathComponent("ofd-helper", isDirectory: true)
+        let java = res.appendingPathComponent("ofd-jre/bin/java")
+        guard FileManager.default.isExecutableFile(atPath: java.path),
+              FileManager.default.fileExists(atPath: helperDir.appendingPathComponent("lib").path) else {
+            return .failure(OFDError.helperMissing)
+        }
+        let outDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("Shoubian/OFD", isDirectory: true)
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try? FileManager.default.createDirectory(at: outDir, withIntermediateDirectories: true)
+        let out = outDir.appendingPathComponent("converted.pdf")
+
+        let p = Process()
+        p.executableURL = java
+        let cp = helperDir.appendingPathComponent("lib/*").path
+        p.arguments = ["-Dfile.encoding=UTF-8", "-Djava.awt.headless=true",
+                       "-cp", cp, "local.shoubian.OfdConvert", "toPdf", url.path, out.path]
+        let pipe = Pipe()
+        p.standardOutput = pipe
+        p.standardError = pipe
+        do {
+            try p.run()
+        } catch {
+            return .failure(error)
+        }
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        p.waitUntilExit()
+        if p.terminationStatus == 0, FileManager.default.fileExists(atPath: out.path) {
+            return .success(out)
+        }
+        let text = String(data: data, encoding: .utf8) ?? ""
+        let tail = text.trimmingCharacters(in: .whitespacesAndNewlines).suffix(400)
+        let msg = tail.isEmpty ? "OFD 解析失败（退出码 \(p.terminationStatus)）" : "OFD 解析失败：\(tail)"
+        return .failure(OFDError.failed(String(msg)))
+    }
+}
+
+@MainActor
+final class OFDStore: ObservableObject {
+    enum Phase: Equatable {
+        case empty
+        case loading
+        case ready
+        case failed(String)
+    }
+
+    @Published var phase: Phase = .empty
+    @Published var fileURL: URL?
+    @Published var pdfURL: URL?
+    @Published var pageCount: Int = 0
+    @Published var fileSize: Int64 = 0
+    private var seq = 0
+
+    func open(_ url: URL, completion: ((Bool, Int) -> Void)? = nil) {
+        seq += 1
+        let mySeq = seq
+        fileURL = url
+        pdfURL = nil
+        pageCount = 0
+        if let attrs = try? FileManager.default.attributesOfItem(atPath: url.path),
+           let size = attrs[.size] as? NSNumber {
+            fileSize = size.int64Value
+        } else {
+            fileSize = 0
+        }
+        phase = .loading
+        DispatchQueue.global(qos: .userInitiated).async {
+            let result = OFDConverter.convert(ofd: url)
+            DispatchQueue.main.async { [weak self] in
+                guard let self, mySeq == self.seq else { return }
+                switch result {
+                case .success(let pdf):
+                    if let doc = PDFDocument(url: pdf), doc.pageCount > 0 {
+                        self.pdfURL = pdf
+                        self.pageCount = doc.pageCount
+                        self.phase = .ready
+                        completion?(true, doc.pageCount)
+                    } else {
+                        self.phase = .failed("生成的文档无法读取")
+                        completion?(false, 0)
+                    }
+                case .failure(let err):
+                    self.phase = .failed(err.localizedDescription)
+                    completion?(false, 0)
+                }
+            }
+        }
+    }
+
+    func reset() {
+        seq += 1
+        phase = .empty
+        fileURL = nil
+        pdfURL = nil
+        pageCount = 0
+    }
+}
+
+// MARK: - App state
+
+@MainActor
+final class AppState: ObservableObject {
+    @Published var tool: Tool = .home
+    @Published var recents: [RecentItem] = RecentStore.load()
+    @Published var showAbout = false
+    @Published var dropHighlight = false
+
+    let ofd = OFDStore()
+    let images = ImagesStore()
+
+    var version: String {
+        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.1.0"
+    }
+
+    func addRecent(path: String, name: String, tool: String, detail: String) {
+        recents.removeAll { $0.path == path }
+        recents.insert(RecentItem(path: path, name: name, tool: tool, date: Date(), detail: detail), at: 0)
+        if recents.count > 12 { recents = Array(recents.prefix(12)) }
+        RecentStore.save(recents)
+    }
+
+    func openOFD(_ url: URL) {
+        tool = .ofd
+        ofd.open(url) { [weak self] ok, pages in
+            guard let self, ok else { return }
+            self.addRecent(path: url.path, name: url.lastPathComponent, tool: "ofd", detail: "\(pages) 页")
+        }
+    }
+
+    func openImages(_ urls: [URL]) {
+        tool = .images
+        images.add(urls: urls)
+    }
+
+    func chooseOFD() {
+        let p = NSOpenPanel()
+        p.allowedContentTypes = [ofdType]
+        p.allowsOtherFileTypes = true
+        p.allowsMultipleSelection = false
+        p.title = "打开 OFD 文件"
+        if p.runModal() == .OK, let u = p.url {
+            openOFD(u)
+        }
+    }
+
+    func chooseImages() {
+        let p = NSOpenPanel()
+        p.allowedContentTypes = [.image]
+        p.allowsMultipleSelection = true
+        p.canChooseDirectories = true
+        p.title = "选择图片"
+        if p.runModal() == .OK, !p.urls.isEmpty {
+            openImages(p.urls)
+        }
+    }
+
+    func handleDroppedURLs(_ urls: [URL]) {
+        guard !urls.isEmpty else { return }
+        if let ofdURL = urls.first(where: { $0.pathExtension.lowercased() == "ofd" }) {
+            openOFD(ofdURL)
+            return
+        }
+        let imgs = urls.filter { isImageURL($0) || isDirectory($0) }
+        if !imgs.isEmpty { openImages(imgs) }
+    }
+
+    func handleDropProviders(_ providers: [NSItemProvider]) -> Bool {
+        let group = DispatchGroup()
+        var slots = [URL?](repeating: nil, count: providers.count)
+        let lock = NSLock()
+        for (idx, p) in providers.enumerated() {
+            group.enter()
+            _ = p.loadObject(ofClass: URL.self) { url, _ in
+                if let url {
+                    lock.lock()
+                    slots[idx] = url
+                    lock.unlock()
+                }
+                group.leave()
+            }
+        }
+        group.notify(queue: .main) { [weak self] in
+            let urls = slots.compactMap { $0 }
+            self?.handleDroppedURLs(urls)
+        }
+        return true
+    }
+
+    func isImageURL(_ u: URL) -> Bool {
+        let ext = u.pathExtension.lowercased()
+        return ["jpg", "jpeg", "png", "heic", "heif", "tif", "tiff", "bmp", "gif", "webp"].contains(ext)
+    }
+
+    func isDirectory(_ u: URL) -> Bool {
+        var d: ObjCBool = false
+        return FileManager.default.fileExists(atPath: u.path, isDirectory: &d) && d.boolValue
+    }
+
+    func openRecent(_ r: RecentItem) {
+        let url = URL(fileURLWithPath: r.path)
+        guard FileManager.default.fileExists(atPath: r.path) else {
+            recents.removeAll { $0.id == r.id }
+            RecentStore.save(recents)
+            return
+        }
+        if r.tool == "ofd" {
+            openOFD(url)
+        } else {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
+    func relativeTime(_ d: Date) -> String {
+        let f = RelativeDateTimeFormatter()
+        f.locale = Locale(identifier: "zh_CN")
+        f.unitsStyle = .short
+        return f.localizedString(for: d, relativeTo: Date())
+    }
+}

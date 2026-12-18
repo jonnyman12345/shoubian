@@ -1,0 +1,63 @@
+import SwiftUI
+import AppKit
+
+struct ChipView: View {
+    let icon: String
+    let text: String
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: icon).font(.system(size: 10.5, weight: .medium))
+            Text(text).font(.system(size: 11.5))
+        }
+        .foregroundColor(Color(hex: 0x55555A))
+        .padding(.horizontal, 10)
+        .frame(height: 24)
+        .background(Color(hex: 0xF4F4F6), in: Capsule())
+        .overlay(Capsule().stroke(Color(hex: 0xE8E8EC), lineWidth: 1))
+    }
+}
+
+struct DashBorder: View {
+    var color: Color = Color(hex: 0xD6D6DD)
+    var radius: CGFloat = 8
+    var dash: [CGFloat] = [4, 3]
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: radius, style: .continuous)
+            .strokeBorder(color, style: StrokeStyle(lineWidth: 1, dash: dash))
+    }
+}
+
+struct AboutView: View {
+    @EnvironmentObject var app: AppState
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(spacing: 14) {
+            Text("手")
+                .font(.system(size: 26, weight: .bold))
+                .foregroundColor(.white)
+                .frame(width: 54, height: 54)
+                .background(
+                    LinearGradient(colors: [Color(hex: 0x3B9CFF), Color(hex: 0x0A6BD6)],
+                                   startPoint: .topLeading, endPoint: .bottomTrailing),
+                    in: RoundedRectangle(cornerRadius: 13, style: .continuous)
+                )
+            Text("手边").font(.system(size: 20, weight: .bold))
+            Text("版本 \(app.version) · 常用工具合集").font(.system(size: 12)).foregroundColor(Theme.sub)
+            Text("OFD 阅读 / 打印 · 图片转 PDF\n所有文件只在本机处理，不会上传到任何服务器。")
+                .font(.system(size: 12))
+                .foregroundColor(Theme.sub)
+                .multilineTextAlignment(.center)
+                .lineSpacing(3)
+                .padding(.top, 4)
+            Button("好") { dismiss() }
+                .buttonStyle(PrimaryButtonStyle())
+                .padding(.top, 8)
+        }
+        .padding(30)
+        .frame(width: 340)
+        .background(Color.white)
+    }
+}

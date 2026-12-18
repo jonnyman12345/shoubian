@@ -1,0 +1,9 @@
+.DS_Store
+.build/
+build/
+ofdconverter/.gradle/
+ofdconverter/build/
+samples/invoice.ofd
+samples/*.ofd
+*.dmg
+*.log
