@@ -17,6 +17,8 @@ struct ContentView: View {
                     ImagesToPDFView(store: app.images)
                 case .idphoto:
                     IDPhotoView(store: app.idphoto)
+                case .parcel:
+                    ParcelView(store: app.parcel)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -37,6 +39,10 @@ struct ContentView: View {
             if let urls = note.object as? [URL], let u = urls.first {
                 app.openIDPhoto(u)
             }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .shoubianParcelDemo)) { _ in
+            app.tool = .parcel
+            app.parcel.loadDemo()
         }
         .sheet(isPresented: $app.showAbout) {
             AboutView().environmentObject(app)

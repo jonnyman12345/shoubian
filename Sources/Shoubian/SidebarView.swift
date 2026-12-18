@@ -13,6 +13,7 @@ struct SidebarView: View {
                 navItem(.ofd, title: "OFD 阅读", icon: "doc.text")
                 navItem(.images, title: "图片转 PDF", icon: "photo.on.rectangle")
                 navItem(.idphoto, title: "证件照", icon: "person.crop.rectangle")
+                navItem(.parcel, title: "快递查询", icon: "shippingbox")
 
                 sectionLabel("最近打开")
                 if app.recents.isEmpty {
@@ -116,13 +117,22 @@ struct SidebarView: View {
         .padding(.bottom, 2)
     }
 
+    private func recentDotColor(_ tool: String) -> Color {
+        switch tool {
+        case "ofd": return Color(hex: 0x3F8CFF)
+        case "idphoto": return Color(hex: 0x7C5CFF)
+        case "parcel": return Color(hex: 0xE8840B)
+        default: return Color(hex: 0x34A853)
+        }
+    }
+
     private func recentRow(_ r: RecentItem) -> some View {
         Button {
             app.openRecent(r)
         } label: {
             HStack(spacing: 8) {
                 Circle()
-                    .fill(r.tool == "ofd" ? Color(hex: 0x3F8CFF) : (r.tool == "idphoto" ? Color(hex: 0x7C5CFF) : Color(hex: 0x34A853)))
+                    .fill(recentDotColor(r.tool))
                     .frame(width: 6, height: 6)
                 Text(r.name)
                     .font(.system(size: 12))

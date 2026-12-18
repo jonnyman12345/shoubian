@@ -9,10 +9,11 @@ struct HomeView: View {
             Rectangle().fill(Theme.hairline).frame(height: 1)
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    HStack(alignment: .top, spacing: 16) {
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 16), GridItem(.flexible(), spacing: 16)], spacing: 16) {
                         ofdCard
                         imagesCard
                         idphotoCard
+                        parcelCard
                     }
                     recentSection
                     upcomingSection
@@ -148,10 +149,24 @@ struct HomeView: View {
         .buttonStyle(.plain)
     }
 
+    private var parcelCard: some View {
+        ToolCard(
+            title: "快递查询",
+            desc: "输入或粘贴快递单号，自动识别快递公司，查看最新物流轨迹。",
+            icon: "shippingbox",
+            iconColors: [Color(hex: 0xFFC06A), Color(hex: 0xE8840B)],
+            glow: Color(hex: 0xE8840B).opacity(0.10),
+            dropHint: "支持 20+ 快递公司",
+            buttonTitle: "查快递…",
+            action: { app.tool = .parcel }
+        )
+    }
+
     private func recentIcon(_ r: RecentItem) -> String {
         switch r.tool {
         case "ofd": return "doc.text"
         case "idphoto": return "person.crop.rectangle"
+        case "parcel": return "shippingbox"
         default: return "photo.on.rectangle"
         }
     }
@@ -160,6 +175,7 @@ struct HomeView: View {
         switch r.tool {
         case "ofd": return Color(hex: 0x0B6FE0)
         case "idphoto": return Color(hex: 0x6B4CE6)
+        case "parcel": return Color(hex: 0xD9830B)
         default: return Color(hex: 0x159957)
         }
     }
@@ -168,6 +184,7 @@ struct HomeView: View {
         switch r.tool {
         case "ofd": return Color(hex: 0xEAF3FF)
         case "idphoto": return Color(hex: 0xF1ECFF)
+        case "parcel": return Color(hex: 0xFFF3E3)
         default: return Color(hex: 0xE9F7EF)
         }
     }
@@ -176,6 +193,7 @@ struct HomeView: View {
         switch r.tool {
         case "ofd": return "OFD 阅读"
         case "idphoto": return "证件照"
+        case "parcel": return "快递查询"
         default: return "图片转 PDF"
         }
     }

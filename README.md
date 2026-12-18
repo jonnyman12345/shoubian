@@ -1,6 +1,6 @@
 # 手边
 
-macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包含工具：**OFD 阅读 / 打印**、**图片转 PDF**、**证件照**。所有文件只在本机处理，不上传服务器。
+macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包含工具：**OFD 阅读 / 打印**、**图片转 PDF**、**证件照**、**快递查询**。文件只在本机处理；快递查询仅将单号发送至快递100。
 
 ![首页](docs/screenshots/home.png)
 
@@ -46,8 +46,20 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 
 ![证件照](docs/screenshots/idphoto.png)
 
+### 快递查询
+- 输入或粘贴快递单号（搜索框「粘贴」按钮或 ⌘V），回车或点「查询」
+- 自动识别快递公司，也可手动指定：
+  - 国内：顺丰、中通、圆通、申通、韵达、EMS、中国邮政、京东物流、极兔、德邦、百世、天天、宅急送
+  - 国际：DHL、UPS、FedEx、USPS、TNT、澳大利亚邮政、国际邮政
+- 物流时间轴：最新一条高亮显示，包含时间、地点、快递员/网点描述；状态标签（已签收 / 派件中 / 运输中 / 已揽收 / 疑难件 / 退签 / 退回 / 转投 / 拒签）
+- 结果操作：刷新查询、复制物流信息、复制单号
+- 最近查询历史（最多 12 条，仅保存在本机）+ 备注名称；点击历史重新查询；首页「最近使用」也能一键再查
+- 数据来自快递100 公共查询接口（免 Key）：查询需联网，仅单号会发送至快递100，不涉及本机文件；接口对部分代理出口 IP 有限制，应用内固定直连
+
+![快递查询](docs/screenshots/parcel.png)
+
 ### 其他
-- 首页：工具卡片、最近使用（本地最多 12 条）、即将推出占位、隐私说明
+- **首页**：2×2 工具卡片（OFD 阅读、图片转 PDF、证件照、快递查询）、最近使用（本地最多 12 条）、即将推出占位、隐私说明
 - 把 `.ofd` / 图片 / 文件夹拖进窗口自动切换到对应工具
 - Finder 中双击 `.ofd` 可用手边打开（已注册 UTI `local.shoubian.ofd`）
 - 命令行：`手边.app/Contents/MacOS/Shoubian <文件…>` 或用 `open -a 手边.app xxx.ofd`
@@ -55,6 +67,7 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 ## 技术栈
 
 - **应用**：SwiftUI + AppKit + PDFKit + CoreGraphics / ImageIO + Vision（人脸检测 `VNDetectFaceRectanglesRequest`、主体抠图 `VNGenerateForegroundInstanceMaskRequest`）+ CoreImage（蒙版合成）
+- **快递查询**：URLSession 调用快递100 公共接口（`autonumber/autoComNum` 自动识别 + `query` 查询轨迹），不依赖第三方 SDK；应用内通过 `connectionProxyDictionary` 固定直连
 - **OFD → PDF**：`ofdconverter/` 为独立 Java 21 工程，使用 [ofdrw-converter](https://github.com/ofdrw/ofdrw) 2.3.7（默认 iText 引擎）将 OFD 转成 PDF；打包时用 `jlink` 生成精简 JRE 与依赖一起内嵌进 `.app`
 - **打包**：`build.command`（Swift 构建 → Gradle 拉取/构建转换器 → jlink → 组装 .app → ad-hoc 签名 → DMG）
 
@@ -70,7 +83,7 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 ./build.command
 ```
 
-产物：`build/手边.app` 和 `~/Downloads/手边-0.3.0-arm64.dmg`（约 79 MB）。
+产物：`build/手边.app` 和 `~/Downloads/手边-0.4.0-arm64.dmg`（约 79 MB）。
 
 ## 自测
 
@@ -84,6 +97,7 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 3. 驱动 `ImagesStore` 的添加图片 → 元数据/缩略图加载 → 生成 PDF 流程
 4. 证件照渲染与导出：校验输出像素尺寸与 JPG 的 300 DPI 元数据
 5. 可选：若 `samples/idphoto/portrait.jpg` 存在，校验人脸检测与 Vision 抠图是否成功
+6. 快递查询：离线解析固定物流 JSON（轨迹排序、已签收状态识别）
 
 > 仓库**不包含真实电子发票**（`samples/invoice.ofd` 已加入 `.gitignore`，因为发票含真实公司与个人信息）。运行自测前请把你自己的任意 `.ofd` 放到 `samples/invoice.ofd`。
 
@@ -94,6 +108,13 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 ```
 
 也可直接以证件照模式打开指定照片：`Shoubian --idphoto 照片.jpg`。
+
+快递查询命令行验证（联网）：
+
+```bash
+"build/手边.app/Contents/MacOS/Shoubian" --parcel-query SF1234567890123   # 打印快递公司 / 状态 / 轨迹数
+"build/手边.app/Contents/MacOS/Shoubian" --parcel-demo                      # 用本地演示数据打开界面（不联网）
+```
 
 ## 目录结构
 
@@ -110,6 +131,8 @@ Sources/Shoubian/
   ImagesToPDFView.swift  图片转 PDF 页
   IDPhotoStore.swift     证件照：规格、抠图/人脸检测、渲染、导出
   IDPhotoView.swift      证件照页
+  ParcelStore.swift      快递查询：快递公司、快递100 接口、历史记录
+  ParcelView.swift       快递查询页（搜索栏 / 结果 / 时间轴 / 历史）
   Components.swift / Theme.swift
   SelfTest.swift         --selftest
 ofdconverter/            Java 21 + Gradle：OFD→PDF 转换器（local.shoubian.OfdConvert）
@@ -127,4 +150,5 @@ Info.plist / Package.swift / build.command
 - iText 7 采用 AGPL 许可，`ofdrw-converter` 为 Apache-2.0。再分发本应用前请确认许可证义务（保留源码公开或购买 iText 商业许可）。
 - 仅支持 Apple 芯片、macOS 14+；ad-hoc 签名，首次打开可能被 Gatekeeper 拦截（右键 → 打开）。
 - 证件照抠图使用 macOS Vision 主体蒙版，发丝/半透明边缘可能有轻微过渡；预览可切换背景色确认后再保存。证件照规格为标准尺寸参考，不同机构可能有额外要求（露耳、表情、着装等），请按需人工微调。
+- 快递查询使用快递100 公共接口（非官方开放的免费接口，可能限流或调整）；物流数据仅供参考，请以快递公司官方结果为准。查询仅发送单号，历史记录只保存在本机。
 - 暂未添加开源许可证（默认保留所有权利）。

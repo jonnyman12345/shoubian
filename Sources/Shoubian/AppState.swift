@@ -4,7 +4,7 @@ import UniformTypeIdentifiers
 import PDFKit
 
 enum Tool: String, CaseIterable, Identifiable {
-    case home, ofd, images, idphoto
+    case home, ofd, images, idphoto, parcel
     var id: String { rawValue }
 }
 
@@ -172,9 +172,10 @@ final class AppState: ObservableObject {
     let ofd = OFDStore()
     let images = ImagesStore()
     let idphoto = IDPhotoStore()
+    let parcel = ParcelStore()
 
     var version: String {
-        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.2.0"
+        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.4.0"
     }
 
     func addRecent(path: String, name: String, tool: String, detail: String) {
@@ -200,6 +201,12 @@ final class AppState: ObservableObject {
     func openIDPhoto(_ url: URL) {
         tool = .idphoto
         idphoto.load(url: url)
+    }
+
+    func openParcel(number: String) {
+        tool = .parcel
+        parcel.number = number
+        parcel.query()
     }
 
     func chooseIDPhoto() {
@@ -283,6 +290,11 @@ final class AppState: ObservableObject {
     }
 
     func openRecent(_ r: RecentItem) {
+        if r.tool == "parcel" {
+            let n = r.path.hasPrefix("parcel://") ? String(r.path.dropFirst("parcel://".count)) : r.name
+            openParcel(number: n)
+            return
+        }
         let url = URL(fileURLWithPath: r.path)
         guard FileManager.default.fileExists(atPath: r.path) else {
             recents.removeAll { $0.id == r.id }

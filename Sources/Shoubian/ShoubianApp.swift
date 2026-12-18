@@ -40,6 +40,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 NotificationCenter.default.post(name: .shoubianOpenIDPhoto, object: [u])
             }
         }
+        if let i = args.firstIndex(of: "--parcel-query"), i + 1 < args.count {
+            let code = MainActor.assumeIsolated { SelfTest.parcelQueryCLI(number: args[i + 1]) }
+            exit(code)
+        }
+        if args.contains("--parcel-demo") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+                NotificationCenter.default.post(name: .shoubianParcelDemo, object: nil)
+            }
+        }
         let fileArgs = CommandLine.arguments.dropFirst().filter {
             !$0.hasPrefix("-") && FileManager.default.fileExists(atPath: $0)
         }
@@ -65,6 +74,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 extension Notification.Name {
     static let shoubianOpenURLs = Notification.Name("shoubian.openURLs")
     static let shoubianOpenIDPhoto = Notification.Name("shoubian.openIDPhoto")
+    static let shoubianParcelDemo = Notification.Name("shoubian.parcelDemo")
 }
 
 struct WindowConfigurator: NSViewRepresentable {

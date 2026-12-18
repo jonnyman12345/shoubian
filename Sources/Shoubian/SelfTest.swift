@@ -30,6 +30,26 @@ enum SelfTest {
         return 1
     }
 
+    /// CLI: --parcel-query <number> — live tracking lookup for verification.
+    @MainActor
+    static func parcelQueryCLI(number: String) -> Int32 {
+        let store = ParcelStore()
+        store.query(number)
+        let deadline = Date().addingTimeInterval(40)
+        while Date() < deadline && store.isQuerying {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+        }
+        if let r = store.result {
+            print("PARCEL OK \(r.carrierName) \(r.number) state=\(r.state) status=\(r.statusText) events=\(r.events.count)")
+            if let e = r.events.first {
+                print("PARCEL latest \(e.time) \(e.context)")
+            }
+            return 0
+        }
+        print("PARCEL FAIL \(store.errorMessage ?? "unknown")")
+        return 1
+    }
+
     @MainActor
     static func run() -> Int32 {
         var ok = true
@@ -202,6 +222,22 @@ enum SelfTest {
                 ok = false
                 print("SELFTEST FAIL idphoto portrait pipeline")
             }
+        }
+
+        // 6. Parcel decode (offline fixture)
+        let fixture = """
+        {"message":"ok","nu":"SF1234567890123","ischeck":"1","condition":"F00","com":"shunfeng","status":"200","state":"3","data":[{"time":"2026-12-17 18:04:22","ftime":"2026-12-17 18:04:22","location":"广东省广州市","context":"快件已揽收"},{"time":"2026-12-18 09:00:00","ftime":"2026-12-18 09:00:00","location":"广东省广州市","context":"快件已签收"}]}
+        """
+        if let d = fixture.data(using: .utf8),
+           let r = try? ParcelAPI.decodeQuery(data: d, number: "SF1234567890123", carrierCode: "shunfeng", carrierName: "顺丰速运") {
+            print("SELFTEST parcel carrier=\(r.carrierName) status=\(r.statusText) events=\(r.events.count) first=\(r.events.first?.context ?? "-")")
+            if r.events.count != 2 || r.statusText != "已签收" || r.events.first?.context != "快件已签收" {
+                ok = false
+                print("SELFTEST FAIL parcel decode")
+            }
+        } else {
+            ok = false
+            print("SELFTEST FAIL parcel decode")
         }
 
         print(ok ? "SELFTEST PASS" : "SELFTEST FAIL")
