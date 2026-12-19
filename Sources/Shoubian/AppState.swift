@@ -177,7 +177,7 @@ final class AppState: ObservableObject {
     let video = VideoDownloadStore()
 
     var version: String {
-        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.8.0"
+        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.8.1"
     }
 
     func addRecent(path: String, name: String, tool: String, detail: String) {

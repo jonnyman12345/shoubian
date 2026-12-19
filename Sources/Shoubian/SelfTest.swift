@@ -456,6 +456,19 @@ enum SelfTest {
             ok = false
             print("SELFTEST FAIL video yt-dlp missing")
         }
+        // 分享文案提取 + 短链规范化（抖音 / 小红书）
+        let shareText = "7.29 复制打开抖音，看看【某人的作品】 https://v.douyin.com/iAbCdEf/ 复制此链接"
+        let extracted = VideoEngine.extractURL(from: shareText)
+        let dyNormalized = VideoEngine.normalizeVideoURL("https://www.iesdouyin.com/share/video/6961737553342991651/?region=CN")
+        let xhsNormalized = VideoEngine.normalizeVideoURL("https://www.xiaohongshu.com/discovery/item/674051740000000007027a15?xsec_token=abc")
+        print("SELFTEST video share extract=\(extracted) dy=\(dyNormalized) xhs_has_token=\(xhsNormalized.contains("xsec_token=abc"))")
+        if extracted != "https://v.douyin.com/iAbCdEf/"
+            || dyNormalized != "https://www.douyin.com/video/6961737553342991651"
+            || !xhsNormalized.contains("xsec_token=abc")
+            || !VideoEngine.isShortLink("http://xhslink.com/a/xyz") {
+            ok = false
+            print("SELFTEST FAIL video share link handling")
+        }
 
         print(ok ? "SELFTEST PASS" : "SELFTEST FAIL")
         return ok ? 0 : 1

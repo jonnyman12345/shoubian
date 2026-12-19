@@ -91,7 +91,10 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 
 ### 视频下载
 内置 yt-dlp（`vendor/ytdlp/yt-dlp` 2026.12.12），粘贴链接即可解析并下载平台原始视频流（无水印）：
-- **支持平台**：YouTube、小红书、抖音、TikTok、哔哩哔哩、微博、Instagram、X、Facebook、Vimeo 等 1000+ 网站（取决于 yt-dlp 支持）；小红书 / 抖音 / B 站等需登录的内容可在右侧选择从浏览器读取 Cookie
+- **支持平台**：YouTube、小红书、抖音、TikTok、哔哩哔哩、微博、Instagram、X、Facebook、Vimeo 等 1000+ 网站（取决于 yt-dlp 支持）
+- **分享链接 / 文案**：直接粘贴整段分享文案即可，自动提取链接并展开短链：
+  - 抖音 `v.douyin.com/xxxx` → 自动跟随跳转并规范化为 `www.douyin.com/video/<id>`；抖音风控要求浏览器 Cookie，请先在浏览器访问 `douyin.com`（或登录），再在右侧选择该浏览器读取 Cookie
+  - 小红书 `xhslink.com/...` → 自动展开为 `xiaohongshu.com/discovery/item/<id>?xsec_token=...`（保留访问令牌）；部分笔记仍需浏览器 Cookie
 - **清晰度**：最佳画质（自动合并）、1080p、720p、480p、360p、仅音频（M4A）；清晰度取决于源视频实际提供的格式
 - 解析后显示标题、平台、作者、时长、链接与缩略图；下载时显示实时进度百分比，可取消
 - 音视频合并需要系统 **ffmpeg**（自动在 `/opt/homebrew/bin`、`/usr/local/bin`、`/usr/bin` 查找；无 ffmpeg 时退回单文件格式，最高通常 720p）
@@ -130,7 +133,7 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 ./build.command
 ```
 
-产物：`build/手边.app` 和 `~/Downloads/手边-0.8.0-arm64.dmg`（约 119 MB）。
+产物：`build/手边.app` 和 `~/Downloads/手边-0.8.1-arm64.dmg`（约 119 MB）。
 
 ## 自测
 
@@ -217,4 +220,6 @@ Info.plist / Package.swift / build.command
 - 快递查询使用快递100 公共接口（非官方开放的免费接口，可能限流或调整）；物流数据仅供参考，请以快递公司官方结果为准。查询仅发送单号，历史记录只保存在本机。
 - 压缩解压：RAR / RAR5 等格式仅支持解压（7-Zip 不支持创建 RAR）；加密压缩包密码仅用于本次解压，不保存。内置 7-Zip 23.01 遵循 LGPL 与 unRAR 许可（见 `vendor/7zip/License.txt`）；tar 系列使用系统 bsdtar。
 - 视频下载：「无水印」指获取平台对外提供的原始视频流（不带平台叠加水印），个别平台/内容本身带有内置水印则无法去除；仅适用于你有权保存的公开内容，请遵守平台条款与版权。内置 yt-dlp 遵循 Unlicense（见 `vendor/ytdlp/LICENSE`）；1080p 及以上通常需要系统安装 ffmpeg 来合并音视频。
+  - 抖音：必须从浏览器读取 Cookie（需先在浏览器打开 douyin.com），否则平台返回 403；小红书：短链会保留 `xsec_token`，但部分笔记仍需 Cookie 或本身没有视频（图文笔记无法下载视频）。
+  - 分享短链解析依赖 `curl -L` 跟随跳转（应用内置 `/usr/bin/curl`），短链过期时会退回到原链接并提示无法解析。
 - 暂未添加开源许可证（默认保留所有权利）。

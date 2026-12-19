@@ -221,6 +221,52 @@ enum VideoEngine {
         return a
     }
 
+    /// 从分享文案中提取第一个链接（含不带 scheme 的短链）。
+    static func extractURL(from text: String) -> String {
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let r = t.range(of: #"https?://[^\s，。、！？；：“”‘’（）【】《》]+"#, options: .regularExpression) {
+            return String(t[r]).trimmingCharacters(in: CharacterSet(charactersIn: ".,;)]}>\"'"))
+        }
+        if let r = t.range(of: #"(?:v\.douyin\.com|xhslink\.com)/[A-Za-z0-9/_\-.]+"#, options: .regularExpression) {
+            return "https://" + String(t[r])
+        }
+        return t
+    }
+
+    static func isShortLink(_ urlString: String) -> Bool {
+        guard let host = URL(string: urlString)?.host?.lowercased() else { return false }
+        return ["v.douyin.com", "xhslink.com", "www.xhslink.com"].contains(host)
+    }
+
+    /// 把短链 / 分享跳转结果规范化为 yt-dlp 提取器认识的 URL。
+    static func normalizeVideoURL(_ urlString: String) -> String {
+        guard let host = URL(string: urlString)?.host?.lowercased() else { return urlString }
+        if host.hasSuffix("douyin.com") || host.hasSuffix("iesdouyin.com") {
+            for pattern in [#"/video/(\d+)"#, #"modal_id=(\d+)"#, #"aweme_id=(\d+)"#] {
+                if let r = urlString.range(of: pattern, options: .regularExpression) {
+                    let digits = String(urlString[r]).filter { $0.isNumber }
+                    if !digits.isEmpty { return "https://www.douyin.com/video/\(digits)" }
+                }
+            }
+            return urlString
+        }
+        // 小红书：保留 xsec_token 等参数（部分笔记没有 token 无法访问）
+        return urlString
+    }
+
+    /// 展开 v.douyin.com / xhslink.com 等短链（curl 跟随跳转）。
+    static func resolveRedirect(_ urlString: String, proxy: String) -> String {
+        let curl = URL(fileURLWithPath: "/usr/bin/curl")
+        var args = ["-sSL", "-o", "/dev/null", "-w", "%{url_effective}", "--max-time", "15",
+                    "-A", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15"]
+        if !proxy.isEmpty { args += ["--proxy", proxy] }
+        args.append(urlString)
+        let res = run(executable: curl, args: args, timeout: 20)
+        let out = res.output.trimmingCharacters(in: .whitespacesAndNewlines)
+        if res.code == 0, out.hasPrefix("http") { return out }
+        return urlString
+    }
+
     static func downloadArgs(url: String, quality: VideoDownloadQuality, outputDir: URL,
                              proxy: String, cookieSource: VideoCookieSource, ffmpegDir: String?) -> [String] {
         var a = ["--no-update", "--no-playlist", "--no-warnings", "--newline", "--progress",
@@ -318,6 +364,12 @@ enum VideoEngine {
         if text.contains("unsupported url") {
             return "暂不支持该链接，请尝试粘贴视频页面链接（不是短链或小程序链接）"
         }
+        if text.contains("no video formats found") {
+            return "该笔记没有可下载的视频，或链接缺少访问令牌 / 需要登录（可尝试右侧从浏览器读取 Cookie）"
+        }
+        if text.contains("fresh cookies") || text.contains("s_v_web_id") {
+            return "抖音需要浏览器 Cookie：请先在浏览器打开 douyin.com（或登录），再在右侧选择对应浏览器"
+        }
         if text.contains("sign in to confirm") || text.contains("login required") || text.contains("cookies") {
             return "该视频需要登录，请在右侧选择「从浏览器读取 Cookie」后重试"
         }
@@ -360,6 +412,7 @@ final class VideoDownloadStore: ObservableObject {
     private var parseSeq = 0
     private var dlProcess: Process?
     private var cancelRequested = false
+    private var lastParsedURL: String = ""
 
     var effectiveProxy: String {
         let t = proxyText.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -367,9 +420,9 @@ final class VideoDownloadStore: ObservableObject {
     }
 
     func parse() {
-        let url = urlText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !url.isEmpty else {
-            errorMessage = "请先粘贴视频链接"
+        let extracted = VideoEngine.extractURL(from: urlText)
+        guard !extracted.isEmpty, extracted.lowercased().hasPrefix("http") else {
+            errorMessage = "请先粘贴视频链接或分享文案"
             return
         }
         guard let exe = VideoEngine.bundledYTDlp else {
@@ -383,13 +436,26 @@ final class VideoDownloadStore: ObservableObject {
         errorMessage = nil
         info = nil
         statusText = "正在解析链接…"
-        let args = VideoEngine.infoArgs(url: url, proxy: effectiveProxy, cookieSource: cookieSource)
+        let proxy = effectiveProxy
+        let cookies = cookieSource
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            // 展开分享短链（v.douyin.com / xhslink.com），并规范化为提取器可识别的 URL
+            var target = extracted
+            if VideoEngine.isShortLink(target) {
+                target = VideoEngine.resolveRedirect(target, proxy: proxy)
+            }
+            target = VideoEngine.normalizeVideoURL(target)
+            DispatchQueue.main.async {
+                guard let self, seq == self.parseSeq else { return }
+                self.urlText = target
+            }
+            let args = VideoEngine.infoArgs(url: target, proxy: proxy, cookieSource: cookies)
             let res = VideoEngine.run(executable: exe, args: args, timeout: 45)
             DispatchQueue.main.async {
                 guard let self, seq == self.parseSeq else { return }
                 self.isParsing = false
                 if res.code == 0, let parsed = VideoEngine.parseInfoOutput(res.output) {
+                    self.lastParsedURL = target
                     self.info = parsed
                     self.statusText = ""
                 } else {
@@ -402,6 +468,7 @@ final class VideoDownloadStore: ObservableObject {
 
     func clearInfo() {
         parseSeq += 1
+        lastParsedURL = ""
         info = nil
         errorMessage = nil
         statusText = ""
@@ -419,8 +486,9 @@ final class VideoDownloadStore: ObservableObject {
             return
         }
         guard !isDownloading else { return }
-        let url = (info.webpage?.absoluteString).flatMap { $0.isEmpty ? nil : $0 }
-            ?? urlText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let url = lastParsedURL.isEmpty
+            ? ((info.webpage?.absoluteString).flatMap { $0.isEmpty ? nil : $0 } ?? VideoEngine.extractURL(from: urlText))
+            : lastParsedURL
         do {
             try FileManager.default.createDirectory(at: outputDir, withIntermediateDirectories: true)
         } catch {
