@@ -14,6 +14,22 @@ struct IDPhotoSheetView: View {
     @State private var savedURL: URL?
     @State private var showSaved = false
 
+    init(store: IDPhotoStore) {
+        self.store = store
+        let def: IDPhotoSheetLayout
+        if store.spec.id == "one" {
+            def = .oneInch8
+        } else if store.spec.id == "two" {
+            def = .twoInch4
+        } else {
+            def = .autoCurrent
+        }
+        _layout = State(initialValue: def)
+        _fileName = State(initialValue: store.sheetDefaultName(layout: def, format: .jpg))
+    }
+
+    private var plan: IDPhotoSheetPlan { layout.plan(for: store.spec) }
+
     var body: some View {
         VStack(spacing: 0) {
             header
@@ -69,20 +85,24 @@ struct IDPhotoSheetView: View {
             Theme.canvas
             VStack(spacing: 12) {
                 Spacer(minLength: 8)
+                let p = plan
+                let fit = min(430 / p.pageWidthMM, 470 / p.pageHeightMM)
+                let pw = p.pageWidthMM * fit
+                let ph = p.pageHeightMM * fit
                 if let cg = store.renderSheet(layout: layout, cutLines: cutLines) {
                     ZStack {
                         RoundedRectangle(cornerRadius: 3, style: .continuous)
                             .fill(Color.white)
-                            .frame(width: 309, height: 460)
+                            .frame(width: pw, height: ph)
                             .shadow(color: .black.opacity(0.16), radius: 16, x: 0, y: 8)
                         Image(nsImage: NSImage(cgImage: cg, size: .zero))
                             .resizable()
                             .interpolation(.high)
-                            .frame(width: 309, height: 460)
+                            .frame(width: pw, height: ph)
                             .clipShape(RoundedRectangle(cornerRadius: 3, style: .continuous))
                         RoundedRectangle(cornerRadius: 3, style: .continuous)
                             .stroke(Color.black.opacity(0.10), lineWidth: 1)
-                            .frame(width: 309, height: 460)
+                            .frame(width: pw, height: ph)
                     }
                 } else {
                     VStack(spacing: 8) {
@@ -93,10 +113,10 @@ struct IDPhotoSheetView: View {
                             .font(.system(size: 12.5))
                             .foregroundColor(Theme.sub)
                     }
-                    .frame(width: 309, height: 460)
+                    .frame(width: pw, height: ph)
                     .background(Color.white, in: RoundedRectangle(cornerRadius: 3))
                 }
-                Text("\(layout.rawValue) · 每张 \(layout == .oneInch8 ? "25 × 35 mm" : "35 × 49 mm") · 间距 \(Int(IDPhotoStore.sheetGapMM.rounded())) mm · \(cutLines ? "含裁切线" : "无裁切线")")
+                Text("\(layout.title(for: store.spec)) · 每张 \(sizeLabel(p.spec)) · \(p.landscape ? "相纸横向" : "相纸纵向") · 间距 \(Int(IDPhotoStore.sheetGapMM.rounded())) mm · \(cutLines ? "含裁切线" : "无裁切线")")
                     .font(.system(size: 11))
                     .foregroundColor(Color(hex: 0x86868B))
                 Spacer(minLength: 8)
@@ -118,15 +138,16 @@ struct IDPhotoSheetView: View {
             field("排版方案") {
                 Picker("", selection: $layout) {
                     ForEach(IDPhotoSheetLayout.allCases) { l in
-                        Text(l.rawValue).tag(l)
+                        Text(l.title(for: store.spec)).tag(l)
                     }
                 }
                 .labelsHidden()
                 .pickerStyle(.menu)
                 .frame(width: 242, alignment: .leading)
-                Text("6 寸相纸（4R）102 × 152 mm\n共 \(layout.count) 张 · 300 DPI")
+                Text("6 寸相纸（4R）\(Int(plan.pageWidthMM)) × \(Int(plan.pageHeightMM)) mm（\(plan.landscape ? "横向" : "纵向")）\n共 \(plan.count) 张 · 每张 \(sizeLabel(plan.spec)) · 300 DPI")
                     .font(.system(size: 10))
                     .foregroundColor(Color(hex: 0x8C8C92))
+                    .fixedSize(horizontal: false, vertical: true)
                     .lineSpacing(1)
                     .padding(.top, 3)
             }
@@ -229,24 +250,30 @@ struct IDPhotoSheetView: View {
         .background(Color(hex: 0xFAFAFB))
     }
 
+    private func sizeLabel(_ s: IDPhotoSpec) -> String {
+        if abs(s.widthMM - 50.8) < 0.01 && abs(s.heightMM - 50.8) < 0.01 { return "2 × 2 in" }
+        return "\(Int(s.widthMM.rounded())) × \(Int(s.heightMM.rounded())) mm"
+    }
+
     private func syncName() {
         let t = fileName.trimmingCharacters(in: .whitespacesAndNewlines)
         if t.isEmpty || t.hasPrefix("证件照排版") {
-            fileName = "证件照排版_\(layout.shortName).\(format.ext)"
+            fileName = store.sheetDefaultName(layout: layout, format: format)
         }
     }
 
     private func save() {
         var n = fileName.trimmingCharacters(in: .whitespacesAndNewlines)
-        if n.isEmpty { n = "证件照排版_\(layout.shortName)" }
+        if n.isEmpty { n = store.sheetDefaultName(layout: layout, format: format) }
         let suffix = "." + format.ext
         if !n.lowercased().hasSuffix(suffix) { n += suffix }
         if let u = store.exportSheet(layout: layout, cutLines: cutLines, format: format,
                                      dir: store.outputDir, baseName: n) {
             savedURL = u
             showSaved = true
+            let p = plan
             app.addRecent(path: u.path, name: u.lastPathComponent, tool: "idphoto",
-                          detail: "排版 · \(layout.shortName)")
+                          detail: "排版 · \(p.spec.shortName) \(p.cols)×\(p.rows)")
             if revealAfter {
                 NSWorkspace.shared.activateFileViewerSelecting([u])
             }
@@ -255,8 +282,9 @@ struct IDPhotoSheetView: View {
 
     private func printSheet() {
         guard let cg = store.renderSheet(layout: layout, cutLines: cutLines) else { return }
-        let ptW = IDPhotoStore.sheetPageMM.width / 25.4 * 72
-        let ptH = IDPhotoStore.sheetPageMM.height / 25.4 * 72
+        let p = plan
+        let ptW = p.pageWidthMM / 25.4 * 72
+        let ptH = p.pageHeightMM / 25.4 * 72
         let img = NSImage(cgImage: cg, size: NSSize(width: ptW, height: ptH))
         let printView = ImagePrintView(frame: NSRect(x: 0, y: 0, width: ptW, height: ptH))
         printView.image = img

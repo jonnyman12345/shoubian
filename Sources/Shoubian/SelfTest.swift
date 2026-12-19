@@ -30,9 +30,9 @@ enum SelfTest {
         return 1
     }
 
-    /// CLI: --idphoto-sheet-preview <input image> <output jpg> — 6-inch 8× one-inch sheet preview.
+    /// CLI: --idphoto-sheet-preview <input image> <output jpg> [specID] — 6-inch sheet preview (specID → auto layout).
     @MainActor
-    static func idphotoSheetPreview(input: String, output: String) -> Int32 {
+    static func idphotoSheetPreview(input: String, output: String, specID: String? = nil) -> Int32 {
         let s = IDPhotoStore()
         guard let cg = IDPhotoProcessor.loadCGImage(url: URL(fileURLWithPath: input), maxPixel: 2000) else {
             print("SHEET FAIL load \(input)")
@@ -42,11 +42,19 @@ enum SelfTest {
         s.faceBox = IDPhotoProcessor.detectFace(in: cg)
         s.cutoutImage = IDPhotoProcessor.makeCutout(of: cg)
         s.background = .blue
+        let layout: IDPhotoSheetLayout
+        if let specID, let sp = IDPhotoSpec.all.first(where: { $0.id == specID }) {
+            s.spec = sp
+            layout = .autoCurrent
+        } else {
+            layout = .oneInch8
+        }
         let dir = URL(fileURLWithPath: (output as NSString).deletingLastPathComponent)
         let name = (output as NSString).lastPathComponent
         try? FileManager.default.removeItem(atPath: output)
-        if let u = s.exportSheet(layout: .oneInch8, cutLines: true, format: .jpg, dir: dir, baseName: name) {
-            print("SHEET OK \(u.path)")
+        if let u = s.exportSheet(layout: layout, cutLines: true, format: .jpg, dir: dir, baseName: name) {
+            let p = layout.plan(for: s.spec)
+            print("SHEET OK \(u.path) layout=\(p.spec.shortName) \(p.cols)x\(p.rows) count=\(p.count)")
             return 0
         }
         print("SHEET FAIL \(s.errorMessage ?? "export")")
@@ -267,6 +275,35 @@ enum SelfTest {
             } else {
                 ok = false
                 print("SELFTEST FAIL sheet pdf export")
+            }
+            // Auto layout for any spec: US 2×2in → 1×2, Japan 45×45 → 2×3, Vietnam 40×60 → 2×2
+            if let usSpec = IDPhotoSpec.all.first(where: { $0.id == "us" }),
+               let jpSpec = IDPhotoSpec.all.first(where: { $0.id == "jp" }),
+               let vnSpec = IDPhotoSpec.all.first(where: { $0.id == "vn" }) {
+                let usPlan = IDPhotoSheetLayout.autoCurrent.plan(for: usSpec)
+                let jpPlan = IDPhotoSheetLayout.autoCurrent.plan(for: jpSpec)
+                let vnPlan = IDPhotoSheetLayout.autoCurrent.plan(for: vnSpec)
+                print("SELFTEST sheet auto us=\(usPlan.cols)x\(usPlan.rows) jp=\(jpPlan.cols)x\(jpPlan.rows) vn=\(vnPlan.cols)x\(vnPlan.rows) vn_landscape=\(vnPlan.landscape)")
+                if usPlan.count != 2 || usPlan.landscape || jpPlan.count != 6 || vnPlan.count != 4 || vnPlan.landscape {
+                    ok = false
+                    print("SELFTEST FAIL sheet auto plans")
+                }
+                idStore.spec = usSpec
+                if let cg = idStore.renderSheet(layout: .autoCurrent, cutLines: true),
+                   let j = idStore.exportSheet(layout: .autoCurrent, cutLines: true, format: .jpg, dir: sheetDir, baseName: "shoubian-sheet-auto-test.jpg") {
+                    print("SELFTEST sheet auto rendered=\(cg.width)x\(cg.height) file=\(j.lastPathComponent)")
+                    if cg.width != 1205 || cg.height != 1795 {
+                        ok = false
+                        print("SELFTEST FAIL sheet auto size")
+                    }
+                } else {
+                    ok = false
+                    print("SELFTEST FAIL sheet auto render")
+                }
+                idStore.spec = IDPhotoSpec.all[0]
+            } else {
+                ok = false
+                print("SELFTEST FAIL sheet auto specs")
             }
         } else {
             ok = false

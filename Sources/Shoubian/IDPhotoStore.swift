@@ -383,13 +383,60 @@ final class IDPhotoStore: ObservableObject {
 enum IDPhotoSheetLayout: String, CaseIterable, Identifiable {
     case oneInch8 = "8 张一寸（2 × 4）"
     case twoInch4 = "4 张二寸（2 × 2）"
+    case autoCurrent = "自动排版（当前规格）"
 
     var id: String { rawValue }
-    var shortName: String { self == .oneInch8 ? "一寸8张" : "二寸4张" }
-    var specID: String { self == .oneInch8 ? "one" : "two" }
-    var cols: Int { 2 }
-    var rows: Int { self == .oneInch8 ? 4 : 2 }
+
+    func title(for currentSpec: IDPhotoSpec) -> String {
+        switch self {
+        case .oneInch8: return "8 张一寸（2 × 4）"
+        case .twoInch4: return "4 张二寸（2 × 2）"
+        case .autoCurrent:
+            let p = plan(for: currentSpec)
+            return "自动排版 · \(p.spec.shortName) \(p.cols) × \(p.rows)"
+        }
+    }
+
+    func plan(for currentSpec: IDPhotoSpec) -> IDPhotoSheetPlan {
+        switch self {
+        case .oneInch8:
+            let s = IDPhotoSpec.all.first(where: { $0.id == "one" }) ?? currentSpec
+            return IDPhotoSheetPlan(spec: s, cols: 2, rows: 4, landscape: false)
+        case .twoInch4:
+            let s = IDPhotoSpec.all.first(where: { $0.id == "two" }) ?? currentSpec
+            return IDPhotoSheetPlan(spec: s, cols: 2, rows: 2, landscape: false)
+        case .autoCurrent:
+            return IDPhotoSheetPlan.best(for: currentSpec)
+        }
+    }
+}
+
+struct IDPhotoSheetPlan {
+    let spec: IDPhotoSpec
+    let cols: Int
+    let rows: Int
+    let landscape: Bool
+
     var count: Int { cols * rows }
+    var pageWidthMM: CGFloat { landscape ? IDPhotoStore.sheetPageMM.height : IDPhotoStore.sheetPageMM.width }
+    var pageHeightMM: CGFloat { landscape ? IDPhotoStore.sheetPageMM.width : IDPhotoStore.sheetPageMM.height }
+
+    /// 6 寸相纸上能排下的最大网格（比较纵/横两种纸张方向，取更多张的一方；并列优先纵向）。
+    static func best(for spec: IDPhotoSpec, gap: CGFloat = IDPhotoStore.sheetGapMM, minMargin: CGFloat = 3) -> IDPhotoSheetPlan {
+        func grid(w: CGFloat, h: CGFloat) -> (Int, Int) {
+            let sw = CGFloat(spec.widthMM)
+            let sh = CGFloat(spec.heightMM)
+            let c = Int(floor((w - 2 * minMargin + gap) / (sw + gap)))
+            let r = Int(floor((h - 2 * minMargin + gap) / (sh + gap)))
+            return (max(1, c), max(1, r))
+        }
+        let p = grid(w: IDPhotoStore.sheetPageMM.width, h: IDPhotoStore.sheetPageMM.height)
+        let l = grid(w: IDPhotoStore.sheetPageMM.height, h: IDPhotoStore.sheetPageMM.width)
+        if l.0 * l.1 > p.0 * p.1 {
+            return IDPhotoSheetPlan(spec: spec, cols: l.0, rows: l.1, landscape: true)
+        }
+        return IDPhotoSheetPlan(spec: spec, cols: p.0, rows: p.1, landscape: false)
+    }
 }
 
 enum IDPhotoSheetFormat: String, CaseIterable, Identifiable {
@@ -406,13 +453,15 @@ extension IDPhotoStore {
 
     private func sheetPixel(_ mm: CGFloat) -> CGFloat { (mm / 25.4 * 300).rounded() }
 
-    /// 把当前照片按方案排到 6 寸相纸上（300 DPI，1205 × 1795 px）。
+    /// 把当前照片排到 6 寸相纸上（300 DPI）。预设为 8 张一寸 / 4 张二寸；当前规格自动排版支持全部 47 种规格。
     func renderSheet(layout: IDPhotoSheetLayout, cutLines: Bool) -> CGImage? {
-        guard let photoSpec = IDPhotoSpec.all.first(where: { $0.id == layout.specID }) else { return nil }
-        guard let photo = renderPhoto(for: photoSpec) else { return nil }
+        renderSheet(plan: layout.plan(for: spec), cutLines: cutLines)
+    }
 
-        let pageW = Int(sheetPixel(IDPhotoStore.sheetPageMM.width))
-        let pageH = Int(sheetPixel(IDPhotoStore.sheetPageMM.height))
+    func renderSheet(plan: IDPhotoSheetPlan, cutLines: Bool) -> CGImage? {
+        guard let photo = renderPhoto(for: plan.spec) else { return nil }
+        let pageW = Int(sheetPixel(plan.pageWidthMM))
+        let pageH = Int(sheetPixel(plan.pageHeightMM))
         guard pageW > 0, pageH > 0,
               let space = CGColorSpace(name: CGColorSpace.sRGB),
               let ctx = CGContext(data: nil, width: pageW, height: pageH, bitsPerComponent: 8, bytesPerRow: 0,
@@ -426,8 +475,8 @@ extension IDPhotoStore {
         let pw = photo.width
         let ph = photo.height
         let gap = Int(sheetPixel(IDPhotoStore.sheetGapMM))
-        let cols = layout.cols
-        let rows = layout.rows
+        let cols = plan.cols
+        let rows = plan.rows
         let gridW = cols * pw + (cols - 1) * gap
         let gridH = rows * ph + (rows - 1) * gap
         let originX = (pageW - gridW) / 2
@@ -460,7 +509,7 @@ extension IDPhotoStore {
             return nil
         }
         let targetDir = dir ?? outputDir
-        let name = baseName ?? "证件照排版_\(layout.shortName).\(format.ext)"
+        let name = baseName ?? sheetDefaultName(layout: layout, format: format)
         let url = (try? FileManager.default.createDirectory(at: targetDir, withIntermediateDirectories: true)) != nil
             ? uniqueSheetURL(dir: targetDir, name: name) : targetDir.appendingPathComponent(name)
         if format == .jpg {
@@ -495,6 +544,17 @@ extension IDPhotoStore {
         }
         errorMessage = nil
         return url
+    }
+
+    func sheetDefaultName(layout: IDPhotoSheetLayout, format: IDPhotoSheetFormat) -> String {
+        let ext = format.ext
+        switch layout {
+        case .oneInch8: return "证件照排版_一寸8张.\(ext)"
+        case .twoInch4: return "证件照排版_二寸4张.\(ext)"
+        case .autoCurrent:
+            let p = layout.plan(for: spec)
+            return "证件照排版_\(p.spec.shortName)_\(p.count)张.\(ext)"
+        }
     }
 
     private func uniqueSheetURL(dir: URL, name: String) -> URL {

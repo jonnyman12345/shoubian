@@ -37,7 +37,10 @@ struct IDPhotoView: View {
             IDPhotoSheetView(store: store)
                 .environmentObject(app)
         }
-        .onReceive(NotificationCenter.default.publisher(for: .shoubianIDPhotoSheet)) { _ in
+        .onReceive(NotificationCenter.default.publisher(for: .shoubianIDPhotoSheet)) { note in
+            if let specID = note.object as? String, let s = IDPhotoSpec.all.first(where: { $0.id == specID }) {
+                store.spec = s
+            }
             showSheet = true
         }
         .alert("已保存证件照", isPresented: $showSuccess) {

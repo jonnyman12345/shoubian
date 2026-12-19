@@ -41,16 +41,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         if let i = args.firstIndex(of: "--idphoto-sheet-preview"), i + 2 < args.count {
-            let code = MainActor.assumeIsolated { SelfTest.idphotoSheetPreview(input: args[i + 1], output: args[i + 2]) }
+            let specID: String? = (i + 3 < args.count && !args[i + 3].hasPrefix("-")) ? args[i + 3] : nil
+            let code = MainActor.assumeIsolated { SelfTest.idphotoSheetPreview(input: args[i + 1], output: args[i + 2], specID: specID) }
             exit(code)
         }
         if let i = args.firstIndex(of: "--idphoto-sheet"), i + 1 < args.count {
             let u = URL(fileURLWithPath: args[i + 1])
+            let specID: String? = (i + 2 < args.count && !args[i + 2].hasPrefix("-")) ? args[i + 2] : nil
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
                 NotificationCenter.default.post(name: .shoubianOpenIDPhoto, object: [u])
             }
             DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) {
-                NotificationCenter.default.post(name: .shoubianIDPhotoSheet, object: nil)
+                NotificationCenter.default.post(name: .shoubianIDPhotoSheet, object: specID)
             }
         }
         if let i = args.firstIndex(of: "--parcel-query"), i + 1 < args.count {
