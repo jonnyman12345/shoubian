@@ -1,0 +1,104 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 1080px; height: 1440px; overflow: hidden; }
+body {
+  font-family: "PingFang SC", "Hiragino Sans GB", "Heiti SC", sans-serif;
+  color: #1D1D1F; background: #F7F4EF; position: relative;
+}
+.page { position: relative; width: 1080px; height: 1440px; padding: 64px 64px 58px; overflow: hidden;
+        background: linear-gradient(160deg, #FBF9F5 0%, #F4F1EA 55%, #EEF3F8 100%); }
+.blob { position: absolute; border-radius: 50%; filter: blur(2px); opacity: .55; }
+.b1 { width: 520px; height: 520px; right: -190px; top: -170px; background: radial-gradient(circle at 35% 35%, #CFE4FF, #EAF3FF 70%); }
+.b2 { width: 460px; height: 460px; left: -190px; bottom: -150px; background: radial-gradient(circle at 60% 40%, #DFF3E8, #F0FAF5 70%); }
+.b3 { width: 300px; height: 300px; right: 40px; bottom: 40px; background: radial-gradient(circle at 50% 50%, #FFE9C7, #FFF8EC 70%); opacity: .45; }
+.content { position: relative; z-index: 2; height: 100%; display: flex; flex-direction: column; }
+
+.brandbar { display: flex; align-items: center; gap: 16px; margin-bottom: 30px; }
+.appicon { width: 66px; height: 66px; border-radius: 16px; background: linear-gradient(160deg, #3B9BFF, #0071E3);
+           color: #fff; font-size: 38px; font-weight: 900; display: flex; align-items: center; justify-content: center;
+           box-shadow: 0 10px 24px rgba(0,113,227,.28); letter-spacing: -2px; }
+.brand { font-size: 36px; font-weight: 900; letter-spacing: .02em; }
+.brand small { display: block; font-size: 18px; font-weight: 600; color: #8A8A8F; letter-spacing: .16em; margin-top: 2px; }
+.pill { margin-left: auto; font-size: 22px; font-weight: 700; color: #0071E3; background: #E8F2FF;
+        border: 1.5px solid #BBD9FF; padding: 10px 22px; border-radius: 999px; }
+.pill.green { color: #0E7A48; background: #E4F6EC; border-color: #BCE6D0; }
+
+.kicker { font-size: 25px; font-weight: 800; color: #0071E3; letter-spacing: .08em; margin-bottom: 14px; }
+h1 { font-size: 82px; line-height: 1.12; font-weight: 900; letter-spacing: -1.5px; }
+h1 .hl { background: linear-gradient(transparent 60%, #FFDA62 60%); padding: 0 6px; }
+h1 .blue { color: #0071E3; }
+.sub { font-size: 30px; line-height: 1.55; color: #55555A; font-weight: 500; margin-top: 18px; }
+.sub b { color: #1D1D1F; font-weight: 800; }
+
+.win { border-radius: 18px; overflow: hidden; background: #fff;
+       box-shadow: 0 34px 70px rgba(30,30,40,.22), 0 4px 14px rgba(30,30,40,.10);
+       border: 1px solid rgba(20,20,30,.10); }
+.win img { display: block; width: 100%; height: auto; }
+
+.chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 11px; }
+.chip { display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-size: 21px; font-weight: 700; color: #2C2C2E;
+        background: #FFFFFF; border: 1.5px solid rgba(0,0,0,.07); border-radius: 999px; padding: 11px 20px;
+        box-shadow: 0 4px 12px rgba(0,0,0,.05); }
+.dot { width: 12px; height: 12px; border-radius: 50%; }
+
+.foot { margin-top: auto; display: flex; align-items: center; justify-content: space-between;
+        font-size: 22px; color: #6E6E73; font-weight: 600; padding-top: 22px; border-top: 1.5px dashed rgba(0,0,0,.12); }
+.foot .url { color: #0071E3; font-weight: 800; }
+
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 22px; margin-top: 26px; }
+.item { display: flex; gap: 14px; align-items: flex-start; background: rgba(255,255,255,.78);
+        border: 1.5px solid rgba(0,0,0,.06); border-radius: 18px; padding: 16px 18px; }
+.ico { width: 48px; height: 48px; border-radius: 13px; display: flex; align-items: center; justify-content: center;
+       font-size: 25px; flex: 0 0 auto; }
+.item h3 { font-size: 25px; font-weight: 800; line-height: 1.25; }
+.item p { font-size: 18px; color: #6E6E73; margin-top: 4px; line-height: 1.4; font-weight: 500; }
+.bullets { margin-top: 22px; display: grid; gap: 13px; }
+.bullet { display: flex; align-items: flex-start; gap: 12px; font-size: 25px; font-weight: 600; color: #2C2C2E; line-height: 1.4; }
+.bullet .tick { flex: 0 0 auto; width: 30px; height: 30px; border-radius: 50%; background: #0071E3; color: #fff;
+                font-size: 18px; font-weight: 900; display: flex; align-items: center; justify-content: center; margin-top: 3px; }
+.bullet b { font-weight: 900; }
+.stack { position: relative; }
+.shot-a { transform: rotate(-1.6deg); }
+.shot-b { position: absolute; right: -8px; bottom: -34px; width: 47%; transform: rotate(2.2deg); }
+.tag { position: absolute; background: #1D1D1F; color: #fff; font-size: 21px; font-weight: 700;
+       padding: 9px 18px; border-radius: 999px; box-shadow: 0 8px 18px rgba(0,0,0,.18); }
+.tag.yellow { background: #FFD84D; color: #1D1D1F; }
+.num { position: absolute; right: 64px; top: 52px; font-size: 150px; font-weight: 900; color: rgba(0,113,227,.08); letter-spacing: -6px; }
+.steps { margin-top: 26px; display: grid; gap: 16px; }
+.step { display: flex; gap: 16px; align-items: flex-start; }
+.step .n { flex: 0 0 auto; width: 46px; height: 46px; border-radius: 50%; background: #0071E3; color: #fff;
+           display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 900; }
+.step h3 { font-size: 28px; font-weight: 800; line-height: 1.3; }
+.step p { font-size: 20px; color: #6E6E73; margin-top: 4px; line-height: 1.45; word-break: break-all; }
+.bigurl { margin-top: 26px; background: #1D1D1F; color: #fff; border-radius: 20px; padding: 26px 30px; }
+.bigurl small { display: block; font-size: 19px; color: #A1A1A6; letter-spacing: .06em; margin-bottom: 8px; }
+.bigurl div { font-size: 38px; font-weight: 800; color: #7FC4FF; word-break: break-all; line-height: 1.25; }
+.note { margin-top: 22px; background: rgba(255,255,255,.8); border: 1.5px solid rgba(0,0,0,.07); border-radius: 18px;
+        padding: 20px 24px; font-size: 20px; color: #55555A; line-height: 1.6; }
+.note b { color: #1D1D1F; }
+
+</style></head>
+<body><div class="page"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
+<div class="content">
+
+<div class="brandbar">
+  <div class="appicon">手</div>
+  <div class="brand">手边<small>SHOUBIAN</small></div>
+  <div class="pill">免费 macOS 工具</div>
+</div>
+
+<div class="num">04</div>
+<div class="kicker">图片转 PDF · 快递查询 · OFD 阅读</div>
+<h1 style="font-size:68px"><span class="blue">OFD</span> 公文直接能看<br>图片快递也<span class="hl">顺手办</span></h1>
+<div class="sub" style="font-size:28px">OFD 公文 / 发票直接看、直接打印；多张图片合 PDF；快递单号自动识别看轨迹</div>
+<div class="stack" style="margin-top:26px">
+  <div class="win shot-a" style="width:88%"><img src="file:///Users/jonny/projects/Shoubian/marketing/xhs/assets/images-to-pdf.png"></div>
+  <div class="win shot-b"><img src="file:///Users/jonny/projects/Shoubian/marketing/xhs/assets/parcel.png"></div>
+</div>
+<div class="bullets" style="margin-top:54px">
+  <div class="bullet"><span class="tick">✓</span><span><b>OFD 阅读 / 打印</b>：转 PDF 保真渲染，中文完整不漏字</span></div>
+  <div class="bullet"><span class="tick">✓</span><span><b>图片转 PDF</b>：多张照片 / 扫描件排序合成，纸张大小可选</span></div>
+  <div class="bullet"><span class="tick">✓</span><span><b>快递查询</b>：顺丰 / 圆通 / 中通等自动识别，时间轴看物流</span></div>
+</div>
+<div class="foot"><span>最近使用记录保存在本机</span><span class="url">一屏搞定日常办公</span></div>
+</div></div></body></html>

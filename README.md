@@ -93,7 +93,7 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 内置 yt-dlp（`vendor/ytdlp/yt-dlp` 2026.12.12），粘贴链接即可解析并下载平台原始视频流（无水印）：
 - **支持平台**：YouTube、小红书、抖音、TikTok、哔哩哔哩、微博、Instagram、X、Facebook、Vimeo 等 1000+ 网站（取决于 yt-dlp 支持）
 - **分享链接 / 文案**：直接粘贴整段分享文案即可，自动提取链接并展开短链：
-  - 抖音 `v.douyin.com/xxxx` → 自动跟随跳转并规范化为 `www.douyin.com/video/<id>`；抖音风控要求浏览器 Cookie，请先在浏览器访问 `douyin.com`（或登录），再在右侧选择该浏览器读取 Cookie
+  - 抖音 `v.douyin.com/xxxx` → 自动直连展开短链并规范化为 `www.douyin.com/video/<id>`，走内置的 `ttwid + x-tt-argus` 详情接口通道解析（免 Cookie，可选择最佳 / 1080p / 720p 等清晰度）；若接口变更会自动回退到 yt-dlp（此时可选浏览器 Cookie）
   - 小红书 `xhslink.com/...` → 自动展开为 `xiaohongshu.com/discovery/item/<id>?xsec_token=...`（保留访问令牌）；部分笔记仍需浏览器 Cookie
 - **清晰度**：最佳画质（自动合并）、1080p、720p、480p、360p、仅音频（M4A）；清晰度取决于源视频实际提供的格式
 - 解析后显示标题、平台、作者、时长、链接与缩略图；下载时显示实时进度百分比，可取消
@@ -117,7 +117,7 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 - **应用**：SwiftUI + AppKit + PDFKit + CoreGraphics / ImageIO + Vision（人脸检测 `VNDetectFaceRectanglesRequest`、主体抠图 `VNGenerateForegroundInstanceMaskRequest`）+ CoreImage（蒙版合成）
 - **快递查询**：URLSession 调用快递100 公共接口（`autonumber/autoComNum` 自动识别 + `query` 查询轨迹），不依赖第三方 SDK；应用内通过 `connectionProxyDictionary` 固定直连
 - **压缩解压**：内置 7-Zip 23.01 命令行 `7zz`（`vendor/7zip/7zz`，LGPL / unRAR 许可，许可证见 `vendor/7zip/License.txt`，打包时放到 `Contents/Resources/bin/7zz`）；tar 系列打包/解包调用系统 `/usr/bin/tar`（bsdtar），其余格式压缩/解压/列表调用 7zz
-- **视频下载**：内置 yt-dlp 独立二进制（`vendor/ytdlp/yt-dlp` 2026.12.12，Unlicense；打包到 `Contents/Resources/bin/yt-dlp`），通过 `--print` 模板解析视频信息与进度、`after_move:filepath` 取最终文件；系统代理通过 `CFNetworkCopySystemProxySettings` 读取；合并依赖系统 ffmpeg（`--ffmpeg-location`）
+- **视频下载**：内置 yt-dlp 独立二进制（`vendor/ytdlp/yt-dlp` 2026.12.12，Unlicense；打包到 `Contents/Resources/bin/yt-dlp`），通过 `--print` 模板解析视频信息与进度、`after_move:filepath` 取最终文件；系统代理通过 `CFNetworkCopySystemProxySettings` 读取；合并依赖系统 ffmpeg（`--ffmpeg-location`）。抖音额外内置免 Cookie 通道：curl 获取 `ttwid` 访客 Cookie → `/aweme/v1/web/aweme/detail/`（带 `x-tt-argus: 1`）→ 取 `video.bit_rate` 最高档 `douyinvod.com` 直链 → URLSession 直接下载（参考 gdSHAY/douyin-wm-downloader 的公开研究）
 - **OFD → PDF**：`ofdconverter/` 为独立 Java 21 工程，使用 [ofdrw-converter](https://github.com/ofdrw/ofdrw) 2.3.7（默认 iText 引擎）将 OFD 转成 PDF；打包时用 `jlink` 生成精简 JRE 与依赖一起内嵌进 `.app`
 - **打包**：`build.command`（Swift 构建 → Gradle 拉取/构建转换器 → jlink → 组装 .app → ad-hoc 签名 → DMG）
 
@@ -133,7 +133,7 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 ./build.command
 ```
 
-产物：`build/手边.app` 和 `~/Downloads/手边-0.8.1-arm64.dmg`（约 119 MB）。
+产物：`build/手边.app` 和 `~/Downloads/手边-0.8.2-arm64.dmg`（约 119 MB）。
 
 ## 自测
 
@@ -150,7 +150,7 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 6. 快递查询：离线解析固定物流 JSON（轨迹排序、已签收状态识别）
 7. 证件照排版：6 寸 8 张一寸渲染（1205×1795）、JPG 300 DPI 元数据、PDF 页面尺寸（289×431 pt）校验；任意规格自动排版网格校验（美国签证 1×2、日本 2×3、越南 2×2）并渲染导出
 8. 压缩解压：压缩并解压 ZIP / 7Z / TAR.GZ（校验文件内容一致、条目列表）、加密 ZIP 密码解压
-9. 视频下载：离线校验信息解析（标题/平台/时长）与进度解析（42.3% → 0.423）；确认 yt-dlp 组件存在
+9. 视频下载：离线校验信息解析（标题/平台/时长）与进度解析（42.3% → 0.423）；抖音详情 JSON 解析（标题/作者/时长/清晰度档位）；确认 yt-dlp 组件存在
 
 > 仓库**不包含真实电子发票**（`samples/invoice.ofd` 已加入 `.gitignore`，因为发票含真实公司与个人信息）。运行自测前请把你自己的任意 `.ofd` 放到 `samples/invoice.ofd`。
 
@@ -220,6 +220,7 @@ Info.plist / Package.swift / build.command
 - 快递查询使用快递100 公共接口（非官方开放的免费接口，可能限流或调整）；物流数据仅供参考，请以快递公司官方结果为准。查询仅发送单号，历史记录只保存在本机。
 - 压缩解压：RAR / RAR5 等格式仅支持解压（7-Zip 不支持创建 RAR）；加密压缩包密码仅用于本次解压，不保存。内置 7-Zip 23.01 遵循 LGPL 与 unRAR 许可（见 `vendor/7zip/License.txt`）；tar 系列使用系统 bsdtar。
 - 视频下载：「无水印」指获取平台对外提供的原始视频流（不带平台叠加水印），个别平台/内容本身带有内置水印则无法去除；仅适用于你有权保存的公开内容，请遵守平台条款与版权。内置 yt-dlp 遵循 Unlicense（见 `vendor/ytdlp/LICENSE`）；1080p 及以上通常需要系统安装 ffmpeg 来合并音视频。
-  - 抖音：必须从浏览器读取 Cookie（需先在浏览器打开 douyin.com），否则平台返回 403；小红书：短链会保留 `xsec_token`，但部分笔记仍需 Cookie 或本身没有视频（图文笔记无法下载视频）。
+  - 抖音：应用内置免 Cookie 的详情接口通道（`ttwid` 访客 Cookie + `x-tt-argus` 请求头 + `bit_rate` 直链），短链自动直连展开；接口变更时会自动回退 yt-dlp（需浏览器 Cookie）。小红书：短链会保留 `xsec_token`，但部分笔记仍需 Cookie 或本身没有视频（图文笔记无法下载视频）。
+  - 浏览器 Cookie 读取（Chrome / Safari 等）受 macOS 权限限制：若提示读取失败，请在 系统设置 → 隐私与安全性 → 完全磁盘访问权限 里给「手边」授权。
   - 分享短链解析依赖 `curl -L` 跟随跳转（应用内置 `/usr/bin/curl`），短链过期时会退回到原链接并提示无法解析。
 - 暂未添加开源许可证（默认保留所有权利）。

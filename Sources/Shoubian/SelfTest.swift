@@ -456,6 +456,21 @@ enum SelfTest {
             ok = false
             print("SELFTEST FAIL video yt-dlp missing")
         }
+        // 抖音详情接口解析（免 Cookie 通道）
+        let dyFixture = #"{"aweme_detail":{"aweme_id":"7720639157957086507","desc":"抖音测试标题","author":{"nickname":"演示作者"},"video":{"duration":246643,"width":720,"height":1280,"cover":{"url_list":["https://example.com/cover.jpg"]},"bit_rate":[{"gear_name":"normal_720_0","bit_rate":1248855,"play_addr":{"width":720,"height":1280,"url_list":["https://example.com/v720.mp4"],"data_size":38502695}},{"gear_name":"adapt_540_1","bit_rate":456274,"play_addr":{"width":576,"height":1024,"url_list":["https://example.com/v540.mp4"],"data_size":20000000}}]}}}"#
+        if let dy = VideoEngine.parseDouyinDetailJSON(Data(dyFixture.utf8)) {
+            print("SELFTEST douyin detail title=\(dy.info.title) author=\(dy.info.uploader) gears=\(dy.gears.count) best=\(dy.gears.max(by: { $0.bitrate < $1.bitrate })?.height ?? 0)p")
+            if dy.info.title != "抖音测试标题" || dy.info.uploader != "演示作者" || dy.gears.count != 2
+                || dy.info.durationText != "4:07" || dy.info.platformName != "抖音"
+                || VideoEngine.douyinID(from: "https://www.douyin.com/video/7720639157957086507") != "7720639157957086507" {
+                ok = false
+                print("SELFTEST FAIL douyin detail parse")
+            }
+        } else {
+            ok = false
+            print("SELFTEST FAIL douyin detail parse")
+        }
+
         // 分享文案提取 + 短链规范化（抖音 / 小红书）
         let shareText = "7.29 复制打开抖音，看看【某人的作品】 https://v.douyin.com/iAbCdEf/ 复制此链接"
         let extracted = VideoEngine.extractURL(from: shareText)
