@@ -21,6 +21,8 @@ struct ContentView: View {
                     ParcelView(store: app.parcel)
                 case .archive:
                     ArchiveView(store: app.archive)
+                case .video:
+                    VideoDownloadView(store: app.video)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -53,6 +55,10 @@ struct ContentView: View {
         .onReceive(NotificationCenter.default.publisher(for: .shoubianArchiveDemoExtract)) { _ in
             app.tool = .archive
             app.archive.loadDemoExtract()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .shoubianVideoDemo)) { _ in
+            app.tool = .video
+            app.video.loadDemo()
         }
         .sheet(isPresented: $app.showAbout) {
             AboutView().environmentObject(app)

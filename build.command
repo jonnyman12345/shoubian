@@ -4,7 +4,7 @@ set -eu
 cd "${0:A:h}"
 
 APP_NAME="手边"
-VERSION="0.7.0"
+VERSION="0.8.0"
 
 if [ -z "${JAVA_HOME:-}" ]; then
   JAVA_HOME="$(/usr/libexec/java_home -v 21 2>/dev/null || true)"
@@ -38,6 +38,9 @@ cp assets/Shoubian.icns "$APP/Contents/Resources/Shoubian.icns"
 cp vendor/7zip/7zz "$APP/Contents/Resources/bin/7zz"
 chmod +x "$APP/Contents/Resources/bin/7zz"
 cp vendor/7zip/License.txt "$APP/Contents/Resources/7zip-License.txt"
+cp vendor/ytdlp/yt-dlp "$APP/Contents/Resources/bin/yt-dlp"
+chmod +x "$APP/Contents/Resources/bin/yt-dlp"
+cp vendor/ytdlp/LICENSE "$APP/Contents/Resources/yt-dlp-LICENSE.txt"
 cp ofdconverter/build/dist/lib/*.jar "$APP/Contents/Resources/ofd-helper/lib/"
 rm -rf "$APP/Contents/Resources/ofd-jre"
 cp -R build/ofd-jre "$APP/Contents/Resources/ofd-jre"

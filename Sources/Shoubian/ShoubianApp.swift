@@ -64,6 +64,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 NotificationCenter.default.post(name: .shoubianParcelDemo, object: nil)
             }
         }
+        if let i = args.firstIndex(of: "--video-test"), i + 1 < args.count {
+            let outDir = (i + 2 < args.count && !args[i + 2].hasPrefix("-")) ? args[i + 2] : NSTemporaryDirectory() + "shoubian-video-test"
+            let code = MainActor.assumeIsolated { SelfTest.videoTestCLI(url: args[i + 1], outDir: outDir) }
+            exit(code)
+        }
         if args.contains("--archive-demo") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
                 NotificationCenter.default.post(name: .shoubianArchiveDemo, object: nil)
@@ -72,6 +77,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if args.contains("--archive-demo-extract") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
                 NotificationCenter.default.post(name: .shoubianArchiveDemoExtract, object: nil)
+            }
+        }
+        if args.contains("--video-demo") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+                NotificationCenter.default.post(name: .shoubianVideoDemo, object: nil)
             }
         }
         let fileArgs = CommandLine.arguments.dropFirst().filter {
@@ -103,6 +113,7 @@ extension Notification.Name {
     static let shoubianIDPhotoSheet = Notification.Name("shoubian.idPhotoSheet")
     static let shoubianArchiveDemo = Notification.Name("shoubian.archiveDemo")
     static let shoubianArchiveDemoExtract = Notification.Name("shoubian.archiveDemoExtract")
+    static let shoubianVideoDemo = Notification.Name("shoubian.videoDemo")
 }
 
 struct WindowConfigurator: NSViewRepresentable {

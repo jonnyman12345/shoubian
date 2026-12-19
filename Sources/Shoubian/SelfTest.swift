@@ -61,6 +61,37 @@ enum SelfTest {
         return 1
     }
 
+    /// CLI: --video-test <url> [outdir] — parse + download a video end-to-end.
+    @MainActor
+    static func videoTestCLI(url: String, outDir: String) -> Int32 {
+        let s = VideoDownloadStore()
+        s.urlText = url
+        s.proxyText = VideoEngine.systemProxy()
+        s.useProxy = !s.proxyText.isEmpty
+        s.outputDir = URL(fileURLWithPath: outDir, isDirectory: true)
+        try? FileManager.default.createDirectory(at: s.outputDir, withIntermediateDirectories: true)
+        s.quality = .p720
+        s.revealAfter = false
+        s.parse()
+        let d1 = Date().addingTimeInterval(45)
+        while Date() < d1 && s.isParsing { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
+        guard let info = s.info else {
+            print("VIDEO FAIL parse \(s.errorMessage ?? "unknown")")
+            return 1
+        }
+        print("VIDEO INFO \(info.title) | \(info.uploader) | \(info.durationText) | \(info.platformName)")
+        s.download()
+        let d2 = Date().addingTimeInterval(180)
+        while Date() < d2 && s.isDownloading { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
+        if let u = s.lastOutputURL {
+            let size = ((try? FileManager.default.attributesOfItem(atPath: u.path)[.size] as? NSNumber)?.int64Value) ?? 0
+            print("VIDEO OK \(u.path) bytes=\(size)")
+            return 0
+        }
+        print("VIDEO FAIL download \(s.errorMessage ?? "unknown")")
+        return 1
+    }
+
     /// CLI: --parcel-query <number> — live tracking lookup for verification.
     @MainActor
     static func parcelQueryCLI(number: String) -> Int32 {
@@ -406,6 +437,25 @@ enum SelfTest {
             print("SELFTEST FAIL archive: 7zz missing")
         }
         try? FileManager.default.removeItem(at: archRoot)
+
+        // 8. Video download helpers (offline parsers)
+        let infoFixture = "测试视频标题\u{1F}演示作者\u{1F}95.5\u{1F}youtube\u{1F}https://i.ytimg.com/vi/x/hq.jpg\u{1F}https://www.youtube.com/watch?v=x"
+        if let vinfo = VideoEngine.parseInfoOutput(infoFixture) {
+            let p1 = VideoEngine.parseProgress("[download]  42.3% of 12.00MiB at 1.00MiB/s ETA 00:08") ?? -1
+            let p2 = VideoEngine.parseProgress("[download] 100% of 12.00MiB in 00:05 at 2.00MiB/s") ?? -1
+            print("SELFTEST video info=\(vinfo.title) platform=\(vinfo.platformName) dur=\(vinfo.durationText) progress=\(p1)/\(p2)")
+            if vinfo.title != "测试视频标题" || vinfo.platformName != "YouTube" || abs(p1 - 0.423) > 0.001 || p2 != 1.0 {
+                ok = false
+                print("SELFTEST FAIL video parsers")
+            }
+        } else {
+            ok = false
+            print("SELFTEST FAIL video info parse")
+        }
+        if VideoEngine.bundledYTDlp == nil {
+            ok = false
+            print("SELFTEST FAIL video yt-dlp missing")
+        }
 
         print(ok ? "SELFTEST PASS" : "SELFTEST FAIL")
         return ok ? 0 : 1

@@ -15,6 +15,7 @@ struct HomeView: View {
                         idphotoCard
                         parcelCard
                         archiveCard
+                        videoCard
                     }
                     recentSection
                     upcomingSection
@@ -176,12 +177,26 @@ struct HomeView: View {
         )
     }
 
+    private var videoCard: some View {
+        ToolCard(
+            title: "视频下载",
+            desc: "粘贴 YouTube / 小红书 / 抖音等视频链接，选择分辨率，无水印保存到本机。",
+            icon: "arrow.down.circle",
+            iconColors: [Color(hex: 0xFF6B81), Color(hex: 0xE13A55)],
+            glow: Color(hex: 0xE13A55).opacity(0.10),
+            dropHint: "支持 1000+ 网站",
+            buttonTitle: "粘贴链接…",
+            action: { app.tool = .video }
+        )
+    }
+
     private func recentIcon(_ r: RecentItem) -> String {
         switch r.tool {
         case "ofd": return "doc.text"
         case "idphoto": return "person.crop.rectangle"
         case "parcel": return "shippingbox"
         case "archive": return "archivebox"
+        case "video": return "arrow.down.circle"
         default: return "photo.on.rectangle"
         }
     }
@@ -192,6 +207,7 @@ struct HomeView: View {
         case "idphoto": return Color(hex: 0x6B4CE6)
         case "parcel": return Color(hex: 0xD9830B)
         case "archive": return Color(hex: 0x0B8FA3)
+        case "video": return Color(hex: 0xE13A55)
         default: return Color(hex: 0x159957)
         }
     }
@@ -202,6 +218,7 @@ struct HomeView: View {
         case "idphoto": return Color(hex: 0xF1ECFF)
         case "parcel": return Color(hex: 0xFFF3E3)
         case "archive": return Color(hex: 0xE6F6F9)
+        case "video": return Color(hex: 0xFFE9ED)
         default: return Color(hex: 0xE9F7EF)
         }
     }
@@ -212,6 +229,7 @@ struct HomeView: View {
         case "idphoto": return "证件照"
         case "parcel": return "快递查询"
         case "archive": return "压缩解压"
+        case "video": return "视频下载"
         default: return "图片转 PDF"
         }
     }

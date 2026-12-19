@@ -1,6 +1,6 @@
 # 手边
 
-macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包含工具：**OFD 阅读 / 打印**、**图片转 PDF**、**证件照**、**快递查询**、**压缩解压**。文件只在本机处理；快递查询仅将单号发送至快递100。
+macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包含工具：**OFD 阅读 / 打印**、**图片转 PDF**、**证件照**、**快递查询**、**压缩解压**、**视频下载**。文件只在本机处理；快递查询仅将单号发送至快递100。
 
 ![首页](docs/screenshots/home.png)
 
@@ -89,8 +89,22 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 
 ![解压文件](docs/screenshots/archive-extract.png)
 
+### 视频下载
+内置 yt-dlp（`vendor/ytdlp/yt-dlp` 2026.12.12），粘贴链接即可解析并下载平台原始视频流（无水印）：
+- **支持平台**：YouTube、小红书、抖音、TikTok、哔哩哔哩、微博、Instagram、X、Facebook、Vimeo 等 1000+ 网站（取决于 yt-dlp 支持）；小红书 / 抖音 / B 站等需登录的内容可在右侧选择从浏览器读取 Cookie
+- **清晰度**：最佳画质（自动合并）、1080p、720p、480p、360p、仅音频（M4A）；清晰度取决于源视频实际提供的格式
+- 解析后显示标题、平台、作者、时长、链接与缩略图；下载时显示实时进度百分比，可取消
+- 音视频合并需要系统 **ffmpeg**（自动在 `/opt/homebrew/bin`、`/usr/local/bin`、`/usr/bin` 查找；无 ffmpeg 时退回单文件格式，最高通常 720p）
+- **网络代理**：默认读取 macOS 系统代理并传给 yt-dlp，可在右侧修改或关闭直连
+- **Cookie**：可选 Chrome / Safari / Edge / Firefox / Brave，读取本机浏览器已登录会话（首次可能弹钥匙串授权）
+- 下载完成后可自动在访达中显示，并记入最近使用
+
+> 仅用于下载你有权保存的公开内容（如自己的作品、已获授权或允许下载的素材）；不支持 DRM / 付费 / 私密内容，请遵守平台条款与版权。
+
+![视频下载](docs/screenshots/video.png)
+
 ### 其他
-- **首页**：2 列工具卡片网格（OFD 阅读、图片转 PDF、证件照、快递查询、压缩解压）、最近使用（本地最多 12 条）、即将推出占位、隐私说明
+- **首页**：2 列工具卡片网格（OFD 阅读、图片转 PDF、证件照、快递查询、压缩解压、视频下载）、最近使用（本地最多 12 条）、即将推出占位、隐私说明
 - 把 `.ofd` / 图片 / 文件夹拖进窗口自动切换到对应工具
 - Finder 中双击 `.ofd` 可用手边打开（已注册 UTI `local.shoubian.ofd`）
 - 命令行：`手边.app/Contents/MacOS/Shoubian <文件…>` 或用 `open -a 手边.app xxx.ofd`
@@ -100,6 +114,7 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 - **应用**：SwiftUI + AppKit + PDFKit + CoreGraphics / ImageIO + Vision（人脸检测 `VNDetectFaceRectanglesRequest`、主体抠图 `VNGenerateForegroundInstanceMaskRequest`）+ CoreImage（蒙版合成）
 - **快递查询**：URLSession 调用快递100 公共接口（`autonumber/autoComNum` 自动识别 + `query` 查询轨迹），不依赖第三方 SDK；应用内通过 `connectionProxyDictionary` 固定直连
 - **压缩解压**：内置 7-Zip 23.01 命令行 `7zz`（`vendor/7zip/7zz`，LGPL / unRAR 许可，许可证见 `vendor/7zip/License.txt`，打包时放到 `Contents/Resources/bin/7zz`）；tar 系列打包/解包调用系统 `/usr/bin/tar`（bsdtar），其余格式压缩/解压/列表调用 7zz
+- **视频下载**：内置 yt-dlp 独立二进制（`vendor/ytdlp/yt-dlp` 2026.12.12，Unlicense；打包到 `Contents/Resources/bin/yt-dlp`），通过 `--print` 模板解析视频信息与进度、`after_move:filepath` 取最终文件；系统代理通过 `CFNetworkCopySystemProxySettings` 读取；合并依赖系统 ffmpeg（`--ffmpeg-location`）
 - **OFD → PDF**：`ofdconverter/` 为独立 Java 21 工程，使用 [ofdrw-converter](https://github.com/ofdrw/ofdrw) 2.3.7（默认 iText 引擎）将 OFD 转成 PDF；打包时用 `jlink` 生成精简 JRE 与依赖一起内嵌进 `.app`
 - **打包**：`build.command`（Swift 构建 → Gradle 拉取/构建转换器 → jlink → 组装 .app → ad-hoc 签名 → DMG）
 
@@ -115,7 +130,7 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 ./build.command
 ```
 
-产物：`build/手边.app` 和 `~/Downloads/手边-0.7.0-arm64.dmg`（约 84 MB）。
+产物：`build/手边.app` 和 `~/Downloads/手边-0.8.0-arm64.dmg`（约 119 MB）。
 
 ## 自测
 
@@ -132,6 +147,7 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 6. 快递查询：离线解析固定物流 JSON（轨迹排序、已签收状态识别）
 7. 证件照排版：6 寸 8 张一寸渲染（1205×1795）、JPG 300 DPI 元数据、PDF 页面尺寸（289×431 pt）校验；任意规格自动排版网格校验（美国签证 1×2、日本 2×3、越南 2×2）并渲染导出
 8. 压缩解压：压缩并解压 ZIP / 7Z / TAR.GZ（校验文件内容一致、条目列表）、加密 ZIP 密码解压
+9. 视频下载：离线校验信息解析（标题/平台/时长）与进度解析（42.3% → 0.423）；确认 yt-dlp 组件存在
 
 > 仓库**不包含真实电子发票**（`samples/invoice.ofd` 已加入 `.gitignore`，因为发票含真实公司与个人信息）。运行自测前请把你自己的任意 `.ofd` 放到 `samples/invoice.ofd`。
 
@@ -148,6 +164,13 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 ```bash
 "build/手边.app/Contents/MacOS/Shoubian" --parcel-query SF1234567890123   # 打印快递公司 / 状态 / 轨迹数
 "build/手边.app/Contents/MacOS/Shoubian" --parcel-demo                      # 用本地演示数据打开界面（不联网）
+```
+
+视频下载命令行验证（联网，需系统代理可用）：
+
+```bash
+"build/手边.app/Contents/MacOS/Shoubian" --video-test "https://www.youtube.com/watch?v=…" /tmp/video-out
+"build/手边.app/Contents/MacOS/Shoubian" --video-demo                       # 用演示数据打开视频下载页（不联网）
 ```
 
 ## 目录结构
@@ -170,10 +193,13 @@ Sources/Shoubian/
   ParcelView.swift       快递查询页（搜索栏 / 结果 / 时间轴 / 历史）
   ArchiveStore.swift     压缩解压：7zz / tar 引擎、压缩列表、解压与列表解析
   ArchiveView.swift      压缩解压页（压缩 / 解压两个标签页）
+  VideoDownloadStore.swift 视频下载：yt-dlp 引擎、清晰度、进度与错误解析
+  VideoDownloadView.swift视频下载页
   Components.swift / Theme.swift
   SelfTest.swift         --selftest
 ofdconverter/            Java 21 + Gradle：OFD→PDF 转换器（local.shoubian.OfdConvert）
 vendor/7zip/             内置 7-Zip 命令行 7zz 与 License.txt（压缩解压引擎）
+vendor/ytdlp/            内置 yt-dlp 独立二进制与 LICENSE（视频下载引擎）
 scripts/gen-assets.swift 图标与测试图片生成脚本
 samples/images/          自测用合成图片
 samples/invoice.ofd      （不提交；自备真实 OFD 用于验证）
@@ -190,4 +216,5 @@ Info.plist / Package.swift / build.command
 - 证件照抠图使用 macOS Vision 主体蒙版，发丝/半透明边缘可能有轻微过渡；预览可切换背景色确认后再保存。证件照规格为标准尺寸参考，不同机构可能有额外要求（露耳、表情、着装等），请按需人工微调。
 - 快递查询使用快递100 公共接口（非官方开放的免费接口，可能限流或调整）；物流数据仅供参考，请以快递公司官方结果为准。查询仅发送单号，历史记录只保存在本机。
 - 压缩解压：RAR / RAR5 等格式仅支持解压（7-Zip 不支持创建 RAR）；加密压缩包密码仅用于本次解压，不保存。内置 7-Zip 23.01 遵循 LGPL 与 unRAR 许可（见 `vendor/7zip/License.txt`）；tar 系列使用系统 bsdtar。
+- 视频下载：「无水印」指获取平台对外提供的原始视频流（不带平台叠加水印），个别平台/内容本身带有内置水印则无法去除；仅适用于你有权保存的公开内容，请遵守平台条款与版权。内置 yt-dlp 遵循 Unlicense（见 `vendor/ytdlp/LICENSE`）；1080p 及以上通常需要系统安装 ffmpeg 来合并音视频。
 - 暂未添加开源许可证（默认保留所有权利）。
