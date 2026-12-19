@@ -150,6 +150,27 @@ enum SelfTest {
         }
     }
 
+    /// CLI: --currency-test — fetch live rates and print a summary.
+    @MainActor
+    static func currencyTestCLI() -> Int32 {
+        let store = CurrencyStore()
+        store.refresh()
+        let deadline = Date().addingTimeInterval(40)
+        while store.isRefreshing && Date() < deadline {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        }
+        if let err = store.errorMessage {
+            print("CURRENCY FAIL \(err)")
+            return 1
+        }
+        guard let cny = store.rates["CNY"], let nzd = store.rates["NZD"], store.rates.count > 100 else {
+            print("CURRENCY FAIL missing rates count=\(store.rates.count)")
+            return 1
+        }
+        print("CURRENCY OK base=USD count=\(store.rates.count) USD_CNY=\(String(format: "%.4f", cny)) USD_NZD=\(String(format: "%.4f", nzd)) updated=\(store.updatedText)")
+        return 0
+    }
+
     @MainActor
     static func run() -> Int32 {
         var ok = true
@@ -593,6 +614,31 @@ enum SelfTest {
             }
         }
         try? FileManager.default.removeItem(at: mdDir)
+
+        // 11. Currency converter (offline fixture + cross rates)
+        let rateFixture = #"{"result":"success","base_code":"USD","time_last_update_unix":1797660000,"time_next_update_unix":1797746400,"rates":{"USD":1,"CNY":6.71,"NZD":1.86,"JPY":161.7,"EUR":0.93}}"#
+        do {
+            let r = try CurrencyAPI.parse(Data(rateFixture.utf8))
+            let s = CurrencyStore()
+            s.rates = r.rates
+            s.updatedAt = r.updatedAt
+            s.nextUpdateAt = r.nextUpdateAt
+            s.amountText = "100"
+            s.fromCode = "USD"
+            s.toCode = "CNY"
+            let cny = s.convertedValue ?? 0
+            let line = s.rateLine
+            s.swapCurrencies()
+            let back = s.convertedValue ?? 0
+            print("SELFTEST currency base=\(r.base) count=\(r.rates.count) usd_cny=\(String(format: "%.2f", cny)) swap=\(String(format: "%.3f", back)) rate=\(line)")
+            if r.base != "USD" || r.rates.count != 5 || abs(cny - 671) > 0.001 || abs(back - 100.0 / 6.71) > 0.001 || !line.contains("6.71") {
+                ok = false
+                print("SELFTEST FAIL currency conversion")
+            }
+        } catch {
+            ok = false
+            print("SELFTEST FAIL currency parse: \(error.localizedDescription)")
+        }
 
         print(ok ? "SELFTEST PASS" : "SELFTEST FAIL")
         return ok ? 0 : 1

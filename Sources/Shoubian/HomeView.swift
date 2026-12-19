@@ -17,6 +17,7 @@ struct HomeView: View {
                         archiveCard
                         videoCard
                         markdownCard
+                        currencyCard
                     }
                     recentSection
                     upcomingSection
@@ -204,6 +205,19 @@ struct HomeView: View {
         )
     }
 
+    private var currencyCard: some View {
+        ToolCard(
+            title: "全球货币换算",
+            desc: "按实时外汇牌价换算 160+ 种货币，支持常用牌价表、快捷金额与离线缓存。",
+            icon: "dollarsign.circle",
+            iconColors: [Color(hex: 0xF2C14E), Color(hex: 0xC08A00)],
+            glow: Color(hex: 0xC08A00).opacity(0.10),
+            dropHint: "联网获取实时汇率",
+            buttonTitle: "打开换算器",
+            action: { app.tool = .currency }
+        )
+    }
+
     private func recentIcon(_ r: RecentItem) -> String {
         switch r.tool {
         case "ofd": return "doc.text"
@@ -212,6 +226,7 @@ struct HomeView: View {
         case "archive": return "archivebox"
         case "video": return "arrow.down.circle"
         case "markdown": return "doc.richtext"
+        case "currency": return "dollarsign.circle"
         default: return "photo.on.rectangle"
         }
     }
@@ -224,6 +239,7 @@ struct HomeView: View {
         case "archive": return Color(hex: 0x0B8FA3)
         case "video": return Color(hex: 0xE13A55)
         case "markdown": return Color(hex: 0x3B5BDB)
+        case "currency": return Color(hex: 0xC08A00)
         default: return Color(hex: 0x159957)
         }
     }
@@ -236,6 +252,7 @@ struct HomeView: View {
         case "archive": return Color(hex: 0xE6F6F9)
         case "video": return Color(hex: 0xFFE9ED)
         case "markdown": return Color(hex: 0xEDF0FF)
+        case "currency": return Color(hex: 0xFFF6E0)
         default: return Color(hex: 0xE9F7EF)
         }
     }
@@ -248,6 +265,7 @@ struct HomeView: View {
         case "archive": return "压缩解压"
         case "video": return "视频下载"
         case "markdown": return "MD文档编辑器"
+        case "currency": return "货币换算"
         default: return "图片转 PDF"
         }
     }

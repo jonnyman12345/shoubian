@@ -46,7 +46,7 @@ struct AboutView: View {
                 )
             Text("手边").font(.system(size: 20, weight: .bold))
             Text("版本 \(app.version) · 常用工具合集").font(.system(size: 12)).foregroundColor(Theme.sub)
-            Text("OFD 阅读 / 打印 · 图片转 PDF · 证件照 · 快递查询 · 压缩解压 · 视频下载 · MD文档编辑器\n文件只在本机处理；快递查询仅将单号发送至快递100。")
+            Text("OFD 阅读 / 打印 · 图片转 PDF · 证件照 · 快递查询 · 压缩解压 · 视频下载 · MD文档编辑器 · 货币换算\n文件只在本机处理；快递查询仅将单号发送至快递100；货币换算会联网获取实时汇率。")
                 .font(.system(size: 12))
                 .foregroundColor(Theme.sub)
                 .multilineTextAlignment(.center)

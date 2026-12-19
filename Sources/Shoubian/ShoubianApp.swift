@@ -94,6 +94,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let code = MainActor.assumeIsolated { SelfTest.mdExportCLI(input: args[i + 1], output: args[i + 2]) }
             exit(code)
         }
+        if args.contains("--currency-test") {
+            let code = MainActor.assumeIsolated { SelfTest.currencyTestCLI() }
+            exit(code)
+        }
+        if args.contains("--currency-demo") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+                NotificationCenter.default.post(name: .shoubianCurrencyDemo, object: nil)
+            }
+        }
+        if args.contains("--currency-open") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) {
+                NotificationCenter.default.post(name: .shoubianCurrencyOpen, object: nil)
+            }
+        }
         if args.contains("--markdown-demo") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
                 NotificationCenter.default.post(name: .shoubianMarkdownDemo, object: nil)
@@ -131,6 +145,8 @@ extension Notification.Name {
     static let shoubianVideoDemo = Notification.Name("shoubian.videoDemo")
     static let shoubianVideoURL = Notification.Name("shoubian.videoURL")
     static let shoubianMarkdownDemo = Notification.Name("shoubian.markdownDemo")
+    static let shoubianCurrencyDemo = Notification.Name("shoubian.currencyDemo")
+    static let shoubianCurrencyOpen = Notification.Name("shoubian.currencyOpen")
 }
 
 struct WindowConfigurator: NSViewRepresentable {

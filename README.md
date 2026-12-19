@@ -1,6 +1,6 @@
 # 手边
 
-macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包含工具：**OFD 阅读 / 打印**、**图片转 PDF**、**证件照**、**快递查询**、**压缩解压**、**视频下载**、**MD文档编辑器**。文件只在本机处理；快递查询仅将单号发送至快递100。
+macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包含工具：**OFD 阅读 / 打印**、**图片转 PDF**、**证件照**、**快递查询**、**压缩解压**、**视频下载**、**MD文档编辑器**、**全球货币换算**。文件只在本机处理；快递查询仅将单号发送至快递100；货币换算会联网获取实时汇率。
 
 ![首页](docs/screenshots/home.png)
 
@@ -118,8 +118,20 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 
 ![MD文档编辑器](docs/screenshots/markdown.png)
 
+### 全球货币换算（实时外汇牌价）
+输入金额、选择币种，按实时外汇牌价换算；侧栏「货币换算」进入：
+
+- **实时牌价**：打开页面自动获取最新汇率（ExchangeRate-API，覆盖 166 种货币），联网失败时自动尝试系统代理；每 15 分钟检查一次，数据过期自动刷新
+- **换算**：金额输入（大字号、仅允许数字与小数点）、来源 / 目标币种下拉（常用 + 全部货币，带国旗与中文名）、一键交换方向；显示换算结果、正向与反向汇率；快捷金额 100 / 1,000 / 1 万 / 10 万
+- **常用牌价表**：以当前来源货币为基准列出常用币种牌价（CNY / EUR / JPY / HKD / GBP / NZD 等），点击任意一行设为换算目标
+- **设置**：小数位 2 / 4 / 6 位、自动刷新开关、更新时间 / 下次更新 / 覆盖货币数、手动「刷新汇率」
+- **离线缓存**：上次获取的牌价保存在本机，断网或接口不可用时仍可继续换算
+- 说明：汇率仅供参考，银行柜台 / 卡组织实际牌价可能含点差
+
+![全球货币换算](docs/screenshots/currency.png)
+
 ### 其他
-- **首页**：2 列工具卡片网格（OFD 阅读、图片转 PDF、证件照、快递查询、压缩解压、视频下载、MD文档编辑器）、最近使用（本地最多 12 条）、即将推出占位、隐私说明
+- **首页**：2 列工具卡片网格（OFD 阅读、图片转 PDF、证件照、快递查询、压缩解压、视频下载、MD文档编辑器、全球货币换算）、最近使用（本地最多 12 条）、即将推出占位、隐私说明
 - 把 `.ofd` / 图片 / 文件夹拖进窗口自动切换到对应工具
 - Finder 中双击 `.ofd` 可用手边打开（已注册 UTI `local.shoubian.ofd`）
 - 命令行：`手边.app/Contents/MacOS/Shoubian <文件…>` 或用 `open -a 手边.app xxx.ofd`
@@ -132,6 +144,7 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 - **视频下载**：内置 yt-dlp 独立二进制（`vendor/ytdlp/yt-dlp` 2026.12.12，Unlicense；打包到 `Contents/Resources/bin/yt-dlp`），通过 `--print` 模板解析视频信息与进度、`after_move:filepath` 取最终文件；系统代理通过 `CFNetworkCopySystemProxySettings` 读取；合并依赖系统 ffmpeg（`--ffmpeg-location`）。抖音额外内置免 Cookie 通道：curl 获取 `ttwid` 访客 Cookie → `/aweme/v1/web/aweme/detail/`（带 `x-tt-argus: 1`）→ 取 `video.bit_rate` 最高档 `douyinvod.com` 直链 → URLSession 直接下载（参考 gdSHAY/douyin-wm-downloader 的公开研究）
 - **OFD → PDF**：`ofdconverter/` 为独立 Java 21 工程，使用 [ofdrw-converter](https://github.com/ofdrw/ofdrw) 2.3.7（默认 iText 引擎）将 OFD 转成 PDF；打包时用 `jlink` 生成精简 JRE 与依赖一起内嵌进 `.app`
 - **MD文档编辑器**：自研 Markdown 解析器（`MDParser` 块级 + `MDInline` 行内，支持标题、列表、任务列表、引用、围栏代码、表格、分隔线、强调、链接、行内代码）；PDF 用 CoreGraphics + CoreText 逐行排版分页（A4 595×841 pt，页边距 52 pt，54 行左右自动换页），Word 由 `MarkdownDocx` 直接拼 OOXML（`[Content_Types].xml` / `word/document.xml` / `word/styles.xml`）再用系统 `/usr/bin/zip` 打包，无第三方依赖。
+- **全球货币换算**：`CurrencyAPI` 通过 URLSession 请求 `https://open.er-api.com/v6/latest/USD`（ExchangeRate-API 免费接口，无需 Key；结果为 1 USD 兑各币种），默认强制直连，失败时读取 `CFNetworkCopySystemProxySettings` 系统代理重试；`CurrencyStore` 计算交叉汇率（金额 × 目标汇率 / 来源汇率），把 `{base, rates, updatedAt, nextUpdateAt}` 缓存到 UserDefaults（`shoubian.currency.cache.v1`），供离线使用；注意 ISO 4217 是 3 位代码，国旗 emoji 需要单独维护「货币代码 → 2 位国家代码」映射。
 - **打包**：`build.command`（Swift 构建 → Gradle 拉取/构建转换器 → jlink → 组装 .app → ad-hoc 签名 → DMG）
 
 ## 构建
@@ -146,7 +159,7 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 ./build.command
 ```
 
-产物：`build/手边.app` 和 `~/Downloads/手边-0.9.0-arm64.dmg`（约 119 MB）。
+产物：`build/手边.app` 和 `~/Downloads/手边-0.10.0-arm64.dmg`（约 119 MB）。
 
 > 若 Command Line Tools 被系统更新到 27.3 且缺少 `libSwiftUIMacros.dylib`（编译报 `plugin for module 'SwiftUIMacros' not found`），`build.command` 会自动回退使用 `MacOSX26.5.sdk`。
 
@@ -167,6 +180,7 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 8. 压缩解压：压缩并解压 ZIP / 7Z / TAR.GZ（校验文件内容一致、条目列表）、加密 ZIP 密码解压
 9. 视频下载：离线校验信息解析（标题/平台/时长）与进度解析（42.3% → 0.423）；抖音详情 JSON 解析（标题/作者/时长/清晰度档位）；确认 yt-dlp 组件存在
 10. MD文档编辑器：离线校验块级/行内解析与 HTML 输出（标题、表格、粗体、行内代码）；生成 `.docx` 并解包校验 `word/document.xml` 含标题、粗体与表格；渲染 A4 PDF 校验页数与可提取文字
+11. 全球货币换算：离线校验汇率 JSON 解析、100 USD → CNY 换算、交换方向后的反向汇率与汇率行格式
 
 > 仓库**不包含真实电子发票**（`samples/invoice.ofd` 已加入 `.gitignore`，因为发票含真实公司与个人信息）。运行自测前请把你自己的任意 `.ofd` 放到 `samples/invoice.ofd`。
 
@@ -200,6 +214,14 @@ Markdown 导出命令行验证：
 "build/手边.app/Contents/MacOS/Shoubian" --markdown-demo                        # 打开 MD 编辑器示例文档（不联网）
 ```
 
+货币换算命令行验证（联网）：
+
+```bash
+"build/手边.app/Contents/MacOS/Shoubian" --currency-test   # 拉取实时汇率并打印 USD/CNY、USD/NZD
+"build/手边.app/Contents/MacOS/Shoubian" --currency-open   # 直接打开货币换算页（使用实时/缓存牌价）
+"build/手边.app/Contents/MacOS/Shoubian" --currency-demo   # 用本地演示牌价打开（不联网）
+```
+
 ## 目录结构
 
 ```
@@ -227,6 +249,8 @@ Sources/Shoubian/
   MarkdownPDF.swift     Markdown → A4 PDF（CoreGraphics + CoreText 分页）
   MarkdownStore.swift   MD文档编辑器状态、打开/保存、导出
   MarkdownView.swift    MD文档编辑器页面与原生预览
+  CurrencyStore.swift   全球货币换算：牌价接口、缓存、交叉汇率与格式化
+  CurrencyView.swift    全球货币换算页（换算卡片 / 牌价表 / 设置栏）
   Components.swift / Theme.swift
   SelfTest.swift         --selftest
 ofdconverter/            Java 21 + Gradle：OFD→PDF 转换器（local.shoubian.OfdConvert）
@@ -253,4 +277,5 @@ Info.plist / Package.swift / build.command
   - 浏览器 Cookie 读取（Chrome / Safari 等）受 macOS 权限限制：若提示读取失败，请在 系统设置 → 隐私与安全性 → 完全磁盘访问权限 里给「手边」授权。
   - 分享短链解析依赖 `curl -L` 跟随跳转（应用内置 `/usr/bin/curl`），短链过期时会退回到原链接并提示无法解析。
 - MD文档编辑器：导出 Word 时使用系统 `/usr/bin/zip` 打包 OOXML；表格按等宽列生成，单元格内边距与 Word 主题样式可能随打开的应用（Word / Pages / 预览）略有差异。PDF 固定 A4 纵向与页边距，暂不支持自定义纸张大小、页眉页脚或图片嵌入（图片按 `[图片：说明]` 文本占位）。
+- 全球货币换算：牌价来自 ExchangeRate-API 免费接口，通常每日更新一次；打开页面或点击「刷新汇率」时会联网发送请求（仅请求接口，不上传本地文件），上次牌价缓存在本机，离线可继续换算。换算结果仅供参考，实际交易以银行 / 卡组织牌价为准。
 - 暂未添加开源许可证（默认保留所有权利）。

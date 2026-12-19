@@ -25,6 +25,8 @@ struct ContentView: View {
                     VideoDownloadView(store: app.video)
                 case .markdown:
                     MarkdownView(store: app.markdown)
+                case .currency:
+                    CurrencyView(store: app.currency)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -70,6 +72,13 @@ struct ContentView: View {
         .onReceive(NotificationCenter.default.publisher(for: .shoubianMarkdownDemo)) { _ in
             app.tool = .markdown
             app.markdown.loadSample()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .shoubianCurrencyDemo)) { _ in
+            app.tool = .currency
+            app.currency.loadDemo()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .shoubianCurrencyOpen)) { _ in
+            app.tool = .currency
         }
         .sheet(isPresented: $app.showAbout) {
             AboutView().environmentObject(app)

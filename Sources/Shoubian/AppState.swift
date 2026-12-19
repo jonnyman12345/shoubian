@@ -4,7 +4,7 @@ import UniformTypeIdentifiers
 import PDFKit
 
 enum Tool: String, CaseIterable, Identifiable {
-    case home, ofd, images, idphoto, parcel, archive, video, markdown
+    case home, ofd, images, idphoto, parcel, archive, video, markdown, currency
     var id: String { rawValue }
 }
 
@@ -176,9 +176,10 @@ final class AppState: ObservableObject {
     let archive = ArchiveStore()
     let video = VideoDownloadStore()
     let markdown = MarkdownStore()
+    let currency = CurrencyStore()
 
     var version: String {
-        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.9.0"
+        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.10.0"
     }
 
     func addRecent(path: String, name: String, tool: String, detail: String) {
