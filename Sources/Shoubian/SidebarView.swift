@@ -14,6 +14,7 @@ struct SidebarView: View {
                 navItem(.images, title: "图片转 PDF", icon: "photo.on.rectangle")
                 navItem(.idphoto, title: "证件照", icon: "person.crop.rectangle")
                 navItem(.parcel, title: "快递查询", icon: "shippingbox")
+                navItem(.archive, title: "压缩解压", icon: "archivebox")
 
                 sectionLabel("最近打开")
                 if app.recents.isEmpty {
@@ -122,6 +123,7 @@ struct SidebarView: View {
         case "ofd": return Color(hex: 0x3F8CFF)
         case "idphoto": return Color(hex: 0x7C5CFF)
         case "parcel": return Color(hex: 0xE8840B)
+        case "archive": return Color(hex: 0x0B8FA3)
         default: return Color(hex: 0x34A853)
         }
     }

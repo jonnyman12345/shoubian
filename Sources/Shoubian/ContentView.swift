@@ -19,6 +19,8 @@ struct ContentView: View {
                     IDPhotoView(store: app.idphoto)
                 case .parcel:
                     ParcelView(store: app.parcel)
+                case .archive:
+                    ArchiveView(store: app.archive)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -43,6 +45,14 @@ struct ContentView: View {
         .onReceive(NotificationCenter.default.publisher(for: .shoubianParcelDemo)) { _ in
             app.tool = .parcel
             app.parcel.loadDemo()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .shoubianArchiveDemo)) { _ in
+            app.tool = .archive
+            app.archive.loadDemo()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .shoubianArchiveDemoExtract)) { _ in
+            app.tool = .archive
+            app.archive.loadDemoExtract()
         }
         .sheet(isPresented: $app.showAbout) {
             AboutView().environmentObject(app)

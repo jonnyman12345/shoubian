@@ -1,6 +1,6 @@
 # 手边
 
-macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包含工具：**OFD 阅读 / 打印**、**图片转 PDF**、**证件照**、**快递查询**。文件只在本机处理；快递查询仅将单号发送至快递100。
+macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包含工具：**OFD 阅读 / 打印**、**图片转 PDF**、**证件照**、**快递查询**、**压缩解压**。文件只在本机处理；快递查询仅将单号发送至快递100。
 
 ![首页](docs/screenshots/home.png)
 
@@ -77,8 +77,20 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 
 ![快递查询](docs/screenshots/parcel.png)
 
+### 压缩解压
+内置 7-Zip 引擎（`vendor/7zip/7zz` 23.01 arm64），本机处理不上传：
+- **压缩**：拖入任意文件 / 文件夹（保留目录结构），可选 **ZIP / 7Z / TAR / TAR.GZ / TAR.BZ2 / TAR.XZ**；可改文件名与保存位置，压缩后在访达中显示
+- **解压**：拖入或选择压缩包，自动显示格式、大小与条目列表（最多预览 200 项），默认解压到同目录同名文件夹（重名自动加 `(2)`），可更换位置
+- 支持解压 **ZIP / RAR / RAR5 / 7Z / TAR / GZ / TGZ / BZ2 / XZ / ISO / CAB / DMG / WIM / LZH / XAR / CPIO** 等 7-Zip 支持的归档格式；支持加密压缩包（输入密码）
+- 任意页面拖入压缩包自动跳转解压；在压缩解压页拖入普通文件则加入压缩列表
+- 全部在本机处理，不上传
+
+![压缩文件](docs/screenshots/archive-compress.png)
+
+![解压文件](docs/screenshots/archive-extract.png)
+
 ### 其他
-- **首页**：2×2 工具卡片（OFD 阅读、图片转 PDF、证件照、快递查询）、最近使用（本地最多 12 条）、即将推出占位、隐私说明
+- **首页**：2 列工具卡片网格（OFD 阅读、图片转 PDF、证件照、快递查询、压缩解压）、最近使用（本地最多 12 条）、即将推出占位、隐私说明
 - 把 `.ofd` / 图片 / 文件夹拖进窗口自动切换到对应工具
 - Finder 中双击 `.ofd` 可用手边打开（已注册 UTI `local.shoubian.ofd`）
 - 命令行：`手边.app/Contents/MacOS/Shoubian <文件…>` 或用 `open -a 手边.app xxx.ofd`
@@ -87,6 +99,7 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 
 - **应用**：SwiftUI + AppKit + PDFKit + CoreGraphics / ImageIO + Vision（人脸检测 `VNDetectFaceRectanglesRequest`、主体抠图 `VNGenerateForegroundInstanceMaskRequest`）+ CoreImage（蒙版合成）
 - **快递查询**：URLSession 调用快递100 公共接口（`autonumber/autoComNum` 自动识别 + `query` 查询轨迹），不依赖第三方 SDK；应用内通过 `connectionProxyDictionary` 固定直连
+- **压缩解压**：内置 7-Zip 23.01 命令行 `7zz`（`vendor/7zip/7zz`，LGPL / unRAR 许可，许可证见 `vendor/7zip/License.txt`，打包时放到 `Contents/Resources/bin/7zz`）；tar 系列打包/解包调用系统 `/usr/bin/tar`（bsdtar），其余格式压缩/解压/列表调用 7zz
 - **OFD → PDF**：`ofdconverter/` 为独立 Java 21 工程，使用 [ofdrw-converter](https://github.com/ofdrw/ofdrw) 2.3.7（默认 iText 引擎）将 OFD 转成 PDF；打包时用 `jlink` 生成精简 JRE 与依赖一起内嵌进 `.app`
 - **打包**：`build.command`（Swift 构建 → Gradle 拉取/构建转换器 → jlink → 组装 .app → ad-hoc 签名 → DMG）
 
@@ -102,7 +115,7 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 ./build.command
 ```
 
-产物：`build/手边.app` 和 `~/Downloads/手边-0.6.0-arm64.dmg`（约 79 MB）。
+产物：`build/手边.app` 和 `~/Downloads/手边-0.7.0-arm64.dmg`（约 84 MB）。
 
 ## 自测
 
@@ -118,6 +131,7 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 5. 可选：若 `samples/idphoto/portrait.jpg` 存在，校验人脸检测与 Vision 抠图是否成功
 6. 快递查询：离线解析固定物流 JSON（轨迹排序、已签收状态识别）
 7. 证件照排版：6 寸 8 张一寸渲染（1205×1795）、JPG 300 DPI 元数据、PDF 页面尺寸（289×431 pt）校验；任意规格自动排版网格校验（美国签证 1×2、日本 2×3、越南 2×2）并渲染导出
+8. 压缩解压：压缩并解压 ZIP / 7Z / TAR.GZ（校验文件内容一致、条目列表）、加密 ZIP 密码解压
 
 > 仓库**不包含真实电子发票**（`samples/invoice.ofd` 已加入 `.gitignore`，因为发票含真实公司与个人信息）。运行自测前请把你自己的任意 `.ofd` 放到 `samples/invoice.ofd`。
 
@@ -154,9 +168,12 @@ Sources/Shoubian/
   IDPhotoSheetView.swift 证件照排版打印弹窗（6 寸 8 张一寸 / 4 张二寸、打印）
   ParcelStore.swift      快递查询：快递公司、快递100 接口、历史记录
   ParcelView.swift       快递查询页（搜索栏 / 结果 / 时间轴 / 历史）
+  ArchiveStore.swift     压缩解压：7zz / tar 引擎、压缩列表、解压与列表解析
+  ArchiveView.swift      压缩解压页（压缩 / 解压两个标签页）
   Components.swift / Theme.swift
   SelfTest.swift         --selftest
 ofdconverter/            Java 21 + Gradle：OFD→PDF 转换器（local.shoubian.OfdConvert）
+vendor/7zip/             内置 7-Zip 命令行 7zz 与 License.txt（压缩解压引擎）
 scripts/gen-assets.swift 图标与测试图片生成脚本
 samples/images/          自测用合成图片
 samples/invoice.ofd      （不提交；自备真实 OFD 用于验证）
@@ -172,4 +189,5 @@ Info.plist / Package.swift / build.command
 - 仅支持 Apple 芯片、macOS 14+；ad-hoc 签名，首次打开可能被 Gatekeeper 拦截（右键 → 打开）。
 - 证件照抠图使用 macOS Vision 主体蒙版，发丝/半透明边缘可能有轻微过渡；预览可切换背景色确认后再保存。证件照规格为标准尺寸参考，不同机构可能有额外要求（露耳、表情、着装等），请按需人工微调。
 - 快递查询使用快递100 公共接口（非官方开放的免费接口，可能限流或调整）；物流数据仅供参考，请以快递公司官方结果为准。查询仅发送单号，历史记录只保存在本机。
+- 压缩解压：RAR / RAR5 等格式仅支持解压（7-Zip 不支持创建 RAR）；加密压缩包密码仅用于本次解压，不保存。内置 7-Zip 23.01 遵循 LGPL 与 unRAR 许可（见 `vendor/7zip/License.txt`）；tar 系列使用系统 bsdtar。
 - 暂未添加开源许可证（默认保留所有权利）。

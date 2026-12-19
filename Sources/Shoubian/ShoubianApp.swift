@@ -64,6 +64,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 NotificationCenter.default.post(name: .shoubianParcelDemo, object: nil)
             }
         }
+        if args.contains("--archive-demo") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+                NotificationCenter.default.post(name: .shoubianArchiveDemo, object: nil)
+            }
+        }
+        if args.contains("--archive-demo-extract") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+                NotificationCenter.default.post(name: .shoubianArchiveDemoExtract, object: nil)
+            }
+        }
         let fileArgs = CommandLine.arguments.dropFirst().filter {
             !$0.hasPrefix("-") && FileManager.default.fileExists(atPath: $0)
         }
@@ -91,6 +101,8 @@ extension Notification.Name {
     static let shoubianOpenIDPhoto = Notification.Name("shoubian.openIDPhoto")
     static let shoubianParcelDemo = Notification.Name("shoubian.parcelDemo")
     static let shoubianIDPhotoSheet = Notification.Name("shoubian.idPhotoSheet")
+    static let shoubianArchiveDemo = Notification.Name("shoubian.archiveDemo")
+    static let shoubianArchiveDemoExtract = Notification.Name("shoubian.archiveDemoExtract")
 }
 
 struct WindowConfigurator: NSViewRepresentable {

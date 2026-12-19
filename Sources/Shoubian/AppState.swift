@@ -4,7 +4,7 @@ import UniformTypeIdentifiers
 import PDFKit
 
 enum Tool: String, CaseIterable, Identifiable {
-    case home, ofd, images, idphoto, parcel
+    case home, ofd, images, idphoto, parcel, archive
     var id: String { rawValue }
 }
 
@@ -173,9 +173,10 @@ final class AppState: ObservableObject {
     let images = ImagesStore()
     let idphoto = IDPhotoStore()
     let parcel = ParcelStore()
+    let archive = ArchiveStore()
 
     var version: String {
-        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.6.0"
+        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.7.0"
     }
 
     func addRecent(path: String, name: String, tool: String, detail: String) {
@@ -207,6 +208,25 @@ final class AppState: ObservableObject {
         tool = .parcel
         parcel.number = number
         parcel.query()
+    }
+
+    func openArchive(_ url: URL) {
+        tool = .archive
+        archive.mode = .extract
+        archive.selectArchive(url)
+    }
+
+    func chooseArchive() {
+        let p = NSOpenPanel()
+        p.canChooseFiles = true
+        p.canChooseDirectories = false
+        p.allowsMultipleSelection = false
+        p.allowsOtherFileTypes = true
+        p.title = "选择压缩包"
+        p.prompt = "打开"
+        if p.runModal() == .OK, let u = p.url {
+            openArchive(u)
+        }
     }
 
     func chooseIDPhoto() {
@@ -253,6 +273,17 @@ final class AppState: ObservableObject {
             openIDPhoto(img)
             return
         }
+        // 压缩包：任意页面拖入压缩包 → 解压页
+        if let arc = urls.first(where: { isArchiveURL($0) }) {
+            openArchive(arc)
+            return
+        }
+        // 在压缩解压页拖入其他文件/文件夹 → 加入压缩列表
+        if tool == .archive {
+            archive.mode = .compress
+            archive.addItems(urls)
+            return
+        }
         let imgs = urls.filter { isImageURL($0) || isDirectory($0) }
         if !imgs.isEmpty { openImages(imgs) }
     }
@@ -287,6 +318,16 @@ final class AppState: ObservableObject {
     func isDirectory(_ u: URL) -> Bool {
         var d: ObjCBool = false
         return FileManager.default.fileExists(atPath: u.path, isDirectory: &d) && d.boolValue
+    }
+
+    func isArchiveURL(_ u: URL) -> Bool {
+        let lower = u.lastPathComponent.lowercased()
+        if lower.hasSuffix(".tar.gz") || lower.hasSuffix(".tar.bz2") || lower.hasSuffix(".tar.xz") || lower.hasSuffix(".tar.zst") {
+            return true
+        }
+        let ext = u.pathExtension.lowercased()
+        return ["zip", "7z", "rar", "tar", "gz", "tgz", "bz2", "tbz2", "tbz", "xz", "txz",
+                "zst", "tzst", "cab", "iso", "lzh", "lha", "cpio", "xar", "wim", "jar"].contains(ext)
     }
 
     func openRecent(_ r: RecentItem) {

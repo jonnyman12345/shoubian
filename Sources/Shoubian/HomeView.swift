@@ -14,6 +14,7 @@ struct HomeView: View {
                         imagesCard
                         idphotoCard
                         parcelCard
+                        archiveCard
                     }
                     recentSection
                     upcomingSection
@@ -162,11 +163,25 @@ struct HomeView: View {
         )
     }
 
+    private var archiveCard: some View {
+        ToolCard(
+            title: "压缩解压",
+            desc: "压缩成 ZIP / 7Z / TAR.GZ，或解压 RAR / 7Z / ZIP / TAR / ISO 等常见压缩包。",
+            icon: "archivebox",
+            iconColors: [Color(hex: 0x3FCADB), Color(hex: 0x0B8FA3)],
+            glow: Color(hex: 0x0B8FA3).opacity(0.10),
+            dropHint: "拖入文件或压缩包",
+            buttonTitle: "打开压缩包…",
+            action: { app.chooseArchive() }
+        )
+    }
+
     private func recentIcon(_ r: RecentItem) -> String {
         switch r.tool {
         case "ofd": return "doc.text"
         case "idphoto": return "person.crop.rectangle"
         case "parcel": return "shippingbox"
+        case "archive": return "archivebox"
         default: return "photo.on.rectangle"
         }
     }
@@ -176,6 +191,7 @@ struct HomeView: View {
         case "ofd": return Color(hex: 0x0B6FE0)
         case "idphoto": return Color(hex: 0x6B4CE6)
         case "parcel": return Color(hex: 0xD9830B)
+        case "archive": return Color(hex: 0x0B8FA3)
         default: return Color(hex: 0x159957)
         }
     }
@@ -185,6 +201,7 @@ struct HomeView: View {
         case "ofd": return Color(hex: 0xEAF3FF)
         case "idphoto": return Color(hex: 0xF1ECFF)
         case "parcel": return Color(hex: 0xFFF3E3)
+        case "archive": return Color(hex: 0xE6F6F9)
         default: return Color(hex: 0xE9F7EF)
         }
     }
@@ -194,6 +211,7 @@ struct HomeView: View {
         case "ofd": return "OFD 阅读"
         case "idphoto": return "证件照"
         case "parcel": return "快递查询"
+        case "archive": return "压缩解压"
         default: return "图片转 PDF"
         }
     }

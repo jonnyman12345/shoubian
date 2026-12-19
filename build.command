@@ -4,7 +4,7 @@ set -eu
 cd "${0:A:h}"
 
 APP_NAME="手边"
-VERSION="0.6.0"
+VERSION="0.7.0"
 
 if [ -z "${JAVA_HOME:-}" ]; then
   JAVA_HOME="$(/usr/libexec/java_home -v 21 2>/dev/null || true)"
@@ -31,10 +31,13 @@ rm -rf build/ofd-jre
 echo "==> 4/5 assemble app bundle"
 APP="build/${APP_NAME}.app"
 rm -rf "$APP"
-mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/ofd-helper/lib"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/ofd-helper/lib" "$APP/Contents/Resources/bin"
 cp .build/release/Shoubian "$APP/Contents/MacOS/Shoubian"
 cp Info.plist "$APP/Contents/Info.plist"
 cp assets/Shoubian.icns "$APP/Contents/Resources/Shoubian.icns"
+cp vendor/7zip/7zz "$APP/Contents/Resources/bin/7zz"
+chmod +x "$APP/Contents/Resources/bin/7zz"
+cp vendor/7zip/License.txt "$APP/Contents/Resources/7zip-License.txt"
 cp ofdconverter/build/dist/lib/*.jar "$APP/Contents/Resources/ofd-helper/lib/"
 rm -rf "$APP/Contents/Resources/ofd-jre"
 cp -R build/ofd-jre "$APP/Contents/Resources/ofd-jre"

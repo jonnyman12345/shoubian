@@ -339,6 +339,74 @@ enum SelfTest {
             print("SELFTEST FAIL parcel decode")
         }
 
+        // 7. Archive compress/extract (zip / 7z / tar.gz + encrypted zip)
+        let arch = ArchiveStore()
+        let archRoot = FileManager.default.temporaryDirectory.appendingPathComponent("shoubian-archive-test-\(Int.random(in: 1000...9999))", isDirectory: true)
+        try? FileManager.default.createDirectory(at: archRoot, withIntermediateDirectories: true)
+        arch.outputDir = archRoot
+        arch.revealAfter = false
+        let srcDir = archRoot.appendingPathComponent("src", isDirectory: true)
+        try? FileManager.default.createDirectory(at: srcDir.appendingPathComponent("sub"), withIntermediateDirectories: true)
+        try? "hello archive".write(to: srcDir.appendingPathComponent("a.txt"), atomically: true, encoding: .utf8)
+        try? "second file".write(to: srcDir.appendingPathComponent("sub/b.txt"), atomically: true, encoding: .utf8)
+        for fmt in [ArchiveCreateFormat.zip, .sevenZip, .tarGz] {
+            arch.clearItems()
+            arch.addItems([srcDir])
+            arch.format = fmt
+            arch.outputName = "selftest-\(fmt.ext)"
+            arch.compress()
+            let d1 = Date().addingTimeInterval(15)
+            while Date() < d1 && arch.isWorking { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
+            guard let out = arch.lastOutputURL, FileManager.default.fileExists(atPath: out.path) else {
+                ok = false
+                print("SELFTEST FAIL archive compress \(fmt.rawValue): \(arch.errorMessage ?? "no output")")
+                continue
+            }
+            arch.selectArchive(out)
+            let d2 = Date().addingTimeInterval(10)
+            while Date() < d2 && arch.isInspecting { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
+            let entryCount = arch.archiveEntries.count
+            let dest = archRoot.appendingPathComponent("out-\(fmt.ext)", isDirectory: true)
+            arch.destination = dest
+            arch.password = ""
+            arch.extract()
+            let d3 = Date().addingTimeInterval(15)
+            while Date() < d3 && arch.isWorking { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
+            let contentA = (try? String(contentsOf: dest.appendingPathComponent("src/a.txt"), encoding: .utf8)) ?? ""
+            let contentB = (try? String(contentsOf: dest.appendingPathComponent("src/sub/b.txt"), encoding: .utf8)) ?? ""
+            let sz = ((try? FileManager.default.attributesOfItem(atPath: out.path)[.size] as? NSNumber)?.int64Value) ?? 0
+            let good = contentA == "hello archive" && contentB == "second file" && entryCount >= 2
+            print("SELFTEST archive \(fmt.rawValue) bytes=\(sz) entries=\(entryCount) files=\(good)")
+            if !good {
+                ok = false
+                print("SELFTEST FAIL archive \(fmt.rawValue): \(arch.errorMessage ?? "")")
+            }
+        }
+        if let z = ArchiveEngine.bundled7zz {
+            let enc = archRoot.appendingPathComponent("enc.zip")
+            _ = ArchiveEngine.run(z, ["a", "-tzip", "-psecret123", "-y", enc.path, "src"], cwd: archRoot)
+            arch.selectArchive(enc)
+            let d = Date().addingTimeInterval(10)
+            while Date() < d && arch.isInspecting { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
+            let encFlag = arch.archiveEncrypted
+            let encOut = archRoot.appendingPathComponent("enc-out", isDirectory: true)
+            arch.destination = encOut
+            arch.password = "secret123"
+            arch.extract()
+            let d2 = Date().addingTimeInterval(15)
+            while Date() < d2 && arch.isWorking { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
+            let okEnc = FileManager.default.fileExists(atPath: encOut.appendingPathComponent("src/a.txt").path)
+            print("SELFTEST archive encrypted flag=\(encFlag) extracted=\(okEnc)")
+            if !okEnc {
+                ok = false
+                print("SELFTEST FAIL archive encrypted: \(arch.errorMessage ?? "")")
+            }
+        } else {
+            ok = false
+            print("SELFTEST FAIL archive: 7zz missing")
+        }
+        try? FileManager.default.removeItem(at: archRoot)
+
         print(ok ? "SELFTEST PASS" : "SELFTEST FAIL")
         return ok ? 0 : 1
     }
