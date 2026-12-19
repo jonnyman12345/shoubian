@@ -1,0 +1,301 @@
+import SwiftUI
+import AppKit
+
+struct IDPhotoSheetView: View {
+    @EnvironmentObject var app: AppState
+    @ObservedObject var store: IDPhotoStore
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var layout: IDPhotoSheetLayout = .oneInch8
+    @State private var cutLines = true
+    @State private var format: IDPhotoSheetFormat = .jpg
+    @State private var fileName: String = "证件照排版_一寸8张.jpg"
+    @State private var revealAfter = true
+    @State private var savedURL: URL?
+    @State private var showSaved = false
+
+    var body: some View {
+        VStack(spacing: 0) {
+            header
+            Rectangle().fill(Theme.hairline).frame(height: 1)
+            HStack(spacing: 0) {
+                previewArea
+                Rectangle().fill(Color(hex: 0xEDEDF0)).frame(width: 1)
+                rail
+            }
+        }
+        .frame(width: 940, height: 640)
+        .background(Color.white)
+        .onChange(of: layout) { _, _ in syncName() }
+        .onChange(of: format) { _, _ in syncName() }
+        .alert("已保存排版", isPresented: $showSaved) {
+            Button("在访达中显示") {
+                if let u = savedURL { NSWorkspace.shared.activateFileViewerSelecting([u]) }
+            }
+            Button("好", role: .cancel) { }
+        } message: {
+            Text(savedURL?.lastPathComponent ?? "")
+        }
+        .alert("保存失败", isPresented: Binding(
+            get: { store.errorMessage != nil },
+            set: { if !$0 { store.errorMessage = nil } }
+        )) {
+            Button("好", role: .cancel) { }
+        } message: {
+            Text(store.errorMessage ?? "")
+        }
+    }
+
+    // MARK: header
+
+    private var header: some View {
+        HStack(spacing: 10) {
+            Text("证件照排版打印")
+                .font(.system(size: 19, weight: .semibold))
+            Text("6 寸相纸 · 102 × 152 mm · 300 DPI")
+                .font(.system(size: 12))
+                .foregroundColor(Theme.sub)
+            Spacer()
+            IconButton(systemName: "xmark", size: 13, help: "关闭") { dismiss() }
+        }
+        .padding(.horizontal, 26)
+        .frame(height: 58)
+    }
+
+    // MARK: preview
+
+    private var previewArea: some View {
+        ZStack {
+            Theme.canvas
+            VStack(spacing: 12) {
+                Spacer(minLength: 8)
+                if let cg = store.renderSheet(layout: layout, cutLines: cutLines) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 3, style: .continuous)
+                            .fill(Color.white)
+                            .frame(width: 309, height: 460)
+                            .shadow(color: .black.opacity(0.16), radius: 16, x: 0, y: 8)
+                        Image(nsImage: NSImage(cgImage: cg, size: .zero))
+                            .resizable()
+                            .interpolation(.high)
+                            .frame(width: 309, height: 460)
+                            .clipShape(RoundedRectangle(cornerRadius: 3, style: .continuous))
+                        RoundedRectangle(cornerRadius: 3, style: .continuous)
+                            .stroke(Color.black.opacity(0.10), lineWidth: 1)
+                            .frame(width: 309, height: 460)
+                    }
+                } else {
+                    VStack(spacing: 8) {
+                        Image(systemName: "photo.on.rectangle.angled")
+                            .font(.system(size: 30, weight: .light))
+                            .foregroundColor(Color(hex: 0xB0B0B8))
+                        Text("还没有可排版的照片")
+                            .font(.system(size: 12.5))
+                            .foregroundColor(Theme.sub)
+                    }
+                    .frame(width: 309, height: 460)
+                    .background(Color.white, in: RoundedRectangle(cornerRadius: 3))
+                }
+                Text("\(layout.rawValue) · 每张 \(layout == .oneInch8 ? "25 × 35 mm" : "35 × 49 mm") · 间距 \(Int(IDPhotoStore.sheetGapMM.rounded())) mm · \(cutLines ? "含裁切线" : "无裁切线")")
+                    .font(.system(size: 11))
+                    .foregroundColor(Color(hex: 0x86868B))
+                Spacer(minLength: 8)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    // MARK: right rail
+
+    private var rail: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("排版设置")
+                .font(.system(size: 11.5, weight: .semibold))
+                .foregroundColor(Color(hex: 0x86868B))
+                .padding(.bottom, 12)
+
+            field("排版方案") {
+                Picker("", selection: $layout) {
+                    ForEach(IDPhotoSheetLayout.allCases) { l in
+                        Text(l.rawValue).tag(l)
+                    }
+                }
+                .labelsHidden()
+                .pickerStyle(.menu)
+                .frame(width: 242, alignment: .leading)
+                Text("6 寸相纸（4R）102 × 152 mm\n共 \(layout.count) 张 · 300 DPI")
+                    .font(.system(size: 10))
+                    .foregroundColor(Color(hex: 0x8C8C92))
+                    .lineSpacing(1)
+                    .padding(.top, 3)
+            }
+
+            field("裁切线") {
+                Toggle("导出 / 打印时包含裁切线", isOn: $cutLines)
+                    .toggleStyle(.checkbox)
+                    .font(.system(size: 11.5))
+                    .foregroundColor(Color(hex: 0x4A4A50))
+                    .frame(width: 242, alignment: .leading)
+                Text("沿照片边缘的细灰线，方便裁剪")
+                    .font(.system(size: 10))
+                    .foregroundColor(Color(hex: 0x8C8C92))
+                    .padding(.top, 2)
+            }
+
+            Rectangle().fill(Color(hex: 0xEAEAEE)).frame(height: 1).padding(.bottom, 12)
+
+            field("输出格式") {
+                Picker("", selection: $format) {
+                    ForEach(IDPhotoSheetFormat.allCases) { f in
+                        Text(f.rawValue).tag(f)
+                    }
+                }
+                .labelsHidden()
+                .pickerStyle(.segmented)
+                .frame(width: 242)
+            }
+
+            field("文件名") {
+                TextField("", text: $fileName)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 12))
+                    .padding(.horizontal, 10)
+                    .frame(height: 32)
+                    .background(Color.white, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(Color(hex: 0xE1E1E6), lineWidth: 1))
+                    .frame(width: 242)
+            }
+
+            field("保存到") {
+                HStack(spacing: 7) {
+                    Image(systemName: "folder").font(.system(size: 12.5)).foregroundColor(Theme.sub)
+                    Text(store.outputDir.lastPathComponent)
+                        .font(.system(size: 12))
+                        .foregroundColor(Color(hex: 0x2C2C2E))
+                        .lineLimit(1)
+                    Spacer()
+                    Button("更改…") { store.chooseOutputDir() }
+                        .buttonStyle(PlainLinkButtonStyle(fontSize: 11.5))
+                }
+                .frame(width: 242)
+            }
+
+            Toggle("保存后在访达中显示", isOn: $revealAfter)
+                .toggleStyle(.checkbox)
+                .font(.system(size: 11.5))
+                .foregroundColor(Color(hex: 0x4A4A50))
+                .padding(.top, 2)
+
+            Spacer(minLength: 8)
+
+            Button {
+                save()
+            } label: {
+                Text("保存排版（\(format.rawValue)）")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(PrimaryButtonStyle(height: 38, horizontal: 12, fontSize: 13))
+            .disabled(store.sourceImage == nil)
+            .frame(width: 242)
+
+            Button {
+                printSheet()
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "printer").font(.system(size: 12))
+                    Text("打印…")
+                }
+                .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(GhostButtonStyle(height: 34, horizontal: 12, fontSize: 12.5))
+            .disabled(store.sourceImage == nil)
+            .frame(width: 242)
+            .padding(.top, 8)
+
+            HStack(spacing: 5) {
+                Image(systemName: "lock.fill").font(.system(size: 9.5))
+                Text("打印请选 6 寸相纸 · 100% 比例 · 本机处理")
+                    .font(.system(size: 10.5))
+            }
+            .foregroundColor(Color(hex: 0x9A9AA0))
+            .frame(width: 242, alignment: .center)
+            .padding(.top, 9)
+        }
+        .padding(.horizontal, 18)
+        .padding(.top, 18)
+        .padding(.bottom, 14)
+        .frame(width: 278)
+        .background(Color(hex: 0xFAFAFB))
+    }
+
+    private func syncName() {
+        let t = fileName.trimmingCharacters(in: .whitespacesAndNewlines)
+        if t.isEmpty || t.hasPrefix("证件照排版") {
+            fileName = "证件照排版_\(layout.shortName).\(format.ext)"
+        }
+    }
+
+    private func save() {
+        var n = fileName.trimmingCharacters(in: .whitespacesAndNewlines)
+        if n.isEmpty { n = "证件照排版_\(layout.shortName)" }
+        let suffix = "." + format.ext
+        if !n.lowercased().hasSuffix(suffix) { n += suffix }
+        if let u = store.exportSheet(layout: layout, cutLines: cutLines, format: format,
+                                     dir: store.outputDir, baseName: n) {
+            savedURL = u
+            showSaved = true
+            app.addRecent(path: u.path, name: u.lastPathComponent, tool: "idphoto",
+                          detail: "排版 · \(layout.shortName)")
+            if revealAfter {
+                NSWorkspace.shared.activateFileViewerSelecting([u])
+            }
+        }
+    }
+
+    private func printSheet() {
+        guard let cg = store.renderSheet(layout: layout, cutLines: cutLines) else { return }
+        let ptW = IDPhotoStore.sheetPageMM.width / 25.4 * 72
+        let ptH = IDPhotoStore.sheetPageMM.height / 25.4 * 72
+        let img = NSImage(cgImage: cg, size: NSSize(width: ptW, height: ptH))
+        let printView = ImagePrintView(frame: NSRect(x: 0, y: 0, width: ptW, height: ptH))
+        printView.image = img
+        let info = (NSPrintInfo.shared.copy() as? NSPrintInfo) ?? NSPrintInfo()
+        info.paperSize = NSSize(width: ptW, height: ptH)
+        info.orientation = .portrait
+        info.leftMargin = 0
+        info.rightMargin = 0
+        info.topMargin = 0
+        info.bottomMargin = 0
+        info.horizontalPagination = .fit
+        info.verticalPagination = .fit
+        info.isHorizontallyCentered = true
+        info.isVerticallyCentered = true
+        let op = NSPrintOperation(view: printView, printInfo: info)
+        op.showsPrintPanel = true
+        op.showsProgressPanel = true
+        op.run()
+    }
+
+    private func field<Content: View>(_ label: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(label)
+                .font(.system(size: 11))
+                .foregroundColor(Color(hex: 0x86868B))
+                .padding(.leading, 1)
+            content()
+        }
+        .padding(.bottom, 13)
+    }
+}
+
+/// Printable view: draws a single image filling the paper.
+final class ImagePrintView: NSView {
+    var image: NSImage?
+
+    override func draw(_ dirtyRect: NSRect) {
+        NSColor.white.setFill()
+        bounds.fill()
+        image?.draw(in: bounds, from: .zero, operation: .copy, fraction: 1)
+    }
+}

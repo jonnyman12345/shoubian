@@ -175,7 +175,7 @@ final class AppState: ObservableObject {
     let parcel = ParcelStore()
 
     var version: String {
-        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.4.0"
+        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.5.0"
     }
 
     func addRecent(path: String, name: String, tool: String, detail: String) {

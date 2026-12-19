@@ -7,6 +7,7 @@ struct IDPhotoView: View {
     @State private var dragOver = false
     @State private var showSuccess = false
     @State private var successURL: URL?
+    @State private var showSheet = false
 
     private let railWidth: CGFloat = 278
 
@@ -31,6 +32,13 @@ struct IDPhotoView: View {
             if store.revealAfter {
                 NSWorkspace.shared.activateFileViewerSelecting([url])
             }
+        }
+        .sheet(isPresented: $showSheet) {
+            IDPhotoSheetView(store: store)
+                .environmentObject(app)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .shoubianIDPhotoSheet)) { _ in
+            showSheet = true
         }
         .alert("已保存证件照", isPresented: $showSuccess) {
             Button("在访达中显示") {
@@ -63,6 +71,17 @@ struct IDPhotoView: View {
                     .monospacedDigit()
             }
             Spacer()
+            Button {
+                showSheet = true
+            } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: "square.grid.2x2").font(.system(size: 11.5))
+                    Text("排版打印…")
+                }
+            }
+            .buttonStyle(GhostButtonStyle())
+            .disabled(store.sourceImage == nil)
+            .help("在 6 寸相纸上排 8 张一寸 / 4 张二寸，带裁切线，可导出 JPG / PDF 或直接打印")
             Button("打开照片…") { app.chooseIDPhoto() }
                 .buttonStyle(GhostButtonStyle())
             ChipView(icon: "lock.fill", text: "本地处理 · 照片不上传")

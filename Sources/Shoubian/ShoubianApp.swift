@@ -40,6 +40,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 NotificationCenter.default.post(name: .shoubianOpenIDPhoto, object: [u])
             }
         }
+        if let i = args.firstIndex(of: "--idphoto-sheet-preview"), i + 2 < args.count {
+            let code = MainActor.assumeIsolated { SelfTest.idphotoSheetPreview(input: args[i + 1], output: args[i + 2]) }
+            exit(code)
+        }
+        if let i = args.firstIndex(of: "--idphoto-sheet"), i + 1 < args.count {
+            let u = URL(fileURLWithPath: args[i + 1])
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+                NotificationCenter.default.post(name: .shoubianOpenIDPhoto, object: [u])
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) {
+                NotificationCenter.default.post(name: .shoubianIDPhotoSheet, object: nil)
+            }
+        }
         if let i = args.firstIndex(of: "--parcel-query"), i + 1 < args.count {
             let code = MainActor.assumeIsolated { SelfTest.parcelQueryCLI(number: args[i + 1]) }
             exit(code)
@@ -75,6 +88,7 @@ extension Notification.Name {
     static let shoubianOpenURLs = Notification.Name("shoubian.openURLs")
     static let shoubianOpenIDPhoto = Notification.Name("shoubian.openIDPhoto")
     static let shoubianParcelDemo = Notification.Name("shoubian.parcelDemo")
+    static let shoubianIDPhotoSheet = Notification.Name("shoubian.idPhotoSheet")
 }
 
 struct WindowConfigurator: NSViewRepresentable {

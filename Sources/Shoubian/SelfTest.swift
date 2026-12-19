@@ -30,6 +30,29 @@ enum SelfTest {
         return 1
     }
 
+    /// CLI: --idphoto-sheet-preview <input image> <output jpg> — 6-inch 8× one-inch sheet preview.
+    @MainActor
+    static func idphotoSheetPreview(input: String, output: String) -> Int32 {
+        let s = IDPhotoStore()
+        guard let cg = IDPhotoProcessor.loadCGImage(url: URL(fileURLWithPath: input), maxPixel: 2000) else {
+            print("SHEET FAIL load \(input)")
+            return 1
+        }
+        s.sourceImage = cg
+        s.faceBox = IDPhotoProcessor.detectFace(in: cg)
+        s.cutoutImage = IDPhotoProcessor.makeCutout(of: cg)
+        s.background = .blue
+        let dir = URL(fileURLWithPath: (output as NSString).deletingLastPathComponent)
+        let name = (output as NSString).lastPathComponent
+        try? FileManager.default.removeItem(atPath: output)
+        if let u = s.exportSheet(layout: .oneInch8, cutLines: true, format: .jpg, dir: dir, baseName: name) {
+            print("SHEET OK \(u.path)")
+            return 0
+        }
+        print("SHEET FAIL \(s.errorMessage ?? "export")")
+        return 1
+    }
+
     /// CLI: --parcel-query <number> — live tracking lookup for verification.
     @MainActor
     static func parcelQueryCLI(number: String) -> Int32 {
@@ -205,6 +228,45 @@ enum SelfTest {
             } else {
                 ok = false
                 print("SELFTEST FAIL idphoto export: \(idStore.errorMessage ?? "no output")")
+            }
+            // 6-inch sheet layout: 8× 一寸 (1205×1795 px @300dpi)
+            if let sheet = idStore.renderSheet(layout: .oneInch8, cutLines: true) {
+                print("SELFTEST sheet8 px=\(sheet.width)x\(sheet.height)")
+                if sheet.width != 1205 || sheet.height != 1795 {
+                    ok = false
+                    print("SELFTEST FAIL sheet8 size")
+                }
+            } else {
+                ok = false
+                print("SELFTEST FAIL sheet8 render")
+            }
+            let sheetDir = FileManager.default.temporaryDirectory
+            if let j = idStore.exportSheet(layout: .oneInch8, cutLines: true, format: .jpg, dir: sheetDir, baseName: "shoubian-sheet-test.jpg"),
+               let src = CGImageSourceCreateWithURL(j as CFURL, nil),
+               let props = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any] {
+                let dpi = (props[kCGImagePropertyDPIWidth] as? Double) ?? 0
+                let pw = (props[kCGImagePropertyPixelWidth] as? Int) ?? 0
+                let ph = (props[kCGImagePropertyPixelHeight] as? Int) ?? 0
+                print("SELFTEST sheet jpg=\(j.lastPathComponent) px=\(pw)x\(ph) dpi=\(Int(dpi.rounded()))")
+                if abs(dpi - 300) > 1 || pw != 1205 || ph != 1795 {
+                    ok = false
+                    print("SELFTEST FAIL sheet jpg metadata")
+                }
+            } else {
+                ok = false
+                print("SELFTEST FAIL sheet jpg export")
+            }
+            if let p = idStore.exportSheet(layout: .twoInch4, cutLines: true, format: .pdf, dir: sheetDir, baseName: "shoubian-sheet-test.pdf"),
+               let doc = PDFDocument(url: p), let page = doc.page(at: 0) {
+                let b = page.bounds(for: .mediaBox)
+                print("SELFTEST sheet pdf pages=\(doc.pageCount) size=\(Int(b.width))x\(Int(b.height))")
+                if doc.pageCount != 1 || abs(b.width - 289.13) > 1 || abs(b.height - 430.87) > 1 {
+                    ok = false
+                    print("SELFTEST FAIL sheet pdf")
+                }
+            } else {
+                ok = false
+                print("SELFTEST FAIL sheet pdf export")
             }
         } else {
             ok = false

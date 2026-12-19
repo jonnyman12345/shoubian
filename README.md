@@ -46,6 +46,17 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 
 ![证件照](docs/screenshots/idphoto.png)
 
+#### 排版打印（6 寸相纸）
+证件照页右上角「排版打印…」打开排版弹窗：
+- **排版方案**：8 张一寸（2 × 4，25×35 mm）或 4 张二寸（2 × 2，35×49 mm），自动居中排在 6 寸相纸（4R，102 × 152 mm）上，间距 2 mm，300 DPI
+- **裁切线**：可开关；开启时沿每张照片边缘绘制细深灰线，方便裁剪
+- **导出**：JPG（1205 × 1795 px，300 DPI）或 PDF（页面 102 × 152 mm，内嵌 300 DPI 图像）
+- **打印**：调用系统打印面板，默认纸张设为 6 寸、100% 比例、无边距、居中；建议打印机选「无边距 / 实际大小」
+- 保存到指定目录，可自动在访达中显示；排版保存也会记入最近使用
+- 命令行：`--idphoto-sheet-preview 照片.jpg 输出.jpg` 生成 6 寸排版图；`--idphoto-sheet 照片.jpg` 直接打开排版弹窗
+
+![证件照排版打印](docs/screenshots/idphoto-sheet.png)
+
 ### 快递查询
 - 输入或粘贴快递单号（搜索框「粘贴」按钮或 ⌘V），回车或点「查询」
 - 自动识别快递公司，也可手动指定：
@@ -83,7 +94,7 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 ./build.command
 ```
 
-产物：`build/手边.app` 和 `~/Downloads/手边-0.4.0-arm64.dmg`（约 79 MB）。
+产物：`build/手边.app` 和 `~/Downloads/手边-0.5.0-arm64.dmg`（约 79 MB）。
 
 ## 自测
 
@@ -98,6 +109,7 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 4. 证件照渲染与导出：校验输出像素尺寸与 JPG 的 300 DPI 元数据
 5. 可选：若 `samples/idphoto/portrait.jpg` 存在，校验人脸检测与 Vision 抠图是否成功
 6. 快递查询：离线解析固定物流 JSON（轨迹排序、已签收状态识别）
+7. 证件照排版：6 寸 8 张一寸渲染（1205×1795）、JPG 300 DPI 元数据、PDF 页面尺寸（289×431 pt）校验
 
 > 仓库**不包含真实电子发票**（`samples/invoice.ofd` 已加入 `.gitignore`，因为发票含真实公司与个人信息）。运行自测前请把你自己的任意 `.ofd` 放到 `samples/invoice.ofd`。
 
@@ -129,8 +141,9 @@ Sources/Shoubian/
   OFDReaderView.swift    OFD 阅读页
   PDFKitView.swift       PDFView 封装 + 缩放/旋转/翻页/打印控制
   ImagesToPDFView.swift  图片转 PDF 页
-  IDPhotoStore.swift     证件照：规格、抠图/人脸检测、渲染、导出
+  IDPhotoStore.swift     证件照：规格、抠图/人脸检测、渲染、导出、6 寸排版
   IDPhotoView.swift      证件照页
+  IDPhotoSheetView.swift 证件照排版打印弹窗（6 寸 8 张一寸 / 4 张二寸、打印）
   ParcelStore.swift      快递查询：快递公司、快递100 接口、历史记录
   ParcelView.swift       快递查询页（搜索栏 / 结果 / 时间轴 / 历史）
   Components.swift / Theme.swift

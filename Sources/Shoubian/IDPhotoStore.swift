@@ -290,9 +290,13 @@ final class IDPhotoStore: ObservableObject {
 
     /// Render the final ID photo at the spec's pixel size (300 DPI based).
     func renderPhoto() -> CGImage? {
+        renderPhoto(for: spec)
+    }
+
+    func renderPhoto(for targetSpec: IDPhotoSpec) -> CGImage? {
         guard let base = sourceImage else { return nil }
         let img: CGImage = (removeBackground && cutoutImage != nil) ? cutoutImage! : base
-        let outSize = spec.pixelSize
+        let outSize = targetSpec.pixelSize
         let W = outSize.width
         let H = outSize.height
         let w = Int(W)
@@ -371,5 +375,137 @@ final class IDPhotoStore: ObservableObject {
         if p.runModal() == .OK, let u = p.url {
             outputDir = u
         }
+    }
+}
+
+// MARK: - 6 寸相纸排版（8 张一寸 / 4 张二寸）
+
+enum IDPhotoSheetLayout: String, CaseIterable, Identifiable {
+    case oneInch8 = "8 张一寸（2 × 4）"
+    case twoInch4 = "4 张二寸（2 × 2）"
+
+    var id: String { rawValue }
+    var shortName: String { self == .oneInch8 ? "一寸8张" : "二寸4张" }
+    var specID: String { self == .oneInch8 ? "one" : "two" }
+    var cols: Int { 2 }
+    var rows: Int { self == .oneInch8 ? 4 : 2 }
+    var count: Int { cols * rows }
+}
+
+enum IDPhotoSheetFormat: String, CaseIterable, Identifiable {
+    case jpg = "JPG"
+    case pdf = "PDF"
+
+    var id: String { rawValue }
+    var ext: String { self == .jpg ? "jpg" : "pdf" }
+}
+
+extension IDPhotoStore {
+    static let sheetPageMM = CGSize(width: 102, height: 152)   // 6 寸相纸（4R）
+    static let sheetGapMM: CGFloat = 2
+
+    private func sheetPixel(_ mm: CGFloat) -> CGFloat { (mm / 25.4 * 300).rounded() }
+
+    /// 把当前照片按方案排到 6 寸相纸上（300 DPI，1205 × 1795 px）。
+    func renderSheet(layout: IDPhotoSheetLayout, cutLines: Bool) -> CGImage? {
+        guard let photoSpec = IDPhotoSpec.all.first(where: { $0.id == layout.specID }) else { return nil }
+        guard let photo = renderPhoto(for: photoSpec) else { return nil }
+
+        let pageW = Int(sheetPixel(IDPhotoStore.sheetPageMM.width))
+        let pageH = Int(sheetPixel(IDPhotoStore.sheetPageMM.height))
+        guard pageW > 0, pageH > 0,
+              let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let ctx = CGContext(data: nil, width: pageW, height: pageH, bitsPerComponent: 8, bytesPerRow: 0,
+                                  space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
+            return nil
+        }
+        ctx.interpolationQuality = .high
+        ctx.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
+        ctx.fill(CGRect(x: 0, y: 0, width: pageW, height: pageH))
+
+        let pw = photo.width
+        let ph = photo.height
+        let gap = Int(sheetPixel(IDPhotoStore.sheetGapMM))
+        let cols = layout.cols
+        let rows = layout.rows
+        let gridW = cols * pw + (cols - 1) * gap
+        let gridH = rows * ph + (rows - 1) * gap
+        let originX = (pageW - gridW) / 2
+        let originY = (pageH - gridH) / 2
+
+        for row in 0..<rows {
+            for col in 0..<cols {
+                let x = originX + col * (pw + gap)
+                // CGContext 原点在左下角；第一行在最上方
+                let y = originY + (rows - 1 - row) * (ph + gap)
+                let rect = CGRect(x: x, y: y, width: pw, height: ph)
+                ctx.draw(photo, in: rect)
+                if cutLines {
+                    let lw: CGFloat = 2
+                    ctx.setStrokeColor(CGColor(red: 0.32, green: 0.32, blue: 0.34, alpha: 1))
+                    ctx.setLineWidth(lw)
+                    ctx.stroke(rect.insetBy(dx: lw / 2, dy: lw / 2))
+                }
+            }
+        }
+        return ctx.makeImage()
+    }
+
+    /// 导出排版 JPG（300 DPI）或 PDF（102 × 152 mm 页面）。
+    @discardableResult
+    func exportSheet(layout: IDPhotoSheetLayout, cutLines: Bool, format: IDPhotoSheetFormat,
+                     dir: URL? = nil, baseName: String? = nil) -> URL? {
+        guard let cg = renderSheet(layout: layout, cutLines: cutLines) else {
+            errorMessage = "还没有可排版的照片。"
+            return nil
+        }
+        let targetDir = dir ?? outputDir
+        let name = baseName ?? "证件照排版_\(layout.shortName).\(format.ext)"
+        let url = (try? FileManager.default.createDirectory(at: targetDir, withIntermediateDirectories: true)) != nil
+            ? uniqueSheetURL(dir: targetDir, name: name) : targetDir.appendingPathComponent(name)
+        if format == .jpg {
+            guard let dest = CGImageDestinationCreateWithURL(url as CFURL, UTType.jpeg.identifier as CFString, 1, nil) else {
+                errorMessage = "无法写入文件，请检查保存位置。"
+                return nil
+            }
+            let props: [CFString: Any] = [
+                kCGImagePropertyDPIWidth: 300,
+                kCGImagePropertyDPIHeight: 300,
+                kCGImageDestinationLossyCompressionQuality: 0.95
+            ]
+            CGImageDestinationAddImage(dest, cg, props as CFDictionary)
+            guard CGImageDestinationFinalize(dest) else {
+                errorMessage = "保存失败，请重试。"
+                return nil
+            }
+        } else {
+            var box = CGRect(x: 0, y: 0,
+                             width: IDPhotoStore.sheetPageMM.width / 25.4 * 72,
+                             height: IDPhotoStore.sheetPageMM.height / 25.4 * 72)
+            guard let consumer = CGDataConsumer(url: url as CFURL),
+                  let pdf = CGContext(consumer: consumer, mediaBox: &box, nil) else {
+                errorMessage = "无法写入 PDF，请检查保存位置。"
+                return nil
+            }
+            pdf.beginPDFPage(nil)
+            pdf.interpolationQuality = .high
+            pdf.draw(cg, in: box)
+            pdf.endPDFPage()
+            pdf.closePDF()
+        }
+        errorMessage = nil
+        return url
+    }
+
+    private func uniqueSheetURL(dir: URL, name: String) -> URL {
+        let base = (name as NSString).deletingPathExtension
+        let ext = (name as NSString).pathExtension
+        var candidate = dir.appendingPathComponent(name)
+        var i = 2
+        while FileManager.default.fileExists(atPath: candidate.path) {
+            candidate = dir.appendingPathComponent("\(base) (\(i)).\(ext)")
+            i += 1
+        }
+        return candidate
     }
 }
