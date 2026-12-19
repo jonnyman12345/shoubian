@@ -112,6 +112,44 @@ enum SelfTest {
         return 1
     }
 
+    /// CLI: --md-export <input.md> <output.pdf|output.docx>
+    @MainActor
+    static func mdExportCLI(input: String, output: String) -> Int32 {
+        let store = MarkdownStore()
+        store.open(URL(fileURLWithPath: input))
+        if let err = store.errorMessage {
+            print("MD EXPORT FAIL open \(err)")
+            return 1
+        }
+        let out = URL(fileURLWithPath: output)
+        let ext = out.pathExtension.lowercased()
+        do {
+            if ext == "docx" {
+                let data = try MarkdownDocx.build(markdown: store.text, title: store.displayName)
+                try data.write(to: out, options: .atomic)
+                print("MD EXPORT docx bytes=\(data.count) path=\(out.path)")
+                return 0
+            } else if ext == "pdf" {
+                if let data = MarkdownPDFRenderer.render(markdown: store.text, title: store.displayName),
+                   !data.isEmpty,
+                   (try? data.write(to: out, options: .atomic)) != nil,
+                   let doc = PDFDocument(url: out) {
+                    let b = doc.page(at: 0)?.bounds(for: .mediaBox) ?? .zero
+                    print("MD EXPORT pdf pages=\(doc.pageCount) size=\(Int(b.width))x\(Int(b.height)) path=\(out.path)")
+                    return doc.pageCount > 0 ? 0 : 1
+                }
+                print("MD EXPORT FAIL pdf")
+                return 1
+            } else {
+                print("MD EXPORT FAIL unsupported extension \(ext)")
+                return 1
+            }
+        } catch {
+            print("MD EXPORT FAIL \(error.localizedDescription)")
+            return 1
+        }
+    }
+
     @MainActor
     static func run() -> Int32 {
         var ok = true
@@ -494,6 +532,67 @@ enum SelfTest {
             ok = false
             print("SELFTEST FAIL video share link handling")
         }
+
+        // 10. Markdown: parser / HTML / DOCX / PDF export
+        let mdSample = "# 标题测试\n\n正文**粗体**和`代码`。\n\n- 项目 A\n- 项目 B\n\n| 列1 | 列2 |\n| --- | --- |\n| a | b |\n\n```swift\nlet x = 1\n```\n"
+        let mdBlocks = MDParser.parse(mdSample)
+        let mdHTML = MarkdownHTML.bodyHTML(mdSample)
+        let hasH1 = mdBlocks.contains { b in
+            if case .heading(1, "标题测试") = b { return true }
+            return false
+        }
+        print("SELFTEST markdown blocks=\(mdBlocks.count) h1=\(mdHTML.contains("<h1>标题测试</h1>")) table=\(mdHTML.contains("<table>")) bold=\(mdHTML.contains("<strong>粗体</strong>")) code=\(mdHTML.contains("<code>代码</code>"))")
+        if !hasH1 || !mdHTML.contains("<table>") || !mdHTML.contains("<strong>粗体</strong>") || !mdHTML.contains("<code>代码</code>") {
+            ok = false
+            print("SELFTEST FAIL markdown parse/html")
+        }
+        let mdDir = FileManager.default.temporaryDirectory.appendingPathComponent("shoubian-md-test-\(Int.random(in: 1000...9999))", isDirectory: true)
+        try? FileManager.default.createDirectory(at: mdDir, withIntermediateDirectories: true)
+        do {
+            let docxData = try MarkdownDocx.build(markdown: mdSample, title: "测试文档")
+            let docxURL = mdDir.appendingPathComponent("test.docx")
+            try docxData.write(to: docxURL, options: .atomic)
+            let p = Process()
+            p.executableURL = URL(fileURLWithPath: "/usr/bin/unzip")
+            p.arguments = ["-p", docxURL.path, "word/document.xml"]
+            let pipe = Pipe()
+            p.standardOutput = pipe
+            p.standardError = pipe
+            try p.run()
+            let xmlData = pipe.fileHandleForReading.readDataToEndOfFile()
+            p.waitUntilExit()
+            let xml = String(data: xmlData, encoding: .utf8) ?? ""
+            let docxOK = p.terminationStatus == 0 && xml.contains("标题测试") && xml.contains("粗体") && xml.contains("w:tbl")
+            print("SELFTEST markdown docx bytes=\(docxData.count) xml_ok=\(docxOK)")
+            if !docxOK {
+                ok = false
+                print("SELFTEST FAIL markdown docx")
+            }
+        } catch {
+            ok = false
+            print("SELFTEST FAIL markdown docx: \(error.localizedDescription)")
+        }
+        do {
+            let pdfURL = mdDir.appendingPathComponent("test.pdf")
+            let mdPDFSource = "# 标题测试\n\n正文**粗体**内容。\n\n| 列1 | 列2 |\n| --- | --- |\n| a | b |\n"
+            if let data = MarkdownPDFRenderer.render(markdown: mdPDFSource, title: "测试文档"), !data.isEmpty {
+                try? data.write(to: pdfURL, options: .atomic)
+            }
+            if let doc = PDFDocument(url: pdfURL), doc.pageCount > 0 {
+                let first = doc.page(at: 0)?.bounds(for: .mediaBox) ?? .zero
+                let text = doc.string ?? ""
+                let textOK = text.contains("标题测试") || text.contains("粗体")
+                print("SELFTEST markdown pdf pages=\(doc.pageCount) size=\(Int(first.width))x\(Int(first.height)) text=\(textOK)")
+                if !textOK {
+                    ok = false
+                    print("SELFTEST FAIL markdown pdf text")
+                }
+            } else {
+                ok = false
+                print("SELFTEST FAIL markdown pdf export")
+            }
+        }
+        try? FileManager.default.removeItem(at: mdDir)
 
         print(ok ? "SELFTEST PASS" : "SELFTEST FAIL")
         return ok ? 0 : 1

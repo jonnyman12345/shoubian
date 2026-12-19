@@ -4,7 +4,7 @@ set -eu
 cd "${0:A:h}"
 
 APP_NAME="手边"
-VERSION="0.8.3"
+VERSION="0.9.0"
 
 if [ -z "${JAVA_HOME:-}" ]; then
   JAVA_HOME="$(/usr/libexec/java_home -v 21 2>/dev/null || true)"
@@ -16,6 +16,11 @@ fi
 export JAVA_HOME
 
 echo "==> 1/5 Swift build"
+# 新版 Command Line Tools（27.3）缺少 libSwiftUIMacros.dylib，会报
+# "plugin for module 'SwiftUIMacros' not found"；若探测到缺失则回退到仍可用的 26.5 SDK。
+if [ -z "${SDKROOT:-}" ] && [ ! -f /Library/Developer/CommandLineTools/usr/lib/swift/host/plugins/libSwiftUIMacros.dylib ] && [ -d /Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk ]; then
+  export SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk
+fi
 swift build -c release
 
 echo "==> 2/5 OFD converter jars"

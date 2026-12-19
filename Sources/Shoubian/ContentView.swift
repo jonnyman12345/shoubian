@@ -23,6 +23,8 @@ struct ContentView: View {
                     ArchiveView(store: app.archive)
                 case .video:
                     VideoDownloadView(store: app.video)
+                case .markdown:
+                    MarkdownView(store: app.markdown)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -64,6 +66,10 @@ struct ContentView: View {
             app.tool = .video
             app.video.urlText = (note.object as? String) ?? ""
             app.video.parse()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .shoubianMarkdownDemo)) { _ in
+            app.tool = .markdown
+            app.markdown.loadSample()
         }
         .sheet(isPresented: $app.showAbout) {
             AboutView().environmentObject(app)

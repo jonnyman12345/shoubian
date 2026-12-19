@@ -1,6 +1,6 @@
 # 手边
 
-macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包含工具：**OFD 阅读 / 打印**、**图片转 PDF**、**证件照**、**快递查询**、**压缩解压**、**视频下载**。文件只在本机处理；快递查询仅将单号发送至快递100。
+macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包含工具：**OFD 阅读 / 打印**、**图片转 PDF**、**证件照**、**快递查询**、**压缩解压**、**视频下载**、**MD文档编辑器**。文件只在本机处理；快递查询仅将单号发送至快递100。
 
 ![首页](docs/screenshots/home.png)
 
@@ -106,19 +106,32 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 
 ![视频下载](docs/screenshots/video.png)
 
+### MD文档编辑器（Markdown）
+打开或新建 `.md` 文件，左侧写源码、右侧实时预览，支持导出发送用的 PDF 与可继续编辑的 Word：
+
+- **编辑**：等宽字体源码编辑；「编辑 / 分栏 / 预览」三种视图切换；新建、打开、保存（首次保存询问位置）；标题栏显示字数、行数与未保存标记
+- **预览**：原生 SwiftUI 渲染（不依赖 WebKit）——标题层级、**粗体**、*斜体*、~~删除线~~、`行内代码`、代码块、无序 / 有序 / 任务列表、引用、表格、分隔线、链接
+- **导出 PDF**：A4 分页（CoreGraphics + CoreText 原生排版），保留标题分隔线、代码块底色、引用块、表格网格；长文自动分页
+- **导出 Word**：生成标准 `.docx`（OOXML，无需 Office），含 Heading 1–6 样式、列表、引用、代码块、表格，可继续在 Word / Pages 中编辑
+- **拖入打开**：把 `.md` / `.markdown` / `.txt` 文件拖进窗口自动进入编辑器；最近使用会记录打开与导出的文件
+- 所有解析与导出均在本机完成
+
+![MD文档编辑器](docs/screenshots/markdown.png)
+
 ### 其他
-- **首页**：2 列工具卡片网格（OFD 阅读、图片转 PDF、证件照、快递查询、压缩解压、视频下载）、最近使用（本地最多 12 条）、即将推出占位、隐私说明
+- **首页**：2 列工具卡片网格（OFD 阅读、图片转 PDF、证件照、快递查询、压缩解压、视频下载、MD文档编辑器）、最近使用（本地最多 12 条）、即将推出占位、隐私说明
 - 把 `.ofd` / 图片 / 文件夹拖进窗口自动切换到对应工具
 - Finder 中双击 `.ofd` 可用手边打开（已注册 UTI `local.shoubian.ofd`）
 - 命令行：`手边.app/Contents/MacOS/Shoubian <文件…>` 或用 `open -a 手边.app xxx.ofd`
 
 ## 技术栈
 
-- **应用**：SwiftUI + AppKit + PDFKit + CoreGraphics / ImageIO + Vision（人脸检测 `VNDetectFaceRectanglesRequest`、主体抠图 `VNGenerateForegroundInstanceMaskRequest`）+ CoreImage（蒙版合成）
+- **应用**：SwiftUI + AppKit + PDFKit + CoreGraphics / ImageIO + CoreText（Markdown→PDF）+ Vision（人脸检测 `VNDetectFaceRectanglesRequest`、主体抠图 `VNGenerateForegroundInstanceMaskRequest`）+ CoreImage（蒙版合成）
 - **快递查询**：URLSession 调用快递100 公共接口（`autonumber/autoComNum` 自动识别 + `query` 查询轨迹），不依赖第三方 SDK；应用内通过 `connectionProxyDictionary` 固定直连
 - **压缩解压**：内置 7-Zip 23.01 命令行 `7zz`（`vendor/7zip/7zz`，LGPL / unRAR 许可，许可证见 `vendor/7zip/License.txt`，打包时放到 `Contents/Resources/bin/7zz`）；tar 系列打包/解包调用系统 `/usr/bin/tar`（bsdtar），其余格式压缩/解压/列表调用 7zz
 - **视频下载**：内置 yt-dlp 独立二进制（`vendor/ytdlp/yt-dlp` 2026.12.12，Unlicense；打包到 `Contents/Resources/bin/yt-dlp`），通过 `--print` 模板解析视频信息与进度、`after_move:filepath` 取最终文件；系统代理通过 `CFNetworkCopySystemProxySettings` 读取；合并依赖系统 ffmpeg（`--ffmpeg-location`）。抖音额外内置免 Cookie 通道：curl 获取 `ttwid` 访客 Cookie → `/aweme/v1/web/aweme/detail/`（带 `x-tt-argus: 1`）→ 取 `video.bit_rate` 最高档 `douyinvod.com` 直链 → URLSession 直接下载（参考 gdSHAY/douyin-wm-downloader 的公开研究）
 - **OFD → PDF**：`ofdconverter/` 为独立 Java 21 工程，使用 [ofdrw-converter](https://github.com/ofdrw/ofdrw) 2.3.7（默认 iText 引擎）将 OFD 转成 PDF；打包时用 `jlink` 生成精简 JRE 与依赖一起内嵌进 `.app`
+- **MD文档编辑器**：自研 Markdown 解析器（`MDParser` 块级 + `MDInline` 行内，支持标题、列表、任务列表、引用、围栏代码、表格、分隔线、强调、链接、行内代码）；PDF 用 CoreGraphics + CoreText 逐行排版分页（A4 595×841 pt，页边距 52 pt，54 行左右自动换页），Word 由 `MarkdownDocx` 直接拼 OOXML（`[Content_Types].xml` / `word/document.xml` / `word/styles.xml`）再用系统 `/usr/bin/zip` 打包，无第三方依赖。
 - **打包**：`build.command`（Swift 构建 → Gradle 拉取/构建转换器 → jlink → 组装 .app → ad-hoc 签名 → DMG）
 
 ## 构建
@@ -133,7 +146,9 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 ./build.command
 ```
 
-产物：`build/手边.app` 和 `~/Downloads/手边-0.8.3-arm64.dmg`（约 119 MB）。
+产物：`build/手边.app` 和 `~/Downloads/手边-0.9.0-arm64.dmg`（约 119 MB）。
+
+> 若 Command Line Tools 被系统更新到 27.3 且缺少 `libSwiftUIMacros.dylib`（编译报 `plugin for module 'SwiftUIMacros' not found`），`build.command` 会自动回退使用 `MacOSX26.5.sdk`。
 
 ## 自测
 
@@ -151,6 +166,7 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 7. 证件照排版：6 寸 8 张一寸渲染（1205×1795）、JPG 300 DPI 元数据、PDF 页面尺寸（289×431 pt）校验；任意规格自动排版网格校验（美国签证 1×2、日本 2×3、越南 2×2）并渲染导出
 8. 压缩解压：压缩并解压 ZIP / 7Z / TAR.GZ（校验文件内容一致、条目列表）、加密 ZIP 密码解压
 9. 视频下载：离线校验信息解析（标题/平台/时长）与进度解析（42.3% → 0.423）；抖音详情 JSON 解析（标题/作者/时长/清晰度档位）；确认 yt-dlp 组件存在
+10. MD文档编辑器：离线校验块级/行内解析与 HTML 输出（标题、表格、粗体、行内代码）；生成 `.docx` 并解包校验 `word/document.xml` 含标题、粗体与表格；渲染 A4 PDF 校验页数与可提取文字
 
 > 仓库**不包含真实电子发票**（`samples/invoice.ofd` 已加入 `.gitignore`，因为发票含真实公司与个人信息）。运行自测前请把你自己的任意 `.ofd` 放到 `samples/invoice.ofd`。
 
@@ -176,6 +192,14 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 "build/手边.app/Contents/MacOS/Shoubian" --video-demo                       # 用演示数据打开视频下载页（不联网）
 ```
 
+Markdown 导出命令行验证：
+
+```bash
+"build/手边.app/Contents/MacOS/Shoubian" --md-export 文档.md /tmp/文档.pdf     # A4 PDF
+"build/手边.app/Contents/MacOS/Shoubian" --md-export 文档.md /tmp/文档.docx    # Word .docx
+"build/手边.app/Contents/MacOS/Shoubian" --markdown-demo                        # 打开 MD 编辑器示例文档（不联网）
+```
+
 ## 目录结构
 
 ```
@@ -198,6 +222,11 @@ Sources/Shoubian/
   ArchiveView.swift      压缩解压页（压缩 / 解压两个标签页）
   VideoDownloadStore.swift 视频下载：yt-dlp 引擎、清晰度、进度与错误解析
   VideoDownloadView.swift视频下载页
+  MarkdownEngine.swift  Markdown 解析（块级/行内）与 HTML 输出
+  MarkdownDocx.swift    Markdown → Word .docx（OOXML）
+  MarkdownPDF.swift     Markdown → A4 PDF（CoreGraphics + CoreText 分页）
+  MarkdownStore.swift   MD文档编辑器状态、打开/保存、导出
+  MarkdownView.swift    MD文档编辑器页面与原生预览
   Components.swift / Theme.swift
   SelfTest.swift         --selftest
 ofdconverter/            Java 21 + Gradle：OFD→PDF 转换器（local.shoubian.OfdConvert）
@@ -223,4 +252,5 @@ Info.plist / Package.swift / build.command
   - 抖音：应用内置免 Cookie 的详情接口通道（`ttwid` 访客 Cookie + `x-tt-argus` 请求头 + `bit_rate` 直链），短链自动直连展开；接口变更时会自动回退 yt-dlp（需浏览器 Cookie）。私密账号 / 仅好友可见的作品会被平台拦截（`filter_detail`），应用会直接显示平台给的原因，匿名无法下载。小红书：短链会保留 `xsec_token`，但部分笔记仍需 Cookie 或本身没有视频（图文笔记无法下载视频）。
   - 浏览器 Cookie 读取（Chrome / Safari 等）受 macOS 权限限制：若提示读取失败，请在 系统设置 → 隐私与安全性 → 完全磁盘访问权限 里给「手边」授权。
   - 分享短链解析依赖 `curl -L` 跟随跳转（应用内置 `/usr/bin/curl`），短链过期时会退回到原链接并提示无法解析。
+- MD文档编辑器：导出 Word 时使用系统 `/usr/bin/zip` 打包 OOXML；表格按等宽列生成，单元格内边距与 Word 主题样式可能随打开的应用（Word / Pages / 预览）略有差异。PDF 固定 A4 纵向与页边距，暂不支持自定义纸张大小、页眉页脚或图片嵌入（图片按 `[图片：说明]` 文本占位）。
 - 暂未添加开源许可证（默认保留所有权利）。

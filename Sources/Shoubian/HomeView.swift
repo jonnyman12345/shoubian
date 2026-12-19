@@ -16,6 +16,7 @@ struct HomeView: View {
                         parcelCard
                         archiveCard
                         videoCard
+                        markdownCard
                     }
                     recentSection
                     upcomingSection
@@ -190,6 +191,19 @@ struct HomeView: View {
         )
     }
 
+    private var markdownCard: some View {
+        ToolCard(
+            title: "MD文档编辑器",
+            desc: "打开或新建 .md 文档，边写边预览，导出 PDF 或 Word（.docx）。",
+            icon: "doc.richtext",
+            iconColors: [Color(hex: 0x6C8CFF), Color(hex: 0x3B5BDB)],
+            glow: Color(hex: 0x3B5BDB).opacity(0.10),
+            dropHint: "拖入 .md 文件",
+            buttonTitle: "新建文档",
+            action: { app.markdown.newDocument(); app.tool = .markdown }
+        )
+    }
+
     private func recentIcon(_ r: RecentItem) -> String {
         switch r.tool {
         case "ofd": return "doc.text"
@@ -197,6 +211,7 @@ struct HomeView: View {
         case "parcel": return "shippingbox"
         case "archive": return "archivebox"
         case "video": return "arrow.down.circle"
+        case "markdown": return "doc.richtext"
         default: return "photo.on.rectangle"
         }
     }
@@ -208,6 +223,7 @@ struct HomeView: View {
         case "parcel": return Color(hex: 0xD9830B)
         case "archive": return Color(hex: 0x0B8FA3)
         case "video": return Color(hex: 0xE13A55)
+        case "markdown": return Color(hex: 0x3B5BDB)
         default: return Color(hex: 0x159957)
         }
     }
@@ -219,6 +235,7 @@ struct HomeView: View {
         case "parcel": return Color(hex: 0xFFF3E3)
         case "archive": return Color(hex: 0xE6F6F9)
         case "video": return Color(hex: 0xFFE9ED)
+        case "markdown": return Color(hex: 0xEDF0FF)
         default: return Color(hex: 0xE9F7EF)
         }
     }
@@ -230,6 +247,7 @@ struct HomeView: View {
         case "parcel": return "快递查询"
         case "archive": return "压缩解压"
         case "video": return "视频下载"
+        case "markdown": return "MD文档编辑器"
         default: return "图片转 PDF"
         }
     }

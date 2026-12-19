@@ -90,6 +90,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 NotificationCenter.default.post(name: .shoubianVideoURL, object: u)
             }
         }
+        if let i = args.firstIndex(of: "--md-export"), i + 2 < args.count {
+            let code = MainActor.assumeIsolated { SelfTest.mdExportCLI(input: args[i + 1], output: args[i + 2]) }
+            exit(code)
+        }
+        if args.contains("--markdown-demo") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+                NotificationCenter.default.post(name: .shoubianMarkdownDemo, object: nil)
+            }
+        }
         let fileArgs = CommandLine.arguments.dropFirst().filter {
             !$0.hasPrefix("-") && FileManager.default.fileExists(atPath: $0)
         }
@@ -121,6 +130,7 @@ extension Notification.Name {
     static let shoubianArchiveDemoExtract = Notification.Name("shoubian.archiveDemoExtract")
     static let shoubianVideoDemo = Notification.Name("shoubian.videoDemo")
     static let shoubianVideoURL = Notification.Name("shoubian.videoURL")
+    static let shoubianMarkdownDemo = Notification.Name("shoubian.markdownDemo")
 }
 
 struct WindowConfigurator: NSViewRepresentable {

@@ -4,7 +4,7 @@ import UniformTypeIdentifiers
 import PDFKit
 
 enum Tool: String, CaseIterable, Identifiable {
-    case home, ofd, images, idphoto, parcel, archive, video
+    case home, ofd, images, idphoto, parcel, archive, video, markdown
     var id: String { rawValue }
 }
 
@@ -175,9 +175,10 @@ final class AppState: ObservableObject {
     let parcel = ParcelStore()
     let archive = ArchiveStore()
     let video = VideoDownloadStore()
+    let markdown = MarkdownStore()
 
     var version: String {
-        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.8.3"
+        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.9.0"
     }
 
     func addRecent(path: String, name: String, tool: String, detail: String) {
@@ -230,6 +231,32 @@ final class AppState: ObservableObject {
         }
     }
 
+    func openMarkdown(_ url: URL) {
+        tool = .markdown
+        markdown.open(url)
+        if markdown.fileURL?.path == url.path {
+            addRecent(path: url.path, name: url.lastPathComponent, tool: "markdown",
+                      detail: "\(markdown.wordCount) 字")
+        }
+    }
+
+    func chooseMarkdown() {
+        let p = NSOpenPanel()
+        p.allowedContentTypes = [UTType(filenameExtension: "md") ?? .plainText, .plainText]
+        p.allowsOtherFileTypes = true
+        p.allowsMultipleSelection = false
+        p.title = "打开 Markdown 文件"
+        p.prompt = "打开"
+        if p.runModal() == .OK, let u = p.url {
+            openMarkdown(u)
+        }
+    }
+
+    func isMarkdownURL(_ u: URL) -> Bool {
+        let ext = u.pathExtension.lowercased()
+        return ["md", "markdown", "mdown", "mkd", "txt"].contains(ext)
+    }
+
     func chooseIDPhoto() {
         let p = NSOpenPanel()
         p.allowedContentTypes = [.image]
@@ -267,6 +294,11 @@ final class AppState: ObservableObject {
         guard !urls.isEmpty else { return }
         if let ofdURL = urls.first(where: { $0.pathExtension.lowercased() == "ofd" }) {
             openOFD(ofdURL)
+            return
+        }
+        // Markdown / 纯文本：打开到 Markdown 编辑器
+        if let mdURL = urls.first(where: { isMarkdownURL($0) }) {
+            openMarkdown(mdURL)
             return
         }
         // 在证件照页拖入图片：替换当前用于制作证件照的照片
@@ -345,6 +377,8 @@ final class AppState: ObservableObject {
         }
         if r.tool == "ofd" {
             openOFD(url)
+        } else if r.tool == "markdown" {
+            openMarkdown(url)
         } else {
             NSWorkspace.shared.open(url)
         }
