@@ -60,6 +60,11 @@ struct ContentView: View {
             app.tool = .video
             app.video.loadDemo()
         }
+        .onReceive(NotificationCenter.default.publisher(for: .shoubianVideoURL)) { note in
+            app.tool = .video
+            app.video.urlText = (note.object as? String) ?? ""
+            app.video.parse()
+        }
         .sheet(isPresented: $app.showAbout) {
             AboutView().environmentObject(app)
         }

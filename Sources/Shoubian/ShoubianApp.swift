@@ -84,6 +84,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 NotificationCenter.default.post(name: .shoubianVideoDemo, object: nil)
             }
         }
+        if let i = args.firstIndex(of: "--video-url"), i + 1 < args.count {
+            let u = args[i + 1]
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) {
+                NotificationCenter.default.post(name: .shoubianVideoURL, object: u)
+            }
+        }
         let fileArgs = CommandLine.arguments.dropFirst().filter {
             !$0.hasPrefix("-") && FileManager.default.fileExists(atPath: $0)
         }
@@ -114,6 +120,7 @@ extension Notification.Name {
     static let shoubianArchiveDemo = Notification.Name("shoubian.archiveDemo")
     static let shoubianArchiveDemoExtract = Notification.Name("shoubian.archiveDemoExtract")
     static let shoubianVideoDemo = Notification.Name("shoubian.videoDemo")
+    static let shoubianVideoURL = Notification.Name("shoubian.videoURL")
 }
 
 struct WindowConfigurator: NSViewRepresentable {
