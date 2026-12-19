@@ -133,7 +133,7 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 ./build.command
 ```
 
-产物：`build/手边.app` 和 `~/Downloads/手边-0.8.2-arm64.dmg`（约 119 MB）。
+产物：`build/手边.app` 和 `~/Downloads/手边-0.8.3-arm64.dmg`（约 119 MB）。
 
 ## 自测
 
@@ -220,7 +220,7 @@ Info.plist / Package.swift / build.command
 - 快递查询使用快递100 公共接口（非官方开放的免费接口，可能限流或调整）；物流数据仅供参考，请以快递公司官方结果为准。查询仅发送单号，历史记录只保存在本机。
 - 压缩解压：RAR / RAR5 等格式仅支持解压（7-Zip 不支持创建 RAR）；加密压缩包密码仅用于本次解压，不保存。内置 7-Zip 23.01 遵循 LGPL 与 unRAR 许可（见 `vendor/7zip/License.txt`）；tar 系列使用系统 bsdtar。
 - 视频下载：「无水印」指获取平台对外提供的原始视频流（不带平台叠加水印），个别平台/内容本身带有内置水印则无法去除；仅适用于你有权保存的公开内容，请遵守平台条款与版权。内置 yt-dlp 遵循 Unlicense（见 `vendor/ytdlp/LICENSE`）；1080p 及以上通常需要系统安装 ffmpeg 来合并音视频。
-  - 抖音：应用内置免 Cookie 的详情接口通道（`ttwid` 访客 Cookie + `x-tt-argus` 请求头 + `bit_rate` 直链），短链自动直连展开；接口变更时会自动回退 yt-dlp（需浏览器 Cookie）。小红书：短链会保留 `xsec_token`，但部分笔记仍需 Cookie 或本身没有视频（图文笔记无法下载视频）。
+  - 抖音：应用内置免 Cookie 的详情接口通道（`ttwid` 访客 Cookie + `x-tt-argus` 请求头 + `bit_rate` 直链），短链自动直连展开；接口变更时会自动回退 yt-dlp（需浏览器 Cookie）。私密账号 / 仅好友可见的作品会被平台拦截（`filter_detail`），应用会直接显示平台给的原因，匿名无法下载。小红书：短链会保留 `xsec_token`，但部分笔记仍需 Cookie 或本身没有视频（图文笔记无法下载视频）。
   - 浏览器 Cookie 读取（Chrome / Safari 等）受 macOS 权限限制：若提示读取失败，请在 系统设置 → 隐私与安全性 → 完全磁盘访问权限 里给「手边」授权。
   - 分享短链解析依赖 `curl -L` 跟随跳转（应用内置 `/usr/bin/curl`），短链过期时会退回到原链接并提示无法解析。
 - 暂未添加开源许可证（默认保留所有权利）。

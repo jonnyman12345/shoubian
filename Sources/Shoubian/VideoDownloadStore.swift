@@ -228,6 +228,26 @@ enum VideoEngine {
         let gears: [DouyinGear]
     }
 
+    enum DouyinLookup {
+        case ok(DouyinDetail)
+        case filtered(String)
+        case failed
+    }
+
+    /// 作品被平台限制时（私密账号 / 仅好友等），提取 filter_detail 里的提示。
+    static func parseDouyinFilterMessage(_ data: Data) -> String? {
+        guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+        guard let fd = root["filter_detail"] as? [String: Any] else { return nil }
+        let reason = (fd["filter_reason"] as? String) ?? ""
+        let detail = ((fd["detail_msg"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let notice = ((fd["notice"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if reason == "author_secret" {
+            return "该抖音作品来自私密账号：平台提示「\(detail.isEmpty ? notice : detail)」，需关注并通过请求后才能查看，匿名无法下载"
+        }
+        let msg = detail.isEmpty ? notice : detail
+        return msg.isEmpty ? nil : "该抖音作品暂时无法查看：\(msg)"
+    }
+
     static func douyinID(from urlString: String) -> String? {
         guard let host = URL(string: urlString)?.host?.lowercased(), host.contains("douyin.com") else { return nil }
         for pattern in [#"/video/(\d+)"#, #"modal_id=(\d+)"#, #"aweme_id=(\d+)"#, #"/share/video/(\d+)"#] {
@@ -301,7 +321,7 @@ enum VideoEngine {
     }
 
     /// 通过 ttwid 访客 Cookie + x-tt-argus 请求头获取抖音详情（无需浏览器 Cookie）。
-    static func douyinDetail(id: String, proxy: String) -> DouyinDetail? {
+    static func douyinDetail(id: String, proxy: String) -> DouyinLookup {
         let fm = FileManager.default
         let jar = NSTemporaryDirectory() + "shoubian-dy-\(UUID().uuidString).txt"
         defer { try? fm.removeItem(atPath: jar) }
@@ -327,7 +347,7 @@ enum VideoEngine {
             warmSharePage(useProxy: true)
             ttwid = readTtwid(jar)
         }
-        guard let ttwid else { return nil }
+        guard let ttwid else { return .failed }
 
         let query = "device_platform=webapp&aid=6383&channel=channel_pc_web&aweme_id=\(id)&pc_client_type=1&version_code=170400&version_name=17.4.0&cookie_enabled=true&screen_width=1920&screen_height=1080&browser_language=zh-CN&browser_platform=MacIntel&browser_name=Chrome&browser_version=131.0.0.0&browser_online=true&engine_name=Blink&engine_version=131.0.0.0&os_name=Mac%20OS&os_version=10.15.7&cpu_core_num=8&device_memory=8&platform=PC&downlink=10&effective_type=4g&round_trip_time=50"
         let detailURL = "https://www.douyin.com/aweme/v1/web/aweme/detail/?" + query
@@ -345,11 +365,13 @@ enum VideoEngine {
 
         var res = fetchDetail(useProxy: false)
         if res.code != 0 || res.output.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            guard !proxy.isEmpty else { return nil }
+            guard !proxy.isEmpty else { return .failed }
             res = fetchDetail(useProxy: true)
         }
-        guard res.code == 0, let data = res.output.data(using: .utf8) else { return nil }
-        return parseDouyinDetailJSON(data)
+        guard res.code == 0, let data = res.output.data(using: .utf8) else { return .failed }
+        if let detail = parseDouyinDetailJSON(data) { return .ok(detail) }
+        if let msg = parseDouyinFilterMessage(data) { return .filtered(msg) }
+        return .failed
     }
 
     static func infoArgs(url: String, proxy: String, cookieSource: VideoCookieSource) -> [String] {
@@ -600,16 +622,30 @@ final class VideoDownloadStore: ObservableObject {
                 self.urlText = target
             }
             // 抖音：优先走免 Cookie 的详情接口通道（ttwid + x-tt-argus），失败再回退 yt-dlp
-            if let did = VideoEngine.douyinID(from: target), let detail = VideoEngine.douyinDetail(id: did, proxy: proxy) {
-                DispatchQueue.main.async {
-                    guard let self, seq == self.parseSeq else { return }
-                    self.isParsing = false
-                    self.lastParsedURL = target
-                    self.douyinGears = detail.gears
-                    self.info = detail.info
-                    self.statusText = ""
+            if let did = VideoEngine.douyinID(from: target) {
+                let lookup = VideoEngine.douyinDetail(id: did, proxy: proxy)
+                switch lookup {
+                case .ok(let detail):
+                    DispatchQueue.main.async {
+                        guard let self, seq == self.parseSeq else { return }
+                        self.isParsing = false
+                        self.lastParsedURL = target
+                        self.douyinGears = detail.gears
+                        self.info = detail.info
+                        self.statusText = ""
+                    }
+                    return
+                case .filtered(let message):
+                    DispatchQueue.main.async {
+                        guard let self, seq == self.parseSeq else { return }
+                        self.isParsing = false
+                        self.statusText = ""
+                        self.errorMessage = message
+                    }
+                    return
+                case .failed:
+                    break
                 }
-                return
             }
             let args = VideoEngine.infoArgs(url: target, proxy: proxy, cookieSource: cookies)
             let res = VideoEngine.run(executable: exe, args: args, timeout: 45)

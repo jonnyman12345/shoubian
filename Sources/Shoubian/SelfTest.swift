@@ -471,6 +471,16 @@ enum SelfTest {
             print("SELFTEST FAIL douyin detail parse")
         }
 
+        // 抖音受限作品提示（私密账号等）
+        let dyFilterFixture = #"{"aweme_detail":null,"filter_detail":{"aweme_id":"1","filter_reason":"author_secret","notice":"作品暂时无法查看","detail_msg":"Ta已开启私密账号，关注请求通过后即可查看"}}"#
+        if let fmsg = VideoEngine.parseDouyinFilterMessage(Data(dyFilterFixture.utf8)) {
+            print("SELFTEST douyin filter=\(fmsg.prefix(24))")
+            if !fmsg.contains("私密账号") { ok = false; print("SELFTEST FAIL douyin filter message") }
+        } else {
+            ok = false
+            print("SELFTEST FAIL douyin filter message")
+        }
+
         // 分享文案提取 + 短链规范化（抖音 / 小红书）
         let shareText = "7.29 复制打开抖音，看看【某人的作品】 https://v.douyin.com/iAbCdEf/ 复制此链接"
         let extracted = VideoEngine.extractURL(from: shareText)
