@@ -16,6 +16,7 @@ struct HomeView: View {
                         parcelCard
                         archiveCard
                         videoCard
+                        videoCutCard
                         markdownCard
                         currencyCard
                     }
@@ -205,6 +206,19 @@ struct HomeView: View {
         )
     }
 
+    private var videoCutCard: some View {
+        ToolCard(
+            title: "视频快剪",
+            desc: "去停顿、按镜头或时长分割、混剪成片、转 MP4 / 提取音频，还能发前审片检查。",
+            icon: "scissors",
+            iconColors: [Color(hex: 0xA78BFA), Color(hex: 0x6D28D9)],
+            glow: Color(hex: 0x7C3AED).opacity(0.10),
+            dropHint: "拖入视频或文件夹到这里",
+            buttonTitle: "打开视频快剪",
+            action: { app.tool = .videoCut }
+        )
+    }
+
     private var currencyCard: some View {
         ToolCard(
             title: "全球货币换算",
@@ -225,6 +239,7 @@ struct HomeView: View {
         case "parcel": return "shippingbox"
         case "archive": return "archivebox"
         case "video": return "arrow.down.circle"
+        case "videoCut": return "scissors"
         case "markdown": return "doc.richtext"
         case "currency": return "dollarsign.circle"
         default: return "photo.on.rectangle"
@@ -238,6 +253,7 @@ struct HomeView: View {
         case "parcel": return Color(hex: 0xD9830B)
         case "archive": return Color(hex: 0x0B8FA3)
         case "video": return Color(hex: 0xE13A55)
+        case "videoCut": return Color(hex: 0x7C3AED)
         case "markdown": return Color(hex: 0x3B5BDB)
         case "currency": return Color(hex: 0xC08A00)
         default: return Color(hex: 0x159957)
@@ -251,6 +267,7 @@ struct HomeView: View {
         case "parcel": return Color(hex: 0xFFF3E3)
         case "archive": return Color(hex: 0xE6F6F9)
         case "video": return Color(hex: 0xFFE9ED)
+        case "videoCut": return Color(hex: 0xF1EBFF)
         case "markdown": return Color(hex: 0xEDF0FF)
         case "currency": return Color(hex: 0xFFF6E0)
         default: return Color(hex: 0xE9F7EF)
@@ -264,6 +281,7 @@ struct HomeView: View {
         case "parcel": return "快递查询"
         case "archive": return "压缩解压"
         case "video": return "视频下载"
+        case "videoCut": return "视频快剪"
         case "markdown": return "MD文档编辑器"
         case "currency": return "货币换算"
         default: return "图片转 PDF"

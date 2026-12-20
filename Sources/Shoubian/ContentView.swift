@@ -4,6 +4,10 @@ struct ContentView: View {
     @EnvironmentObject var app: AppState
 
     var body: some View {
+        routed(base)
+    }
+
+    private var base: some View {
         HStack(spacing: 0) {
             SidebarView()
             Rectangle().fill(Theme.border).frame(width: 1)
@@ -23,6 +27,8 @@ struct ContentView: View {
                     ArchiveView(store: app.archive)
                 case .video:
                     VideoDownloadView(store: app.video)
+                case .videoCut:
+                    VideoCutView(store: app.videoCut)
                 case .markdown:
                     MarkdownView(store: app.markdown)
                 case .currency:
@@ -38,51 +44,95 @@ struct ContentView: View {
         .onDrop(of: [.fileURL], isTargeted: $app.dropHighlight) { providers in
             app.handleDropProviders(providers)
         }
-        .onReceive(NotificationCenter.default.publisher(for: .shoubianOpenURLs)) { note in
-            if let urls = note.object as? [URL] {
-                app.handleDroppedURLs(urls)
+    }
+
+    private func routed<V: View>(_ view: V) -> some View {
+        demoRoutes(filesRoutes(view))
+    }
+
+    private func filesRoutes<V: View>(_ view: V) -> some View {
+        view
+            .onReceive(NotificationCenter.default.publisher(for: .shoubianOpenURLs)) { note in
+                if let urls = note.object as? [URL] {
+                    app.handleDroppedURLs(urls)
+                }
             }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .shoubianOpenIDPhoto)) { note in
-            if let urls = note.object as? [URL], let u = urls.first {
-                app.openIDPhoto(u)
+            .onReceive(NotificationCenter.default.publisher(for: .shoubianOpenIDPhoto)) { note in
+                if let urls = note.object as? [URL], let u = urls.first {
+                    app.openIDPhoto(u)
+                }
             }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .shoubianParcelDemo)) { _ in
-            app.tool = .parcel
-            app.parcel.loadDemo()
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .shoubianArchiveDemo)) { _ in
-            app.tool = .archive
-            app.archive.loadDemo()
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .shoubianArchiveDemoExtract)) { _ in
-            app.tool = .archive
-            app.archive.loadDemoExtract()
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .shoubianVideoDemo)) { _ in
-            app.tool = .video
-            app.video.loadDemo()
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .shoubianVideoURL)) { note in
-            app.tool = .video
-            app.video.urlText = (note.object as? String) ?? ""
-            app.video.parse()
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .shoubianMarkdownDemo)) { _ in
-            app.tool = .markdown
-            app.markdown.loadSample()
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .shoubianCurrencyDemo)) { _ in
-            app.tool = .currency
-            app.currency.loadDemo()
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .shoubianCurrencyOpen)) { _ in
-            app.tool = .currency
-        }
-        .sheet(isPresented: $app.showAbout) {
-            AboutView().environmentObject(app)
-        }
+            .onReceive(NotificationCenter.default.publisher(for: .shoubianVideoURL)) { note in
+                app.tool = .video
+                app.video.urlText = (note.object as? String) ?? ""
+                app.video.parse()
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .shoubianCutOpen)) { note in
+                app.tool = .videoCut
+                if let path = note.object as? String {
+                    let u = URL(fileURLWithPath: path)
+                    app.videoCut.add(urls: [u])
+                }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .shoubianCutRun)) { note in
+                app.tool = .videoCut
+                if let path = note.object as? String {
+                    let u = URL(fileURLWithPath: path)
+                    app.videoCut.add(urls: [u])
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 4.0) {
+                    app.videoCut.start()
+                }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .shoubianCutReviewRun)) { note in
+                app.tool = .videoCut
+                if let path = note.object as? String {
+                    let u = URL(fileURLWithPath: path)
+                    app.videoCut.add(urls: [u])
+                }
+                app.videoCut.selectModule(.review)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
+                    app.videoCut.start()
+                }
+            }
+    }
+
+    private func demoRoutes<V: View>(_ view: V) -> some View {
+        view
+            .onReceive(NotificationCenter.default.publisher(for: .shoubianParcelDemo)) { _ in
+                app.tool = .parcel
+                app.parcel.loadDemo()
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .shoubianArchiveDemo)) { _ in
+                app.tool = .archive
+                app.archive.loadDemo()
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .shoubianArchiveDemoExtract)) { _ in
+                app.tool = .archive
+                app.archive.loadDemoExtract()
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .shoubianVideoDemo)) { _ in
+                app.tool = .video
+                app.video.loadDemo()
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .shoubianMarkdownDemo)) { _ in
+                app.tool = .markdown
+                app.markdown.loadSample()
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .shoubianCurrencyDemo)) { _ in
+                app.tool = .currency
+                app.currency.loadDemo()
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .shoubianCurrencyOpen)) { _ in
+                app.tool = .currency
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .shoubianCutDemo)) { _ in
+                app.tool = .videoCut
+                app.videoCut.loadDemo()
+            }
+            .sheet(isPresented: $app.showAbout) {
+                AboutView().environmentObject(app)
+            }
     }
 }
 

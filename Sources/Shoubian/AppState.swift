@@ -4,7 +4,7 @@ import UniformTypeIdentifiers
 import PDFKit
 
 enum Tool: String, CaseIterable, Identifiable {
-    case home, ofd, images, idphoto, parcel, archive, video, markdown, currency
+    case home, ofd, images, idphoto, parcel, archive, video, videoCut, markdown, currency
     var id: String { rawValue }
 }
 
@@ -175,11 +175,12 @@ final class AppState: ObservableObject {
     let parcel = ParcelStore()
     let archive = ArchiveStore()
     let video = VideoDownloadStore()
+    let videoCut = VideoCutStore()
     let markdown = MarkdownStore()
     let currency = CurrencyStore()
 
     var version: String {
-        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.10.0"
+        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.11.0"
     }
 
     func addRecent(path: String, name: String, tool: String, detail: String) {
@@ -318,6 +319,18 @@ final class AppState: ObservableObject {
             archive.addItems(urls)
             return
         }
+        // 在视频快剪页：拖入视频 / 文件夹 → 加进任务列表
+        if tool == .videoCut, urls.contains(where: { isVideoURL($0) || isDirectory($0) }) {
+            videoCut.add(urls: urls)
+            return
+        }
+        // 任意页面拖入视频 → 打开视频快剪
+        let videos = urls.filter { isVideoURL($0) }
+        if !videos.isEmpty {
+            tool = .videoCut
+            videoCut.add(urls: urls)
+            return
+        }
         let imgs = urls.filter { isImageURL($0) || isDirectory($0) }
         if !imgs.isEmpty { openImages(imgs) }
     }
@@ -347,6 +360,10 @@ final class AppState: ObservableObject {
     func isImageURL(_ u: URL) -> Bool {
         let ext = u.pathExtension.lowercased()
         return ["jpg", "jpeg", "png", "heic", "heif", "tif", "tiff", "bmp", "gif", "webp"].contains(ext)
+    }
+
+    func isVideoURL(_ u: URL) -> Bool {
+        VideoCutEngine.isVideoURL(u)
     }
 
     func isDirectory(_ u: URL) -> Bool {

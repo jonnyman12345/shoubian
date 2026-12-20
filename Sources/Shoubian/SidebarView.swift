@@ -16,6 +16,7 @@ struct SidebarView: View {
                 navItem(.parcel, title: "快递查询", icon: "shippingbox")
                 navItem(.archive, title: "压缩解压", icon: "archivebox")
                 navItem(.video, title: "视频下载", icon: "arrow.down.circle")
+                navItem(.videoCut, title: "视频快剪", icon: "scissors")
                 navItem(.markdown, title: "MD文档编辑器", icon: "doc.richtext")
                 navItem(.currency, title: "货币换算", icon: "dollarsign.circle")
 
@@ -128,6 +129,7 @@ struct SidebarView: View {
         case "parcel": return Color(hex: 0xE8840B)
         case "archive": return Color(hex: 0x0B8FA3)
         case "video": return Color(hex: 0xE13A55)
+        case "videoCut": return Color(hex: 0x7C3AED)
         case "markdown": return Color(hex: 0x3B5BDB)
         case "currency": return Color(hex: 0xC08A00)
         default: return Color(hex: 0x34A853)

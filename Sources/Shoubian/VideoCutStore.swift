@@ -1,0 +1,627 @@
+import Foundation
+import SwiftUI
+import AppKit
+
+enum CutModule: String, CaseIterable, Identifiable {
+    case filter = "去停顿"
+    case split = "分割"
+    case montage = "混剪"
+    case convert = "转换"
+    case review = "审片"
+
+    var id: String { rawValue }
+
+    var icon: String {
+        switch self {
+        case .filter: return "speaker.slash"
+        case .split: return "square.split.2x1"
+        case .montage: return "square.stack.3d.up"
+        case .convert: return "arrow.left.arrow.right"
+        case .review: return "checkmark.shield"
+        }
+    }
+
+    var tagline: String {
+        switch self {
+        case .filter: return "剪掉口播里的停顿，三档可选"
+        case .split: return "按镜头或时长切成一段段"
+        case .montage: return "素材文件夹拼成指定时长成片"
+        case .convert: return "转成 MP4，或提取音频"
+        case .review: return "发之前查声音、黑屏、画质和拍摄地点"
+        }
+    }
+
+    var actionTitle: String {
+        switch self {
+        case .filter: return "开始去停顿"
+        case .split: return "开始分割"
+        case .montage: return "开始混剪"
+        case .convert: return "开始转换"
+        case .review: return "开始检查"
+        }
+    }
+}
+
+struct CutItem: Identifiable {
+    let id = UUID()
+    var url: URL
+    var info: CutMediaInfo?
+    let name: String
+
+    init(url: URL) {
+        self.url = url
+        self.name = url.lastPathComponent
+    }
+}
+
+@MainActor
+final class VideoCutStore: ObservableObject {
+    @Published var module: CutModule = .filter
+    @Published var items: [CutItem] = []
+    @Published var filterMode: CutFilterMode = .refined
+    @Published var filterAnalyses: [String: [CutFilterMode: PauseAnalysis]] = [:]
+    @Published var analyzing = false
+
+    @Published var splitMode: CutSplitMode = .byDuration
+    @Published var splitSeconds: String = "30"
+
+    @Published var montageFolder: URL?
+    @Published var montageSeconds: String = "15"
+    @Published var montageRandom = true
+    @Published var montageMute = false
+
+    @Published var convertTarget: CutConvertTarget = .mp4
+
+    @Published var reviewResults: [CutReviewResult] = []
+
+    @Published var isWorking = false
+    @Published var progress: Double = 0
+    @Published var statusText = ""
+    @Published var errorMessage: String?
+    @Published var results: [URL] = []
+    @Published var lastOutputURL: URL?
+    @Published var lastOutputDetail = ""
+
+    let hasFFmpeg: Bool = VideoCutEngine.hasFFmpeg
+    private var token: CutCancelToken?
+    private var analyzedPaths: Set<String> = []
+
+    // MARK: module / items
+
+    func selectModule(_ m: CutModule) {
+        module = m
+        if m == .filter { analyzeFilter() }
+    }
+
+    func add(urls: [URL]) {
+        var videos: [URL] = []
+        for u in urls {
+            var isDir: ObjCBool = false
+            if FileManager.default.fileExists(atPath: u.path, isDirectory: &isDir), isDir.boolValue {
+                if module == .montage {
+                    montageFolder = u
+                } else {
+                    videos.append(contentsOf: VideoCutEngine.collectVideos(in: u))
+                }
+            } else if VideoCutEngine.isVideoURL(u) || VideoCutEngine.isAudioURL(u) {
+                videos.append(u)
+            }
+        }
+        if module == .montage && montageFolder == nil, let first = videos.first {
+            montageFolder = first.deletingLastPathComponent()
+        }
+        if module == .montage { return }
+        var added = false
+        for v in videos where !items.contains(where: { $0.url.path == v.path }) {
+            items.append(CutItem(url: v))
+            added = true
+        }
+        if added {
+            results = []
+            reviewResults = []
+            probePending()
+            if module == .filter { analyzeFilter() }
+        }
+    }
+
+    func removeItem(_ id: UUID) {
+        items.removeAll { $0.id == id }
+    }
+
+    func clearItems() {
+        items = []
+        results = []
+        reviewResults = []
+        filterAnalyses = [:]
+        analyzedPaths = []
+    }
+
+    func setMontageFolder(_ url: URL) {
+        montageFolder = url
+        if module != .montage { module = .montage }
+    }
+
+    func clearMontageFolder() {
+        montageFolder = nil
+    }
+
+    static func formatTime(_ s: Double) -> String {
+        if s < 60 { return String(format: "%.1f 秒", s) }
+        let m = Int(s) / 60
+        let sec = s - Double(m * 60)
+        return String(format: "%d 分 %.0f 秒", m, sec)
+    }
+
+    static func formatDuration(_ s: Double) -> String {
+        guard s > 0 else { return "—" }
+        let total = Int(s.rounded())
+        let m = total / 60
+        let sec = total % 60
+        if m >= 60 {
+            return String(format: "%d:%02d:%02d", m / 60, m % 60, sec)
+        }
+        return String(format: "%d:%02d", m, sec)
+    }
+
+    private func probePending() {
+        let pending = items.filter { $0.info == nil }
+        guard !pending.isEmpty else { return }
+        Task.detached(priority: .utility) { [weak self] in
+            var map: [String: CutMediaInfo] = [:]
+            for it in pending {
+                if let info = VideoCutEngine.probe(it.url) { map[it.url.path] = info }
+            }
+            await MainActor.run { [weak self] in
+                guard let self else { return }
+                for i in self.items.indices {
+                    if let info = map[self.items[i].url.path] { self.items[i].info = info }
+                }
+                if self.module == .filter { self.analyzeFilter() }
+            }
+        }
+    }
+
+    // MARK: pause analysis
+
+    func analyzeFilter() {
+        let pending = items.filter { !analyzedPaths.contains($0.url.path) }
+        guard !pending.isEmpty, !analyzing else { return }
+        for p in pending { analyzedPaths.insert(p.url.path) }
+        analyzing = true
+        let snapshot = pending
+        Task.detached(priority: .utility) { [weak self] in
+            var out: [String: [CutFilterMode: PauseAnalysis]] = [:]
+            for it in snapshot {
+                let dur = it.info?.duration ?? VideoCutEngine.probe(it.url)?.duration ?? 0
+                if dur > 0 { out[it.url.path] = VideoCutEngine.analyzeAllModes(url: it.url, duration: dur) }
+            }
+            await MainActor.run { [weak self] in
+                guard let self else { return }
+                self.filterAnalyses.merge(out) { _, new in new }
+                self.analyzing = false
+                if self.module == .filter { self.analyzeFilter() }
+            }
+        }
+    }
+
+    func analysis(for item: CutItem, mode: CutFilterMode? = nil) -> PauseAnalysis? {
+        filterAnalyses[item.url.path]?[mode ?? filterMode]
+    }
+
+    // MARK: start / cancel
+
+    func start() {
+        guard !isWorking else { return }
+        guard hasFFmpeg else {
+            errorMessage = "未找到 ffmpeg。请先安装（终端执行 brew install ffmpeg），再重新打开手边。"
+            return
+        }
+        switch module {
+        case .filter: startFilter()
+        case .split: startSplit()
+        case .montage: startMontage()
+        case .convert: startConvert()
+        case .review: startReview()
+        }
+    }
+
+    func cancel() {
+        token?.cancel()
+        statusText = "正在停止…"
+    }
+
+    private func beginWork(_ text: String) -> CutCancelToken {
+        isWorking = true
+        progress = 0
+        statusText = text
+        errorMessage = nil
+        results = []
+        let tok = CutCancelToken()
+        token = tok
+        VideoCutEngine.ensureOutputDir()
+        return tok
+    }
+
+    private func endWork() {
+        isWorking = false
+        token = nil
+    }
+
+    private func update(_ p: Double, _ text: String? = nil) {
+        progress = max(0, min(1, p))
+        if let text { statusText = text }
+    }
+
+    private func setProgress(_ p: Double) {
+        progress = max(0, min(1, p))
+    }
+
+    private func fail(_ message: String) {
+        isWorking = false
+        token = nil
+        statusText = ""
+        errorMessage = message
+    }
+
+    // MARK: filter
+
+    private func startFilter() {
+        guard !items.isEmpty else {
+            errorMessage = "请先把视频拖进来"
+            return
+        }
+        if analyzing {
+            errorMessage = "正在分析停顿，请稍等几秒再开始"
+            return
+        }
+        let mode = filterMode
+        let jobs: [(CutItem, PauseAnalysis)] = items.compactMap { item in
+            guard let a = filterAnalyses[item.url.path]?[mode], a.canCut else { return nil }
+            return (item, a)
+        }
+        guard !jobs.isEmpty else {
+            errorMessage = "选中的视频没有可剪的停顿（或还没分析完），换一档模式再试。"
+            return
+        }
+        let tok = beginWork("准备去停顿…")
+        let total = jobs.reduce(0.0) { $0 + $1.1.keptDuration }
+        let outDir = VideoCutEngine.outputBase
+        Task.detached(priority: .userInitiated) { [weak self] in
+            var done = 0.0
+            var outs: [URL] = []
+            var errs: [String] = []
+            for (i, job) in jobs.enumerated() {
+                if tok.isCancelled { break }
+                let (item, analysis) = job
+                let out = VideoCutEngine.uniqueURL(outDir, "\(VideoCutEngine.baseName(item.url))_\(mode.rawValue).mp4")
+                let hasAudio = item.info?.hasAudio ?? true
+                let base = done
+                await MainActor.run { [weak self] in
+                    self?.statusText = "正在去停顿 \(i + 1)/\(jobs.count)：\(item.name)"
+                }
+                let r = VideoCutEngine.runFilter(url: item.url, mode: mode, analysis: analysis, outURL: out,
+                                                 hasAudio: hasAudio, token: tok) { p in
+                    Task { @MainActor [weak self] in
+                        self?.setProgress((base + p * analysis.keptDuration) / max(total, 0.1))
+                    }
+                }
+                if r.ok {
+                    outs.append(out)
+                    done += analysis.keptDuration
+                } else if !r.cancelled {
+                    errs.append("\(item.name)：\(VideoCutEngine.shortError(r.log))")
+                }
+            }
+            let cancelled = tok.isCancelled
+            await MainActor.run { [weak self] in
+                self?.finishFilter(outs: outs, errors: errs, cancelled: cancelled, mode: mode)
+            }
+        }
+    }
+
+    private func finishFilter(outs: [URL], errors: [String], cancelled: Bool, mode: CutFilterMode) {
+        endWork()
+        results = outs
+        if cancelled {
+            statusText = outs.isEmpty ? "已停止，未生成文件" : "已停止 · 已生成 \(outs.count) 个"
+            if let u = outs.last { lastOutputURL = u; lastOutputDetail = "已停止 · 已生成 \(outs.count) 个" }
+            return
+        }
+        if !errors.isEmpty {
+            statusText = "完成，\(errors.count) 个失败"
+            errorMessage = errors.joined(separator: "\n")
+        } else {
+            statusText = "完成 · 生成 \(outs.count) 个文件"
+        }
+        if let u = outs.first {
+            progress = 1
+            lastOutputURL = u
+            lastOutputDetail = "去停顿 · \(mode.rawValue) · \(outs.count) 个"
+            NSWorkspace.shared.activateFileViewerSelecting([u])
+        }
+    }
+
+    // MARK: split
+
+    private func startSplit() {
+        guard !items.isEmpty else {
+            errorMessage = "请先把视频拖进来"
+            return
+        }
+        let mode = splitMode
+        let seconds = Double(splitSeconds.trimmingCharacters(in: .whitespaces)) ?? 0
+        if mode == .byDuration && seconds < 1 {
+            errorMessage = "每段时长至少 1 秒"
+            return
+        }
+        let tok = beginWork("准备分割…")
+        let snapshot = items
+        Task.detached(priority: .userInitiated) { [weak self] in
+            var outs: [URL] = []
+            var errs: [String] = []
+            let count = max(1, snapshot.count)
+            var cancelled = false
+            for (idx, item) in snapshot.enumerated() {
+                if tok.isCancelled { cancelled = true; break }
+                let info = item.info ?? VideoCutEngine.probe(item.url)
+                guard let info, info.duration > 0 else {
+                    errs.append("\(item.name)：读不出文件信息")
+                    continue
+                }
+                var shots: [Double] = []
+                if mode == .byShot {
+                    await MainActor.run { [weak self] in
+                        self?.statusText = "正在检测镜头 \(idx + 1)/\(count)：\(item.name)"
+                    }
+                    shots = VideoCutEngine.detectShotTimes(url: item.url)
+                    if shots.isEmpty {
+                        errs.append("\(item.name)：没有检测到明显的镜头切换，可改用「按时长」")
+                        continue
+                    }
+                }
+                let segs = VideoCutEngine.splitSegments(duration: info.duration, mode: mode, seconds: seconds, shots: shots)
+                guard segs.count >= 1 else {
+                    errs.append("\(item.name)：切不出片段")
+                    continue
+                }
+                let folder = VideoCutEngine.uniqueURL(VideoCutEngine.outputBase, "\(VideoCutEngine.baseName(item.url))_分割")
+                await MainActor.run { [weak self] in
+                    self?.statusText = "正在分割 \(idx + 1)/\(count)：\(item.name)（\(segs.count) 段）"
+                }
+                let baseProgress = Double(idx) / Double(count)
+                let r = VideoCutEngine.runSplit(url: item.url, segments: segs, outDir: folder,
+                                                prefix: VideoCutEngine.baseName(item.url),
+                                                hasAudio: info.hasAudio, token: tok,
+                                                overall: { p in
+                                                    Task { @MainActor [weak self] in
+                                                        self?.setProgress(baseProgress + p / Double(count))
+                                                    }
+                                                })
+                if let err = r.error { errs.append("\(item.name)：\(err)") }
+                outs.append(contentsOf: r.urls)
+                if r.cancelled { cancelled = true; break }
+            }
+            await MainActor.run { [weak self] in
+                self?.finishSplit(outs: outs, errors: errs, cancelled: cancelled)
+            }
+        }
+    }
+
+    private func finishSplit(outs: [URL], errors: [String], cancelled: Bool) {
+        endWork()
+        results = outs
+        if cancelled {
+            statusText = outs.isEmpty ? "已停止，未生成文件" : "已停止 · 已生成 \(outs.count) 段"
+            return
+        }
+        if !errors.isEmpty {
+            statusText = "完成，\(errors.count) 个失败"
+            errorMessage = errors.joined(separator: "\n")
+        } else {
+            statusText = "完成 · 生成 \(outs.count) 个片段"
+        }
+        if let first = outs.first {
+            progress = 1
+            lastOutputURL = first
+            lastOutputDetail = "分割 · \(outs.count) 段"
+            let folder = first.deletingLastPathComponent()
+            NSWorkspace.shared.activateFileViewerSelecting([first])
+            _ = folder
+        }
+    }
+
+    // MARK: montage
+
+    private func startMontage() {
+        guard let folder = montageFolder else {
+            errorMessage = "请先选择或拖入素材文件夹"
+            return
+        }
+        guard let target = Double(montageSeconds.trimmingCharacters(in: .whitespaces)), target >= 1 else {
+            errorMessage = "目标时长至少 1 秒"
+            return
+        }
+        let random = montageRandom
+        let mute = montageMute
+        let tok = beginWork("正在读取素材…")
+        Task.detached(priority: .userInitiated) { [weak self] in
+            let r = VideoCutEngine.runMontage(folder: folder, target: target, random: random, mute: mute,
+                                              token: tok) { p in
+                Task { @MainActor [weak self] in
+                    self?.setProgress(p)
+                    self?.statusText = "正在生成混剪…"
+                }
+            }
+            await MainActor.run { [weak self] in
+                guard let self else { return }
+                self.endWork()
+                if let url = r.url {
+                    self.results = [url]
+                    self.progress = 1
+                    self.statusText = "完成 · 混剪已生成"
+                    self.lastOutputURL = url
+                    self.lastOutputDetail = "混剪 · \(Int(target)) 秒\(mute ? " · 静音" : "")"
+                    NSWorkspace.shared.activateFileViewerSelecting([url])
+                } else if r.cancelled {
+                    self.statusText = "已停止，未生成文件"
+                } else {
+                    self.fail(r.error ?? "混剪失败")
+                }
+            }
+        }
+    }
+
+    // MARK: convert
+
+    private func startConvert() {
+        guard !items.isEmpty else {
+            errorMessage = "请先把视频拖进来"
+            return
+        }
+        let target = convertTarget
+        let tok = beginWork("准备转换…")
+        let snapshot = items
+        let outDir = VideoCutEngine.outputBase
+        Task.detached(priority: .userInitiated) { [weak self] in
+            var outs: [URL] = []
+            var errs: [String] = []
+            let total = snapshot.reduce(0.0) { $0 + max(1.0, $1.info?.duration ?? 1) }
+            var done = 0.0
+            for (i, item) in snapshot.enumerated() {
+                if tok.isCancelled { break }
+                let info = item.info ?? VideoCutEngine.probe(item.url)
+                let dur = info?.duration ?? 0
+                if target == .mp4 && !(info?.hasVideo ?? true) {
+                    errs.append("\(item.name)：不是视频，无法转成 MP4")
+                    continue
+                }
+                if (target == .m4a || target == .mp3) && !(info?.hasAudio ?? false) {
+                    errs.append("\(item.name)：没有声音，无法提取音频")
+                    continue
+                }
+                let name: String = {
+                    switch target {
+                    case .mp4: return "\(VideoCutEngine.baseName(item.url)).mp4"
+                    case .m4a: return "\(VideoCutEngine.baseName(item.url))_音频.m4a"
+                    case .mp3: return "\(VideoCutEngine.baseName(item.url))_音频.mp3"
+                    }
+                }()
+                let out = VideoCutEngine.uniqueURL(outDir, name)
+                await MainActor.run { [weak self] in
+                    self?.statusText = "正在转换 \(i + 1)/\(snapshot.count)：\(item.name)"
+                }
+                let base = done
+                let r = VideoCutEngine.runConvert(url: item.url, target: target, outURL: out, duration: dur,
+                                                  hasAudio: info?.hasAudio ?? true, token: tok) { p in
+                    Task { @MainActor [weak self] in
+                        self?.setProgress((base + p * max(1, dur)) / max(total, 0.1))
+                    }
+                }
+                if r.ok {
+                    outs.append(out)
+                    done += max(1, dur)
+                } else if !r.cancelled {
+                    errs.append("\(item.name)：\(VideoCutEngine.shortError(r.log))")
+                }
+            }
+            let cancelled = tok.isCancelled
+            await MainActor.run { [weak self] in
+                guard let self else { return }
+                self.endWork()
+                self.results = outs
+                if cancelled {
+                    self.statusText = outs.isEmpty ? "已停止，未生成文件" : "已停止 · 已生成 \(outs.count) 个"
+                } else if !errs.isEmpty {
+                    self.statusText = "完成，\(errs.count) 个失败"
+                    self.errorMessage = errs.joined(separator: "\n")
+                } else {
+                    self.statusText = "完成 · 生成 \(outs.count) 个文件"
+                }
+                if let u = outs.first {
+                    if !cancelled { self.progress = 1 }
+                    self.lastOutputURL = u
+                    self.lastOutputDetail = "\(target.rawValue) · \(outs.count) 个"
+                    NSWorkspace.shared.activateFileViewerSelecting([u])
+                }
+            }
+        }
+    }
+
+    // MARK: review
+
+    private func startReview() {
+        guard !items.isEmpty else {
+            errorMessage = "请先把要发的视频拖进来"
+            return
+        }
+        let tok = beginWork("准备检查…")
+        let snapshot = items
+        reviewResults = []
+        Task.detached(priority: .userInitiated) { [weak self] in
+            var results: [CutReviewResult] = []
+            for (i, item) in snapshot.enumerated() {
+                if tok.isCancelled { break }
+                await MainActor.run { [weak self] in
+                    self?.statusText = "正在检查 \(i + 1)/\(snapshot.count)：\(item.name)"
+                    self?.progress = Double(i) / Double(max(1, snapshot.count))
+                }
+                let r = VideoCutEngine.review(url: item.url, token: tok)
+                results.append(r)
+            }
+            let cancelled = tok.isCancelled
+            await MainActor.run { [weak self] in
+                guard let self else { return }
+                self.endWork()
+                self.reviewResults = results
+                if cancelled {
+                    self.statusText = "已停止"
+                } else {
+                    self.progress = 1
+                    self.statusText = "检查完成 · \(results.count) 个文件"
+                }
+            }
+        }
+    }
+
+    func fixVolume(for result: CutReviewResult) {
+        guard !isWorking else { return }
+        let tok = beginWork("正在调整音量…")
+        let out = VideoCutEngine.uniqueURL(VideoCutEngine.outputBase, "\(VideoCutEngine.baseName(result.url))_已调音量.mp4")
+        Task.detached(priority: .userInitiated) { [weak self] in
+            let r = VideoCutEngine.runFixVolume(url: result.url, outURL: out, duration: result.duration, target: -16,
+                                                token: tok) { p in
+                Task { @MainActor [weak self] in
+                    self?.setProgress(p)
+                    self?.statusText = "正在调整音量…"
+                }
+            }
+            await MainActor.run { [weak self] in
+                guard let self else { return }
+                self.endWork()
+                if r.ok {
+                    self.progress = 1
+                    self.statusText = "完成 · 已另存 \(out.lastPathComponent)"
+                    self.results = [out]
+                    self.lastOutputURL = out
+                    self.lastOutputDetail = "调音量 · -16 LUFS"
+                    NSWorkspace.shared.activateFileViewerSelecting([out])
+                } else if r.cancelled {
+                    self.statusText = "已停止"
+                } else {
+                    self.errorMessage = "调整音量失败：\(VideoCutEngine.shortError(r.log))"
+                    self.statusText = ""
+                }
+            }
+        }
+    }
+
+    // MARK: demo
+
+    func loadDemo() {
+        module = .filter
+        if let sample = Bundle.main.url(forResource: "cut-demo", withExtension: "mp4") {
+            items = [CutItem(url: sample)]
+        }
+        filterMode = .refined
+    }
+}

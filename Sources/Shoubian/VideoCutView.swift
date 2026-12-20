@@ -1,0 +1,777 @@
+import SwiftUI
+import AppKit
+import UniformTypeIdentifiers
+
+struct VideoCutView: View {
+    @EnvironmentObject var app: AppState
+    @ObservedObject var store: VideoCutStore
+    @State private var dragOver = false
+
+    var body: some View {
+        VStack(spacing: 0) {
+            topbar
+            Rectangle().fill(Theme.hairline).frame(height: 1)
+            HStack(spacing: 0) {
+                leftArea
+                Rectangle().fill(Color(hex: 0xEDEDF0)).frame(width: 1)
+                rightRail
+            }
+        }
+        .background(Color.white)
+        .onChange(of: store.lastOutputURL) { _, url in
+            guard let url else { return }
+            let detail = store.lastOutputDetail.isEmpty ? "视频快剪" : store.lastOutputDetail
+            app.addRecent(path: url.path, name: url.lastPathComponent, tool: "videoCut", detail: detail)
+        }
+        .alert("提示", isPresented: Binding(
+            get: { store.errorMessage != nil },
+            set: { if !$0 { store.errorMessage = nil } }
+        )) {
+            Button("好", role: .cancel) { }
+        } message: {
+            Text(store.errorMessage ?? "")
+        }
+    }
+
+    // MARK: top bar
+
+    private var topbar: some View {
+        HStack(spacing: 10) {
+            Text("视频快剪").font(.system(size: 19, weight: .semibold))
+            Text("去停顿 · 分割 · 混剪 · 转换 · 审片 —— 本地处理，素材不上传")
+                .font(.system(size: 12))
+                .foregroundColor(Theme.sub)
+                .lineLimit(1)
+            Spacer()
+            ChipView(icon: store.hasFFmpeg ? "lock.fill" : "exclamationmark.triangle", text: store.hasFFmpeg ? "本地处理 · 文件不上传" : "未检测到 ffmpeg")
+        }
+        .padding(.horizontal, 26)
+        .frame(height: 58)
+    }
+
+    // MARK: left
+
+    private var leftArea: some View {
+        VStack(spacing: 0) {
+            tabRow
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    dropzone
+                    if store.module != .montage && !store.items.isEmpty {
+                        fileList
+                    }
+                    moduleOptions
+                    if store.module == .review && !store.reviewResults.isEmpty {
+                        reviewResults
+                    }
+                    if !store.results.isEmpty && store.module != .review {
+                        outputList
+                    }
+                }
+                .padding(.horizontal, 22)
+                .padding(.bottom, 16)
+            }
+            footer
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var tabRow: some View {
+        HStack(spacing: 8) {
+            ForEach(CutModule.allCases) { m in
+                let active = store.module == m
+                Button {
+                    store.selectModule(m)
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: m.icon).font(.system(size: 11.5, weight: .medium))
+                        Text(m.rawValue).font(.system(size: 12.5, weight: active ? .semibold : .regular))
+                    }
+                    .foregroundColor(active ? .white : Color(hex: 0x3A3A3E))
+                    .padding(.horizontal, 11)
+                    .frame(height: 30)
+                    .background(
+                        active
+                            ? AnyShapeStyle(LinearGradient(colors: [Color(hex: 0x3B9CFF), Color(hex: 0x0A6BD6)], startPoint: .top, endPoint: .bottom))
+                            : AnyShapeStyle(Color(hex: 0xF3F3F5)),
+                        in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .stroke(active ? Color.clear : Color(hex: 0xE1E1E5), lineWidth: 1)
+                    )
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+            Spacer()
+        }
+        .padding(.horizontal, 22)
+        .padding(.top, 14)
+        .padding(.bottom, 6)
+    }
+
+    private var dropzone: some View {
+        Button {
+            chooseFiles()
+        } label: {
+            HStack(spacing: 9) {
+                Image(systemName: "arrow.down.to.line.compact")
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundColor(Theme.accent)
+                Text("拖入视频到这里，或 ")
+                    .font(.system(size: 12.5))
+                    .foregroundColor(Color(hex: 0x4A4A50))
+                + Text("点击选择")
+                    .font(.system(size: 12.5, weight: .medium))
+                    .foregroundColor(Theme.accent)
+                Spacer()
+                if store.module == .montage {
+                    Text("混剪按文件夹读取素材")
+                        .font(.system(size: 11))
+                        .foregroundColor(Theme.faint)
+                } else if !store.items.isEmpty {
+                    Text("已添加 \(store.items.count) 个")
+                        .font(.system(size: 11))
+                        .foregroundColor(Theme.faint)
+                }
+            }
+            .padding(.horizontal, 14)
+            .frame(maxWidth: .infinity)
+            .frame(height: 54)
+            .background(Color(hex: 0xF7FAFF), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .strokeBorder(Theme.accent.opacity(0.45), style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { dragOver = $0 }
+    }
+
+    private var fileList: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text("已选文件").font(.system(size: 12, weight: .semibold))
+                Text("\(store.items.count) 个").font(.system(size: 11)).foregroundColor(Theme.faint)
+                Spacer()
+                Button("清空") {
+                    store.clearItems()
+                }
+                .buttonStyle(PlainLinkButtonStyle(fontSize: 11.5))
+            }
+            VStack(spacing: 0) {
+                ForEach(Array(store.items.enumerated()), id: \.element.id) { idx, item in
+                    HStack(spacing: 9) {
+                        Image(systemName: "film")
+                            .font(.system(size: 12))
+                            .foregroundColor(Theme.accent)
+                            .frame(width: 20)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(item.name)
+                                .font(.system(size: 12, weight: .medium))
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                            Text(metaText(for: item))
+                                .font(.system(size: 10.5))
+                                .foregroundColor(Theme.faint)
+                        }
+                        Spacer()
+                        IconButton(systemName: "xmark", size: 10.5, tint: Color(hex: 0xA0A0A6), help: "移除") {
+                            store.removeItem(item.id)
+                        }
+                    }
+                    .padding(.horizontal, 10)
+                    .frame(height: 40)
+                    if idx < store.items.count - 1 {
+                        Rectangle().fill(Color(hex: 0xF2F2F5)).frame(height: 1).padding(.leading, 36)
+                    }
+                }
+            }
+            .background(Color(hex: 0xFBFBFC), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(Color(hex: 0xEAEAEE), lineWidth: 1))
+        }
+    }
+
+    private func metaText(for item: CutItem) -> String {
+        guard let info = item.info else { return "读取信息中…" }
+        var parts: [String] = []
+        if info.duration > 0 { parts.append(storeTime(info.duration)) }
+        if info.hasVideo && info.width > 0 { parts.append("\(info.width)×\(info.height)") }
+        if info.hasVideo && info.fps > 0 { parts.append(String(format: "%.0f fps", info.fps)) }
+        if !info.hasAudio { parts.append("无声音") }
+        return parts.isEmpty ? "—" : parts.joined(separator: " · ")
+    }
+
+    private func storeTime(_ s: Double) -> String {
+        VideoCutStore.formatDuration(s)
+    }
+
+    // MARK: module options
+
+    @ViewBuilder
+    private var moduleOptions: some View {
+        switch store.module {
+        case .filter: filterOptions
+        case .split: splitOptions
+        case .montage: montageOptions
+        case .convert: convertOptions
+        case .review: reviewOptions
+        }
+    }
+
+    private var filterOptions: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("剪哪一档").font(.system(size: 12, weight: .semibold))
+                if store.analyzing {
+                    ProgressView().controlSize(.mini)
+                    Text("正在分析停顿…").font(.system(size: 11)).foregroundColor(Theme.faint)
+                }
+                Spacer()
+            }
+            HStack(alignment: .top, spacing: 10) {
+                ForEach(CutFilterMode.allCases) { m in
+                    let active = store.filterMode == m
+                    Button {
+                        store.filterMode = m
+                    } label: {
+                        VStack(alignment: .leading, spacing: 5) {
+                            HStack(spacing: 5) {
+                                Text(m.rawValue).font(.system(size: 13, weight: .semibold))
+                                if active {
+                                    Image(systemName: "checkmark.circle.fill")
+                                        .font(.system(size: 11))
+                                        .foregroundColor(Theme.accent)
+                                }
+                                Spacer()
+                            }
+                            Text(m.noteText)
+                                .font(.system(size: 10.5))
+                                .foregroundColor(Theme.sub)
+                                .lineLimit(2)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .multilineTextAlignment(.leading)
+                            previewLine(m)
+                        }
+                        .padding(10)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(active ? Color(hex: 0xEAF3FF) : Color(hex: 0xFBFBFC), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .stroke(active ? Theme.accent.opacity(0.55) : Color(hex: 0xEAEAEE), lineWidth: active ? 1.4 : 1)
+                        )
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            Text("根据说话音量自动定静音线，切口放在附近最安静的位置；批量处理时每个视频单独分析。")
+                .font(.system(size: 10.5))
+                .foregroundColor(Color(hex: 0x9A9AA0))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    @ViewBuilder
+    private func previewLine(_ m: CutFilterMode) -> some View {
+        if let first = store.items.first, let a = store.analysis(for: first, mode: m) {
+            if a.canCut {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("\(VideoCutStore.formatTime(a.duration)) → \(VideoCutStore.formatTime(a.keptDuration))")
+                        .font(.system(size: 11.5, weight: .semibold))
+                        .foregroundColor(Color(hex: 0x1F7A45))
+                    Text("省 \(VideoCutStore.formatTime(a.removedDuration))")
+                        .font(.system(size: 10.5))
+                        .foregroundColor(Color(hex: 0x1F7A45).opacity(0.85))
+                }
+                .padding(.top, 1)
+            } else {
+                Text(a.note.isEmpty ? "无需处理" : a.note)
+                    .font(.system(size: 10.5))
+                    .foregroundColor(Color(hex: 0xB7791F))
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+            }
+        } else {
+            Text("等待分析")
+                .font(.system(size: 10.5))
+                .foregroundColor(Theme.faint)
+        }
+    }
+
+    private var splitOptions: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("分割方式").font(.system(size: 12, weight: .semibold))
+            HStack(spacing: 8) {
+                ForEach(CutSplitMode.allCases) { m in
+                    let active = store.splitMode == m
+                    Button {
+                        store.splitMode = m
+                    } label: {
+                        Text(m.rawValue)
+                            .font(.system(size: 12, weight: active ? .semibold : .regular))
+                            .foregroundColor(active ? .white : Color(hex: 0x3A3A3E))
+                            .frame(width: 78, height: 30)
+                            .background(active ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(Color(hex: 0xF3F3F5)), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(active ? Color.clear : Color(hex: 0xE1E1E5), lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                }
+                Spacer()
+            }
+            if store.splitMode == .byDuration {
+                HStack(spacing: 8) {
+                    Text("每段").font(.system(size: 12)).foregroundColor(Theme.sub)
+                    TextField("30", text: $store.splitSeconds)
+                        .textFieldStyle(.plain)
+                        .font(.system(size: 13, weight: .medium))
+                        .multilineTextAlignment(.center)
+                        .frame(width: 56, height: 28)
+                        .background(Color(hex: 0xF4F4F6), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).stroke(Color(hex: 0xE2E2E6), lineWidth: 1))
+                    Text("秒").font(.system(size: 12)).foregroundColor(Theme.sub)
+                    Text("按设定时长切成等长片段").font(.system(size: 11)).foregroundColor(Theme.faint)
+                    Spacer()
+                }
+            } else {
+                Text("自动检测镜头切换处（场景变化 > 35%），没有明显切换时会提示改用按时长。")
+                    .font(.system(size: 11))
+                    .foregroundColor(Theme.faint)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Text("成品为 H.264 MP4（重新编码，画质接近原片），放进「\(VideoCutEngine.baseName(store.items.first?.url ?? URL(fileURLWithPath: "视频")))_分割」文件夹。")
+                .font(.system(size: 10.5))
+                .foregroundColor(Color(hex: 0x9A9AA0))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(14)
+        .background(Color(hex: 0xFBFBFC), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Color(hex: 0xEAEAEE), lineWidth: 1))
+    }
+
+    private var montageOptions: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Text("素材文件夹").font(.system(size: 12, weight: .semibold))
+                Spacer()
+                Button(store.montageFolder == nil ? "选择文件夹…" : "更换…") {
+                    chooseFolder()
+                }
+                .buttonStyle(GhostButtonStyle(height: 28, horizontal: 10, fontSize: 11.5))
+            }
+            if let folder = store.montageFolder {
+                HStack(spacing: 8) {
+                    Image(systemName: "folder.fill").font(.system(size: 12)).foregroundColor(Color(hex: 0xE0A100))
+                    Text(folder.lastPathComponent)
+                        .font(.system(size: 12, weight: .medium))
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    Spacer()
+                    let n = VideoCutEngine.collectVideos(in: folder).count
+                    Text("\(n) 个视频").font(.system(size: 11)).foregroundColor(Theme.faint)
+                }
+                .padding(.horizontal, 10)
+                .frame(height: 34)
+                .background(Color(hex: 0xFFF9E8), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(Color(hex: 0xF1E2B5), lineWidth: 1))
+            } else {
+                Text("把素材文件夹拖进上面的框，或点「选择文件夹」。文件夹里的视频会依次/随机取片段拼起来。")
+                    .font(.system(size: 11))
+                    .foregroundColor(Theme.faint)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            HStack(spacing: 8) {
+                Text("成片时长").font(.system(size: 12)).foregroundColor(Theme.sub)
+                TextField("15", text: $store.montageSeconds)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 13, weight: .medium))
+                    .multilineTextAlignment(.center)
+                    .frame(width: 56, height: 28)
+                    .background(Color(hex: 0xF4F4F6), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).stroke(Color(hex: 0xE2E2E6), lineWidth: 1))
+                Text("秒").font(.system(size: 12)).foregroundColor(Theme.sub)
+                Spacer()
+                Text(store.montageRandom ? "随机取片段（乱序）" : "按文件名顺序取片段")
+                    .font(.system(size: 11))
+                    .foregroundColor(Theme.faint)
+            }
+            Toggle(isOn: $store.montageRandom) {
+                Text("乱序拼接").font(.system(size: 12)).foregroundColor(Theme.sub)
+            }
+            .toggleStyle(.switch)
+            .controlSize(.small)
+            Toggle(isOn: $store.montageMute) {
+                Text("静音导出（去掉原声）").font(.system(size: 12)).foregroundColor(Theme.sub)
+            }
+            .toggleStyle(.switch)
+            .controlSize(.small)
+            Text("按第一个素材分辨率输出（最长边不超过 1920），30 fps，H.264 + AAC；素材间按各自时长顺序/随机拼接到目标时长。")
+                .font(.system(size: 10.5))
+                .foregroundColor(Color(hex: 0x9A9AA0))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(14)
+        .background(Color(hex: 0xFBFBFC), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Color(hex: 0xEAEAEE), lineWidth: 1))
+    }
+
+    private var convertOptions: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("转成什么").font(.system(size: 12, weight: .semibold))
+            HStack(alignment: .top, spacing: 10) {
+                ForEach(CutConvertTarget.allCases) { t in
+                    let active = store.convertTarget == t
+                    Button {
+                        store.convertTarget = t
+                    } label: {
+                        VStack(alignment: .leading, spacing: 5) {
+                            HStack(spacing: 6) {
+                                Image(systemName: t.icon)
+                                    .font(.system(size: 12))
+                                    .foregroundColor(active ? Theme.accent : Color(hex: 0x8A8A90))
+                                Text(t.rawValue).font(.system(size: 12.5, weight: .semibold))
+                                if active {
+                                    Image(systemName: "checkmark.circle.fill").font(.system(size: 11)).foregroundColor(Theme.accent)
+                                }
+                                Spacer()
+                            }
+                            Text(t.note)
+                                .font(.system(size: 10.5))
+                                .foregroundColor(Theme.sub)
+                                .lineLimit(3)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .multilineTextAlignment(.leading)
+                        }
+                        .padding(10)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(active ? Color(hex: 0xEAF3FF) : Color(hex: 0xFBFBFC), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .stroke(active ? Theme.accent.opacity(0.55) : Color(hex: 0xEAEAEE), lineWidth: active ? 1.4 : 1)
+                        )
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+
+    private var reviewOptions: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("检查项目").font(.system(size: 12, weight: .semibold))
+            ForEach([
+                "声音：整体响度、峰值爆音、忽大忽小、开头结尾长时间无声",
+                "画面：开头结尾黑屏 / 定格，分辨率、码率是否偏低",
+                "文件：是否带着拍摄地点、平台视频编号"
+            ], id: \.self) { line in
+                HStack(alignment: .top, spacing: 6) {
+                    Text("·").foregroundColor(Color(hex: 0x9A9AA0))
+                    Text(line).font(.system(size: 11.5)).foregroundColor(Theme.sub)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            Text("全部在本机用规则检查，不调用 AI、不上传视频；发现声音偏小/偏响时可一键调到 -16 LUFS 另存。")
+                .font(.system(size: 10.5))
+                .foregroundColor(Color(hex: 0x9A9AA0))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(hex: 0xFBFBFC), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Color(hex: 0xEAEAEE), lineWidth: 1))
+    }
+
+    // MARK: review results
+
+    private var reviewResults: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("检查结果").font(.system(size: 12, weight: .semibold))
+            ForEach(store.reviewResults) { r in
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 8) {
+                        Text(r.name)
+                            .font(.system(size: 12.5, weight: .semibold))
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                        Spacer()
+                        Text(r.verdict)
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundColor(r.verdict == "可以发" ? Color(hex: 0x1F7A45) : Color(hex: 0xB7791F))
+                            .padding(.horizontal, 8)
+                            .frame(height: 22)
+                            .background((r.verdict == "可以发" ? Color(hex: 0xE9F7EF) : Color(hex: 0xFFF4E0)), in: Capsule())
+                    }
+                    HStack(spacing: 10) {
+                        if r.duration > 0 { Text(storeTime(r.duration)) }
+                        if r.width > 0 { Text("\(r.width)×\(r.height)") }
+                        if let l = r.loudness { Text(String(format: "响度 %.1f LUFS", l)) }
+                    }
+                    .font(.system(size: 10.5))
+                    .foregroundColor(Theme.faint)
+
+                    if r.issues.isEmpty {
+                        Text("没有发现问题，可以直接发。")
+                            .font(.system(size: 11.5))
+                            .foregroundColor(Color(hex: 0x1F7A45))
+                    } else {
+                        ForEach(r.issues) { issue in
+                            HStack(alignment: .top, spacing: 7) {
+                                Text(issue.level)
+                                    .font(.system(size: 10, weight: .medium))
+                                    .foregroundColor(issue.level == "注意" ? Color(hex: 0xB7791F) : Color(hex: 0x6E6E73))
+                                    .padding(.horizontal, 6)
+                                    .frame(height: 18)
+                                    .background((issue.level == "注意" ? Color(hex: 0xFFF4E0) : Color(hex: 0xF1F1F4)), in: Capsule())
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(issue.title).font(.system(size: 11.5, weight: .medium))
+                                    Text(issue.detail).font(.system(size: 10.5)).foregroundColor(Theme.sub)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                                Spacer(minLength: 0)
+                            }
+                        }
+                    }
+                    if r.canFixVolume {
+                        Button {
+                            store.fixVolume(for: r)
+                        } label: {
+                            HStack(spacing: 5) {
+                                Image(systemName: "slider.horizontal.3").font(.system(size: 11))
+                                Text("调整到正常音量并另存（-16 LUFS）").font(.system(size: 11.5, weight: .medium))
+                            }
+                        }
+                        .buttonStyle(GhostButtonStyle(height: 28, horizontal: 10, fontSize: 11.5))
+                        .disabled(store.isWorking)
+                    }
+                }
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color(hex: 0xFBFBFC), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).stroke(Color(hex: 0xEAEAEE), lineWidth: 1))
+            }
+        }
+    }
+
+    // MARK: outputs
+
+    private var outputList: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(store.isWorking ? "已生成" : "成品").font(.system(size: 12, weight: .semibold))
+                Text("\(store.results.count) 个").font(.system(size: 11)).foregroundColor(Theme.faint)
+                Spacer()
+                Button("在访达中显示") {
+                    if let first = store.results.first {
+                        NSWorkspace.shared.activateFileViewerSelecting([first])
+                    }
+                }
+                .buttonStyle(PlainLinkButtonStyle(fontSize: 11.5))
+            }
+            VStack(spacing: 0) {
+                ForEach(Array(store.results.prefix(6).enumerated()), id: \.element) { idx, url in
+                    HStack(spacing: 8) {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.system(size: 12))
+                            .foregroundColor(Theme.green)
+                        Text(url.lastPathComponent)
+                            .font(.system(size: 11.5))
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                        Spacer()
+                        Button("打开") { NSWorkspace.shared.open(url) }
+                            .buttonStyle(PlainLinkButtonStyle(fontSize: 11))
+                    }
+                    .padding(.horizontal, 10)
+                    .frame(height: 32)
+                    if idx < min(store.results.count, 6) - 1 {
+                        Rectangle().fill(Color(hex: 0xF2F2F5)).frame(height: 1).padding(.leading, 32)
+                    }
+                }
+            }
+            .background(Color(hex: 0xF6FBF8), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(Color(hex: 0xD8EEDF), lineWidth: 1))
+            if store.results.count > 6 {
+                Text("另外还有 \(store.results.count - 6) 个，在访达里查看全部")
+                    .font(.system(size: 10.5))
+                    .foregroundColor(Theme.faint)
+            }
+        }
+    }
+
+    // MARK: footer
+
+    private var footer: some View {
+        VStack(spacing: 0) {
+            Rectangle().fill(Theme.hairline).frame(height: 1)
+            HStack(spacing: 10) {
+                if store.isWorking {
+                    ProgressView(value: store.progress, total: 1)
+                        .progressViewStyle(.linear)
+                        .frame(width: 120)
+                    Text(store.statusText.isEmpty ? "正在处理…" : store.statusText)
+                        .font(.system(size: 11.5))
+                        .foregroundColor(Theme.sub)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    Spacer()
+                    Button("停止") { store.cancel() }
+                        .buttonStyle(GhostButtonStyle(height: 30, horizontal: 12, fontSize: 12))
+                } else {
+                    if !store.statusText.isEmpty {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.system(size: 12))
+                            .foregroundColor(Theme.green)
+                        Text(store.statusText)
+                            .font(.system(size: 11.5))
+                            .foregroundColor(Theme.sub)
+                            .lineLimit(1)
+                    } else {
+                        Text(store.module.tagline)
+                            .font(.system(size: 11.5))
+                            .foregroundColor(Theme.faint)
+                    }
+                    Spacer()
+                    Button(store.module.actionTitle) { store.start() }
+                        .buttonStyle(PrimaryButtonStyle(height: 32, horizontal: 16, fontSize: 12.5))
+                        .disabled(!canStart)
+                        .opacity(canStart ? 1 : 0.45)
+                }
+            }
+            .padding(.horizontal, 22)
+            .frame(height: 54)
+        }
+    }
+
+    private var canStart: Bool {
+        switch store.module {
+        case .filter, .split, .convert, .review:
+            return !store.items.isEmpty
+        case .montage:
+            return store.montageFolder != nil
+        }
+    }
+
+    // MARK: right rail
+
+    private var rightRail: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                Text("处理说明").font(.system(size: 13, weight: .semibold))
+
+                Text(store.module.tagline)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundColor(Color(hex: 0x3D3D42))
+                Text(moduleNote)
+                    .font(.system(size: 11))
+                    .foregroundColor(Theme.sub)
+                    .lineSpacing(2)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                Rectangle().fill(Color(hex: 0xEDEDF0)).frame(height: 1)
+
+                VStack(alignment: .leading, spacing: 7) {
+                    Text("输出位置").font(.system(size: 11.5, weight: .semibold)).foregroundColor(Color(hex: 0x6E6E73))
+                    HStack(spacing: 6) {
+                        Image(systemName: "folder").font(.system(size: 10.5)).foregroundColor(Color(hex: 0x8A8A90))
+                        Text("下载/视频快剪/").font(.system(size: 11)).foregroundColor(Color(hex: 0x3D3D42))
+                        Spacer()
+                        Button("打开") {
+                            VideoCutEngine.ensureOutputDir()
+                            NSWorkspace.shared.open(VideoCutEngine.outputBase)
+                        }
+                        .buttonStyle(PlainLinkButtonStyle(fontSize: 11))
+                    }
+                    Text("重名文件不会覆盖，自动加 _1、_2；原文件不动。")
+                        .font(.system(size: 10.5))
+                        .foregroundColor(Color(hex: 0x9A9AA0))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                Rectangle().fill(Color(hex: 0xEDEDF0)).frame(height: 1)
+
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("组件状态").font(.system(size: 11.5, weight: .semibold)).foregroundColor(Color(hex: 0x6E6E73))
+                    HStack(spacing: 6) {
+                        Circle().fill(store.hasFFmpeg ? Theme.green : Color(hex: 0xC0392B)).frame(width: 6, height: 6)
+                        Text(store.hasFFmpeg ? "FFmpeg 已就绪（本机）" : "未检测到 ffmpeg").font(.system(size: 11)).foregroundColor(Color(hex: 0x3D3D42))
+                    }
+                    if !store.hasFFmpeg {
+                        Text("终端执行 brew install ffmpeg 安装后重启手边。")
+                            .font(.system(size: 10.5))
+                            .foregroundColor(Color(hex: 0xB7791F))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+
+                Rectangle().fill(Color(hex: 0xEDEDF0)).frame(height: 1)
+
+                VStack(alignment: .leading, spacing: 7) {
+                    Text("后续版本").font(.system(size: 11.5, weight: .semibold)).foregroundColor(Color(hex: 0x6E6E73))
+                    Text("这些视频工序会陆续加入：")
+                        .font(.system(size: 10.5))
+                        .foregroundColor(Theme.faint)
+                    ForEach(["字幕（本地语音识别）", "水印（文字 / logo）", "加壳（手机外框）", "运镜（3D 推镜）", "整理（素材归类改名）", "觅音（降噪 / 人声分离）", "机位（多机位对齐）", "补录 / 去口误"], id: \.self) { item in
+                        HStack(spacing: 6) {
+                            Text("·").foregroundColor(Color(hex: 0xC0C0C6))
+                            Text(item).font(.system(size: 11)).foregroundColor(Color(hex: 0x6E6E73))
+                        }
+                    }
+                }
+
+                Text("视频全部在本机处理，不上传；处理时请保持手边窗口打开。")
+                    .font(.system(size: 10.5))
+                    .foregroundColor(Color(hex: 0x9A9AA0))
+                    .lineSpacing(2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.horizontal, 18)
+            .padding(.top, 18)
+            .padding(.bottom, 18)
+        }
+        .frame(width: 270)
+        .background(Color(hex: 0xFAFAFB))
+    }
+
+    private var moduleNote: String {
+        switch store.module {
+        case .filter:
+            return "先用本地音量分析找出停顿，再按三档剪掉；画面和声音一起裁，段间带极短淡入淡出，避免爆音。成品名：原名_精炼.mp4。"
+        case .split:
+            return "按固定时长或镜头切换点切成多段，适合把长素材分给不同段落；每段重新编码成 H.264 MP4，方便直接拖进剪辑软件。"
+        case .montage:
+            return "读取文件夹里的视频，按目标时长自动截取片段拼接成片；乱序会随机挑选起点，静音导出会去掉原声。输出 30 fps、H.264 + AAC。"
+        case .convert:
+            return "把视频转成兼容性最好的 H.264 MP4，或只把声音提取成 M4A / MP3；不改变原文件。"
+        case .review:
+            return "发之前检查：响度、爆音、忽大忽小、头尾黑屏或定格、分辨率、码率、拍摄地点与平台编号；声音偏小/偏响可一键调到 -16 LUFS 另存。"
+        }
+    }
+
+    // MARK: pickers
+
+    private func chooseFiles() {
+        let p = NSOpenPanel()
+        p.allowedContentTypes = [.movie, .video, .audio]
+        p.allowsOtherFileTypes = true
+        p.allowsMultipleSelection = true
+        p.canChooseDirectories = false
+        p.title = "选择视频"
+        p.prompt = "添加"
+        if p.runModal() == .OK, !p.urls.isEmpty {
+            store.add(urls: p.urls)
+        }
+    }
+
+    private func chooseFolder() {
+        let p = NSOpenPanel()
+        p.canChooseFiles = false
+        p.canChooseDirectories = true
+        p.allowsMultipleSelection = false
+        p.title = "选择素材文件夹"
+        p.prompt = "选择"
+        if p.runModal() == .OK, let u = p.url {
+            store.setMontageFolder(u)
+        }
+    }
+}

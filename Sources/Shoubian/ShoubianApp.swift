@@ -113,6 +113,57 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 NotificationCenter.default.post(name: .shoubianMarkdownDemo, object: nil)
             }
         }
+        if let i = args.firstIndex(of: "--cut-filter"), i + 2 < args.count {
+            let mode = (i + 3 < args.count && !args[i + 3].hasPrefix("-")) ? args[i + 3] : "精炼"
+            let code = SelfTest.cutFilterCLI(input: args[i + 1], output: args[i + 2], modeName: mode)
+            exit(code)
+        }
+        if let i = args.firstIndex(of: "--cut-split"), i + 3 < args.count {
+            let code = SelfTest.cutSplitCLI(input: args[i + 1], outDir: args[i + 2], spec: args[i + 3])
+            exit(code)
+        }
+        if let i = args.firstIndex(of: "--cut-convert"), i + 3 < args.count {
+            let code = SelfTest.cutConvertCLI(input: args[i + 1], output: args[i + 2], kind: args[i + 3])
+            exit(code)
+        }
+        if let i = args.firstIndex(of: "--cut-review"), i + 1 < args.count {
+            let code = SelfTest.cutReviewCLI(input: args[i + 1])
+            exit(code)
+        }
+        if let i = args.firstIndex(of: "--cut-fix"), i + 2 < args.count {
+            let code = SelfTest.cutFixCLI(input: args[i + 1], output: args[i + 2])
+            exit(code)
+        }
+        if let i = args.firstIndex(of: "--cut-montage"), i + 2 < args.count {
+            let order = (i + 3 < args.count && !args[i + 3].hasPrefix("-")) ? args[i + 3] : "sequence"
+            let mute = args.contains("--mute")
+            let outDir = (i + 4 < args.count && !args[i + 4].hasPrefix("-")) ? args[i + 4] : ""
+            let code = SelfTest.cutMontageCLI(folder: args[i + 1], seconds: args[i + 2], order: order, mute: mute, outDir: outDir)
+            exit(code)
+        }
+        if args.contains("--cut-demo") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+                NotificationCenter.default.post(name: .shoubianCutDemo, object: nil)
+            }
+        }
+        if let i = args.firstIndex(of: "--cut-review-run"), i + 1 < args.count {
+            let u = args[i + 1]
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) {
+                NotificationCenter.default.post(name: .shoubianCutReviewRun, object: u)
+            }
+        }
+        if let i = args.firstIndex(of: "--cut-open"), i + 1 < args.count {
+            let u = args[i + 1]
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) {
+                NotificationCenter.default.post(name: .shoubianCutOpen, object: u)
+            }
+        }
+        if let i = args.firstIndex(of: "--cut-run"), i + 1 < args.count {
+            let u = args[i + 1]
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) {
+                NotificationCenter.default.post(name: .shoubianCutRun, object: u)
+            }
+        }
         let fileArgs = CommandLine.arguments.dropFirst().filter {
             !$0.hasPrefix("-") && FileManager.default.fileExists(atPath: $0)
         }
@@ -147,6 +198,10 @@ extension Notification.Name {
     static let shoubianMarkdownDemo = Notification.Name("shoubian.markdownDemo")
     static let shoubianCurrencyDemo = Notification.Name("shoubian.currencyDemo")
     static let shoubianCurrencyOpen = Notification.Name("shoubian.currencyOpen")
+    static let shoubianCutDemo = Notification.Name("shoubian.cutDemo")
+    static let shoubianCutOpen = Notification.Name("shoubian.cutOpen")
+    static let shoubianCutRun = Notification.Name("shoubian.cutRun")
+    static let shoubianCutReviewRun = Notification.Name("shoubian.cutReviewRun")
 }
 
 struct WindowConfigurator: NSViewRepresentable {

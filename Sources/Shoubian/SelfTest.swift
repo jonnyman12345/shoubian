@@ -150,6 +150,103 @@ enum SelfTest {
         }
     }
 
+    // MARK: Video quick-cut CLI
+
+    static func cutFilterCLI(input: String, output: String, modeName: String = "精炼") -> Int32 {
+        let url = URL(fileURLWithPath: input)
+        guard let info = VideoCutEngine.probe(url) else { print("CUT FILTER FAIL probe"); return 1 }
+        let mode = CutFilterMode.allCases.first { $0.rawValue == modeName } ?? .refined
+        let all = VideoCutEngine.analyzeAllModes(url: url, duration: info.duration)
+        guard let a = all[mode] else { print("CUT FILTER FAIL analyze"); return 1 }
+        print("CUT ANALYZE duration=\(String(format: "%.2f", a.duration)) speech=\(String(format: "%.1f", a.speechDb)) blank=\(String(format: "%.1f", a.blankDb)) kept=\(String(format: "%.2f", a.keptDuration)) segments=\(a.segments.count) canCut=\(a.canCut) note=\(a.note)")
+        guard a.canCut else { return 1 }
+        let out = URL(fileURLWithPath: output)
+        try? FileManager.default.createDirectory(at: out.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let r = VideoCutEngine.runFilter(url: url, mode: mode, analysis: a, outURL: out, hasAudio: info.hasAudio, token: nil)
+        if !r.ok { print("CUT FILTER FAIL \(VideoCutEngine.shortError(r.log))"); return 1 }
+        let size = (try? FileManager.default.attributesOfItem(atPath: out.path)[.size] as? Int64) ?? 0
+        let outInfo = VideoCutEngine.probe(out)
+        print("CUT FILTER OK mode=\(mode.rawValue) in=\(String(format: "%.2f", a.duration)) out=\(String(format: "%.2f", outInfo?.duration ?? 0)) segments=\(a.segments.count) bytes=\(size) path=\(out.path)")
+        return 0
+    }
+
+    static func cutSplitCLI(input: String, outDir: String, spec: String) -> Int32 {
+        let url = URL(fileURLWithPath: input)
+        guard let info = VideoCutEngine.probe(url), info.duration > 0 else { print("CUT SPLIT FAIL probe"); return 1 }
+        let dir = URL(fileURLWithPath: outDir)
+        let segs: [CutSegment]
+        if spec.lowercased() == "shot" {
+            let shots = VideoCutEngine.detectShotTimes(url: url)
+            segs = VideoCutEngine.splitSegments(duration: info.duration, mode: .byShot, seconds: 0, shots: shots)
+            if segs.count <= 1 { print("CUT SPLIT FAIL no shot cuts shots=\(shots.count)"); return 1 }
+        } else {
+            let sec = Double(spec) ?? 30
+            segs = VideoCutEngine.splitSegments(duration: info.duration, mode: .byDuration, seconds: sec, shots: [])
+        }
+        let r = VideoCutEngine.runSplit(url: url, segments: segs, outDir: dir, prefix: VideoCutEngine.baseName(url), hasAudio: info.hasAudio, token: nil)
+        if let e = r.error { print("CUT SPLIT FAIL \(e)"); return 1 }
+        print("CUT SPLIT OK spec=\(spec) segments=\(r.urls.count) dir=\(dir.path)")
+        for u in r.urls {
+            print("  \(u.lastPathComponent) duration=\(String(format: "%.2f", VideoCutEngine.probe(u)?.duration ?? 0))")
+        }
+        return 0
+    }
+
+    static func cutConvertCLI(input: String, output: String, kind: String) -> Int32 {
+        let url = URL(fileURLWithPath: input)
+        guard let info = VideoCutEngine.probe(url) else { print("CUT CONVERT FAIL probe"); return 1 }
+        let t = CutConvertTarget.allCases.first { $0.ext == kind.lowercased() } ?? .mp4
+        let out = URL(fileURLWithPath: output)
+        try? FileManager.default.createDirectory(at: out.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let r = VideoCutEngine.runConvert(url: url, target: t, outURL: out, duration: info.duration, hasAudio: info.hasAudio, token: nil)
+        if !r.ok { print("CUT CONVERT FAIL \(VideoCutEngine.shortError(r.log))"); return 1 }
+        let size = (try? FileManager.default.attributesOfItem(atPath: out.path)[.size] as? Int64) ?? 0
+        print("CUT CONVERT OK target=\(t.rawValue) bytes=\(size) path=\(out.path)")
+        return 0
+    }
+
+    static func cutMontageCLI(folder: String, seconds: String, order: String, mute: Bool, outDir: String) -> Int32 {
+        let dir = URL(fileURLWithPath: folder)
+        guard let target = Double(seconds), target >= 1 else { print("CUT MONTAGE FAIL seconds"); return 1 }
+        if !outDir.isEmpty {
+            try? FileManager.default.createDirectory(at: URL(fileURLWithPath: outDir), withIntermediateDirectories: true)
+        }
+        let r = VideoCutEngine.runMontage(folder: dir, target: target, random: order.lowercased() == "random", mute: mute, token: nil)
+        if let u = r.url {
+            let info = VideoCutEngine.probe(u)
+            print("CUT MONTAGE OK out=\(String(format: "%.2f", info?.duration ?? 0)) size=\(info?.width ?? 0)x\(info?.height ?? 0) audio=\(info?.hasAudio ?? false) path=\(u.path)")
+            if !outDir.isEmpty {
+                let dst = VideoCutEngine.uniqueURL(URL(fileURLWithPath: outDir), u.lastPathComponent)
+                try? FileManager.default.moveItem(at: u, to: dst)
+                print("CUT MONTAGE MOVED \(dst.path)")
+            }
+            return 0
+        }
+        print("CUT MONTAGE FAIL \(r.error ?? "cancelled")")
+        return 1
+    }
+
+    static func cutFixCLI(input: String, output: String) -> Int32 {
+        let url = URL(fileURLWithPath: input)
+        let review = VideoCutEngine.review(url: url)
+        let out = URL(fileURLWithPath: output)
+        try? FileManager.default.createDirectory(at: out.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let r = VideoCutEngine.runFixVolume(url: url, outURL: out, duration: review.duration, target: -16, token: nil)
+        if !r.ok { print("CUT FIX FAIL \(VideoCutEngine.shortError(r.log))"); return 1 }
+        let after = VideoCutEngine.review(url: out)
+        print("CUT FIX OK before=\(review.loudness.map { String(format: "%.1f", $0) } ?? "-") after=\(after.loudness.map { String(format: "%.1f", $0) } ?? "-") path=\(out.path)")
+        return after.loudness != nil && abs((after.loudness ?? 0) + 16) < 3 ? 0 : 1
+    }
+
+    static func cutReviewCLI(input: String) -> Int32 {
+        let url = URL(fileURLWithPath: input)
+        let r = VideoCutEngine.review(url: url)
+        let loud = r.loudness.map { String(format: "%.1f", $0) } ?? "-"
+        print("CUT REVIEW verdict=\(r.verdict) loudness=\(loud) issues=\(r.issues.count) canFix=\(r.canFixVolume)")
+        for i in r.issues { print("  [\(i.level)] \(i.title) — \(i.detail)") }
+        return 0
+    }
+
     /// CLI: --currency-test — fetch live rates and print a summary.
     @MainActor
     static func currencyTestCLI() -> Int32 {
@@ -638,6 +735,12 @@ enum SelfTest {
         } catch {
             ok = false
             print("SELFTEST FAIL currency parse: \(error.localizedDescription)")
+        }
+
+        // 12. Video quick-cut: pause detection rules (offline)
+        if !VideoCutEngine.selftest() {
+            ok = false
+            print("SELFTEST FAIL videoCut")
         }
 
         print(ok ? "SELFTEST PASS" : "SELFTEST FAIL")
