@@ -323,6 +323,29 @@ enum SelfTest {
         }
     }
 
+    static func whisperInstallCLI() -> Int32 {
+        let sem = DispatchSemaphore(value: 0)
+        final class Box { var result: Result<Void, CutMessageError>? }
+        let box = Box()
+        print("WHISPER INSTALL START home=\(NSHomeDirectory())")
+        Task.detached {
+            box.result = await VideoCutEngine.installWhisper(job: SpeechJob()) { line in
+                print("LOG \(line)")
+            }
+            sem.signal()
+        }
+        _ = sem.wait(timeout: .now() + 900)
+        guard let result = box.result else { print("WHISPER INSTALL FAIL timeout"); return 1 }
+        switch result {
+        case .success:
+            print("WHISPER INSTALL OK cli=\(VideoCutEngine.whisperCLI ?? "nil") model=\(VideoCutEngine.whisperModelDir ?? "nil")")
+            return 0
+        case .failure(let err):
+            print("WHISPER INSTALL FAIL \(err.message)")
+            return 1
+        }
+    }
+
     static func cutLLMCLI(input: String, output: String, targetName: String) -> Int32 {
         guard let text = try? String(contentsOfFile: input, encoding: .utf8) else { print("CUT LLM FAIL read"); return 1 }
         let entries = VideoCutEngine.parseSRT(text)

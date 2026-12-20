@@ -105,6 +105,11 @@ final class VideoCutStore: ObservableObject {
     @Published var llmTestMessage = ""
     @Published var isTestingLLM = false
 
+    // Whisper 环境一键安装
+    @Published var isInstallingWhisper = false
+    @Published var whisperInstallLog: [String] = []
+    @Published var whisperInstallError: String?
+
     var llmConfig: VideoCutEngine.CutLLMConfig {
         VideoCutEngine.CutLLMConfig(enabled: llmEnabled,
                                     baseURL: llmBaseURL.trimmingCharacters(in: .whitespacesAndNewlines),
@@ -126,6 +131,42 @@ final class VideoCutStore: ObservableObject {
             }
         }
         return ""
+    }
+
+    func installWhisper() {
+        guard !isInstallingWhisper, !isWorking else { return }
+        isInstallingWhisper = true
+        whisperInstallError = nil
+        whisperInstallLog = ["准备安装 Whisper 环境…"]
+        let job = SpeechJob()
+        speechJob = job
+        Task.detached(priority: .userInitiated) { [weak self] in
+            let r = await VideoCutEngine.installWhisper(job: job) { line in
+                Task { @MainActor [weak self] in
+                    guard let self else { return }
+                    self.whisperInstallLog.append(line)
+                    if self.whisperInstallLog.count > 150 {
+                        self.whisperInstallLog.removeFirst(self.whisperInstallLog.count - 150)
+                    }
+                }
+            }
+            await MainActor.run { [weak self] in
+                guard let self else { return }
+                self.isInstallingWhisper = false
+                self.speechJob = nil
+                switch r {
+                case .success:
+                    self.whisperInstallLog.append("✓ 完成：Whisper 模型已就绪")
+                case .failure(let err):
+                    self.whisperInstallError = err.message
+                    self.whisperInstallLog.append("✗ " + err.message)
+                }
+            }
+        }
+    }
+
+    func cancelWhisperInstall() {
+        speechJob?.cancel()
     }
 
     func testLLM() {

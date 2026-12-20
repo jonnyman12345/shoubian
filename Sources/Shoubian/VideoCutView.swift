@@ -887,6 +887,8 @@ struct VideoCutView: View {
 
                 if store.module == .subtitle {
                     Rectangle().fill(Color(hex: 0xEDEDF0)).frame(height: 1)
+                    whisperSetupSection
+                    Rectangle().fill(Color(hex: 0xEDEDF0)).frame(height: 1)
                     llmSettingsSection
                 }
 
@@ -953,6 +955,65 @@ struct VideoCutView: View {
         }
         .frame(width: 270)
         .background(Color(hex: 0xFAFAFB))
+    }
+
+    private var whisperSetupSection: some View {
+        let ready = VideoCutEngine.whisperReady
+        return VStack(alignment: .leading, spacing: 7) {
+            Text("语音识别模型").font(.system(size: 11.5, weight: .semibold)).foregroundColor(Color(hex: 0x6E6E73))
+            HStack(alignment: .top, spacing: 6) {
+                Circle().fill(ready ? Theme.green : Color(hex: 0xC08A00))
+                    .frame(width: 6, height: 6)
+                    .padding(.top, 4)
+                Text(ready ? VideoCutEngine.whisperStatusText() : "未安装 Whisper 环境（现在会用 Apple 语音识别）")
+                    .font(.system(size: 11))
+                    .foregroundColor(Color(hex: 0x3D3D42))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if !ready {
+                Text("一键安装会创建 ~/.whisper_venv、装 mlx-whisper 并下载 whisper-large-v3-turbo（约 1.6 GB，需联网，仅 Apple 芯片 Mac）。不安装也能用 Apple 语音识别（中文 / English 离线，日本語 / 한국어 需联网）。")
+                    .font(.system(size: 10.5))
+                    .foregroundColor(Color(hex: 0x9A9AA0))
+                    .fixedSize(horizontal: false, vertical: true)
+                if store.isInstallingWhisper {
+                    HStack(spacing: 6) {
+                        ProgressView().controlSize(.mini).scaleEffect(0.7)
+                        Text("正在安装 Whisper 环境…").font(.system(size: 10.5)).foregroundColor(Theme.sub)
+                    }
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 2) {
+                            ForEach(Array(store.whisperInstallLog.suffix(10).enumerated()), id: \.offset) { _, line in
+                                Text(line)
+                                    .font(.system(size: 9.5, design: .monospaced))
+                                    .foregroundColor(Color(hex: 0x8A8A90))
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .frame(maxHeight: 110)
+                    Button("停止安装") { store.cancelWhisperInstall() }
+                        .buttonStyle(GhostButtonStyle(height: 24, horizontal: 9, fontSize: 11))
+                } else {
+                    Button("一键安装 Whisper 环境") { store.installWhisper() }
+                        .buttonStyle(GhostButtonStyle(height: 26, horizontal: 10, fontSize: 11.5))
+                        .disabled(store.isWorking)
+                    if let err = store.whisperInstallError {
+                        Text("✗ " + err)
+                            .font(.system(size: 10.5))
+                            .foregroundColor(Color(hex: 0xC0392B))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    if let last = store.whisperInstallLog.last, !last.hasPrefix("✓") {
+                        Text(last)
+                            .font(.system(size: 10))
+                            .foregroundColor(Color(hex: 0x9A9AA0))
+                            .lineLimit(3)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+        }
     }
 
     private var llmSettingsSection: some View {

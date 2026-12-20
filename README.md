@@ -136,7 +136,7 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 - **去停顿**：解码成 16 kHz 单声道分析 20 ms 音量帧，按说话音量自适应定静音线；三档可选（稳健只剪 0.8 秒以上长停顿 / 精炼 0.25 秒 / 紧凑 0.15 秒）；拖入视频后立刻给出「12.0 秒 → 9.2 秒，省 2.8 秒」预估；成品 `原名_精炼.mp4`，段间带极短淡入淡出，画面和声音一起裁
 - **分割**：按固定时长（默认 30 秒）或按镜头切换（ffmpeg `scene > 0.35` 检测）切成多段，输出到 `原名_分割` 文件夹，H.264 MP4
 - **混剪**：拖入素材文件夹，设定成片时长（秒），按文件名顺序或乱序取片段拼成一条；可静音导出；按第一个素材的分辨率输出（最长边 ≤ 1920），30 fps
-- **字幕**：点「视频转字幕」读取**当前已加载的视频**（不是麦克风，只识别第一条）转成 SRT：**优先用本机 Whisper 模型**（`mlx_whisper` + `mlx-community/whisper-large-v3-turbo`，约 1.6 GB，识别带标点；长视频每 5 分钟切段识别后合并时间轴），模型没装好时自动退回 Apple 语音识别；识别语言可选 中文 / English / 日本語 / 한국어；「翻译为」可选 中文 / English / 日本語 / 한국어，「翻译字幕」或转字幕时自动接着翻译：**优先用大模型整批翻译**（OpenAI 兼容 `/v1/chat/completions`，右栏「大模型翻译」可配接口地址 / 模型 / API Key，默认指向本机 Strata 并自动读取其 api_key；每 24 条一批、要求 `编号|译文` 行行对应，对不上会重试一次，失败自动回退 Google → MyMemory；都失败保留原字幕）；也可导入 / 粘贴 / 编辑 SRT；选字号（小 / 中 / 大）后点「烧录字幕」，生成 ASS 样式（白字黑边、底部居中）再用 libass 压进画面，成品 `原名_字幕.mp4`
+- **字幕**：点「视频转字幕」读取**当前已加载的视频**（不是麦克风，只识别第一条）转成 SRT：**优先用本机 Whisper 模型**（`mlx_whisper` + `mlx-community/whisper-large-v3-turbo`，约 1.6 GB，识别带标点；长视频每 5 分钟切段识别后合并时间轴），模型没装好时自动退回 Apple 语音识别（右栏「语音识别模型」会显示未安装，并提供「一键安装 Whisper 环境」：自动建 ~/.whisper_venv、装 mlx-whisper、从 hf-mirror 下载模型）；识别语言可选 中文 / English / 日本語 / 한국어；「翻译为」可选 中文 / English / 日本語 / 한국어，「翻译字幕」或转字幕时自动接着翻译：**优先用大模型整批翻译**（OpenAI 兼容 `/v1/chat/completions`，右栏「大模型翻译」可配接口地址 / 模型 / API Key，默认指向本机 Strata 并自动读取其 api_key；每 24 条一批、要求 `编号|译文` 行行对应，对不上会重试一次，失败自动回退 Google → MyMemory；都失败保留原字幕）；也可导入 / 粘贴 / 编辑 SRT；选字号（小 / 中 / 大）后点「烧录字幕」，生成 ASS 样式（白字黑边、底部居中）再用 libass 压进画面，成品 `原名_字幕.mp4`
 - **水印**：文字或图片水印，位置可选 左上 / 右上 / 居中 / 左下 / 右下；文字可调字号、白色 / 黑色、不透明度（自动加描边）；图片可调「占画面宽度」百分比与不透明度（建议透明底 PNG）；输出 `原名_水印.mp4`
 - **转换**：视频转 H.264 MP4，或只提取声音为 M4A / MP3（192 kbps）
 - **审片**：逐项检查整体响度（EBU R128）、峰值爆音、忽大忽小、开头结尾无声、黑屏 / 定格、分辨率、码率、拍摄地点与平台视频编号；给出「可以发 / 要你看 N 处」结论；声音偏小或偏响时可一键调到 -16 LUFS 另存
@@ -148,6 +148,7 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 ![视频快剪 · 字幕](docs/screenshots/video-cut-subtitle.png)
 ![视频快剪 · 字幕翻译](docs/screenshots/video-cut-subtitle-translate.png)
 ![视频快剪 · 大模型翻译设置](docs/screenshots/video-cut-llm.png)
+![视频快剪 · Whisper 环境一键安装](docs/screenshots/video-cut-whisper-setup.png)
 ![视频快剪 · 水印](docs/screenshots/video-cut-watermark.png)
 
 ### 其他
@@ -180,7 +181,7 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 ./build.command
 ```
 
-产物：`build/手边.app` 和 `~/Downloads/手边-0.14.0-arm64.dmg`（约 119 MB）。
+产物：`build/手边.app` 和 `~/Downloads/手边-0.15.0-arm64.dmg`（约 119 MB）。
 
 > 若 Command Line Tools 被系统更新到 27.3 且缺少 `libSwiftUIMacros.dylib`（编译报 `plugin for module 'SwiftUIMacros' not found`），`build.command` 会自动回退使用 `MacOSX26.5.sdk`。
 
@@ -258,6 +259,7 @@ Markdown 导出命令行验证：
 "build/手边.app/Contents/MacOS/Shoubian" --cut-watermark 输入.mp4 /tmp/水印.mp4 "@手边" 右下 白   # 文字水印
 "build/手边.app/Contents/MacOS/Shoubian" --cut-watermark-image 输入.mp4 logo.png /tmp/水印.mp4 右上 # 图片水印
 "build/手边.app/Contents/MacOS/Shoubian" --cut-asr 输入.mp4 中文   # 用 Whisper 模型识别视频语音（中文 / English / 日本語 / 한국어）
+"build/手边.app/Contents/MacOS/Shoubian" --whisper-install   # 一键安装 Whisper 环境（建 ~/.whisper_venv + 下载模型）
 "build/手边.app/Contents/MacOS/Shoubian" --cut-llm 字幕.srt /tmp/译.srt 中文   # 用大模型翻译（默认本机 Strata，也可设 SHOUBIAN_LLM_URL / _MODEL / _KEY）
 "build/手边.app/Contents/MacOS/Shoubian" --cut-translate 字幕.srt /tmp/译.srt English   # 字幕翻译（中文 / English / 日本語 / 한국어，联网）
 ```
@@ -321,5 +323,5 @@ Info.plist / Package.swift / build.command
   - 分享短链解析依赖 `curl -L` 跟随跳转（应用内置 `/usr/bin/curl`），短链过期时会退回到原链接并提示无法解析。
 - MD文档编辑器：导出 Word 时使用系统 `/usr/bin/zip` 打包 OOXML；表格按等宽列生成，单元格内边距与 Word 主题样式可能随打开的应用（Word / Pages / 预览）略有差异。PDF 固定 A4 纵向与页边距，暂不支持自定义纸张大小、页眉页脚或图片嵌入（图片按 `[图片：说明]` 文本占位）。
 - 全球货币换算：牌价来自 ExchangeRate-API 免费接口，通常每日更新一次；打开页面或点击「刷新汇率」时会联网发送请求（仅请求接口，不上传本地文件），上次牌价缓存在本机，离线可继续换算。换算结果仅供参考，实际交易以银行 / 卡组织牌价为准。
-- 视频快剪：依赖本机 ffmpeg（`brew install ffmpeg`）；实现去停顿、分割、混剪、字幕、水印、转 MP4 / 提取音频、审片七个工序，其余（加壳、运镜、整理、觅音、机位、补录 / 去口误）在后续版本加入。音频解码为 16 kHz 单声道做停顿分析，成品画面用 libx264 veryfast crf 20–21 重新编码（1080p 长视频会比源文件慢，属正常）。处理时请保持窗口打开，可随时点「停止」。字幕的「视频转字幕」读取当前加载的视频（不是麦克风，只识别第一条视频）：优先用本机 Whisper 模型（需要 `~/.whisper_venv/bin/mlx_whisper` 与 HuggingFace 缓存的 `mlx-community/whisper-large-v3-turbo`，界面会显示模型是否就绪；1 小时视频大约要几分钟，5 分钟一段一段识别），模型不可用时退回 Apple 语音识别（`NSSpeechRecognitionUsageDescription`，首次使用需在系统弹窗点「允许」；中文 / English 本机离线，日本語 / 한국어 走 Apple 在线识别，需联网；Apple 对没人声的片段会报 No speech detected，程序会跳过该段继续）；识别失败时弹窗会给出分段诊断（切音频失败 / Whisper 出错 / 空字幕各几段），详细日志在 `~/Library/Logs/Shoubian-whisper.log`（含加载文件路径、语言、每段耗时与错误）。也可以在文本框直接编辑或导入自己的 SRT，不需要识别权限。「翻译字幕」优先走「大模型翻译」（右栏可开关、改接口地址 / 模型 / API Key，保存在本机 UserDefaults；兼容 OpenAI 接口，默认 `http://127.0.0.1:18500/v1` 并自动读取本机 Strata 的 api_key，也可填 DeepSeek / Ollama / LM Studio 等）：整批 24 条翻译、编号行数对不上会重试一次，失败自动回退免费翻译（Google 翻译被限流 429 时改用 MyMemory），都连不上时保留原字幕并提示；国内网络使用远程接口时可能需要先打开系统代理。
+- 视频快剪：依赖本机 ffmpeg（`brew install ffmpeg`）；实现去停顿、分割、混剪、字幕、水印、转 MP4 / 提取音频、审片七个工序，其余（加壳、运镜、整理、觅音、机位、补录 / 去口误）在后续版本加入。音频解码为 16 kHz 单声道做停顿分析，成品画面用 libx264 veryfast crf 20–21 重新编码（1080p 长视频会比源文件慢，属正常）。处理时请保持窗口打开，可随时点「停止」。字幕的「视频转字幕」读取当前加载的视频（不是麦克风，只识别第一条视频）：优先用本机 Whisper 模型（需要 `~/.whisper_venv/bin/mlx_whisper` 与 HuggingFace 缓存的 `mlx-community/whisper-large-v3-turbo`，界面会显示模型是否就绪；1 小时视频大约要几分钟，5 分钟一段一段识别），模型不可用时退回 Apple 语音识别（`NSSpeechRecognitionUsageDescription`，首次使用需在系统弹窗点「允许」；中文 / English 本机离线，日本語 / 한국어 走 Apple 在线识别，需联网；Apple 对没人声的片段会报 No speech detected，程序会跳过该段继续）；识别失败时弹窗会给出分段诊断（切音频失败 / Whisper 出错 / 空字幕各几段），详细日志在 `~/Library/Logs/Shoubian-whisper.log`（含加载文件路径、语言、每段耗时与错误）。没有 Whisper 环境时：右栏「语音识别模型」→「一键安装 Whisper 环境」（需要本机有 uv 或 python3，仅 Apple 芯片 Mac；联网下载约 1.6 GB，优先用 hf-mirror，失败再试官方源；日志实时显示在右栏，可停止）。不安装也能用 Apple 语音识别（中文 / English 离线，日本語 / 한국어 需联网）。也可以在文本框直接编辑或导入自己的 SRT，不需要识别权限。「翻译字幕」优先走「大模型翻译」（右栏可开关、改接口地址 / 模型 / API Key，保存在本机 UserDefaults；兼容 OpenAI 接口，默认 `http://127.0.0.1:18500/v1` 并自动读取本机 Strata 的 api_key，也可填 DeepSeek / Ollama / LM Studio 等）：整批 24 条翻译、编号行数对不上会重试一次，失败自动回退免费翻译（Google 翻译被限流 429 时改用 MyMemory），都连不上时保留原字幕并提示；国内网络使用远程接口时可能需要先打开系统代理。
 - 暂未添加开源许可证（默认保留所有权利）。

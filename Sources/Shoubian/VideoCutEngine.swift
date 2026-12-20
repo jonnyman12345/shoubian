@@ -1279,9 +1279,14 @@ enum VideoCutEngine {
     static let whisperRepo = "mlx-community/whisper-large-v3-turbo"
     static let whisperModelSizeMB = 1600
 
+    /// 默认用用户主目录；测试安装流程时可用环境变量 SHOUBIAN_HOME 指向临时目录。
+    static var whisperHome: String {
+        ProcessInfo.processInfo.environment["SHOUBIAN_HOME"] ?? NSHomeDirectory()
+    }
+
     /// mlx_whisper 命令行（用户目录里的 ~/.whisper_venv 或 Homebrew 安装）。
     static var whisperCLI: String? {
-        let home = NSHomeDirectory()
+        let home = whisperHome
         let candidates = [
             home + "/.whisper_venv/bin/mlx_whisper",
             "/opt/homebrew/bin/mlx_whisper",
@@ -1292,7 +1297,7 @@ enum VideoCutEngine {
 
     /// 已下载到本机的 Whisper 模型快照目录（含完整体重文件）。
     static var whisperModelDir: String? {
-        let hub = NSHomeDirectory() + "/.cache/huggingface/hub/models--" + whisperRepo.replacingOccurrences(of: "/", with: "--") + "/snapshots"
+        let hub = whisperHome + "/.cache/huggingface/hub/models--" + whisperRepo.replacingOccurrences(of: "/", with: "--") + "/snapshots"
         guard let dirs = try? FileManager.default.contentsOfDirectory(atPath: hub) else { return nil }
         for d in dirs {
             let p = hub + "/" + d
@@ -1311,6 +1316,140 @@ enum VideoCutEngine {
 
     /// 本机 Whisper 模型是否就绪（命令行 + 模型都在）。
     static var whisperReady: Bool { whisperCLI != nil && whisperModelDir != nil }
+
+    private static func findExecutable(_ candidates: [String]) -> String? {
+        candidates.first { FileManager.default.isExecutableFile(atPath: $0) }
+    }
+
+    static var whisperUVPath: String? {
+        findExecutable([NSHomeDirectory() + "/.local/bin/uv", "/opt/homebrew/bin/uv", "/usr/local/bin/uv"])
+    }
+
+    static var whisperPythonPath: String? {
+        findExecutable(["/opt/homebrew/bin/python3", "/usr/local/bin/python3", "/usr/bin/python3"])
+    }
+
+    static var whisperInstallerAvailable: Bool { whisperUVPath != nil || whisperPythonPath != nil }
+
+    private static func runStreaming(_ exe: String, _ args: [String], env extra: [String: String] = [:], job: SpeechJob?, onLog: @escaping (String) -> Void) async -> (code: Int32, output: String) {
+        await withCheckedContinuation { (cont: CheckedContinuation<(code: Int32, output: String), Never>) in
+            let p = Process()
+            p.executableURL = URL(fileURLWithPath: exe)
+            p.arguments = args
+            var env = ProcessInfo.processInfo.environment
+            env["PYTHONIOENCODING"] = "utf-8"
+            env["PATH"] = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:" + (env["PATH"] ?? "")
+            for (k, v) in extra { env[k] = v }
+            p.environment = env
+            let pipe = Pipe()
+            p.standardOutput = pipe
+            p.standardError = pipe
+            var collected = ""
+            let lock = NSLock()
+            do {
+                try p.run()
+                job?.setProcess(p)
+                let h = pipe.fileHandleForReading
+                while true {
+                    let d = h.availableData
+                    if d.isEmpty { break }
+                    let text = String(decoding: d, as: UTF8.self).replacingOccurrences(of: "\r", with: "\n")
+                    lock.lock(); collected += text; lock.unlock()
+                    for raw in text.split(separator: "\n") {
+                        let line = String(raw).trimmingCharacters(in: .whitespaces)
+                        if !line.isEmpty { onLog(line) }
+                    }
+                }
+                p.waitUntilExit()
+                job?.setProcess(nil)
+                lock.lock(); let out = collected; lock.unlock()
+                cont.resume(returning: (p.terminationStatus, out))
+            } catch {
+                job?.setProcess(nil)
+                cont.resume(returning: (-1, "无法启动 \(exe)：\(error.localizedDescription)"))
+            }
+        }
+    }
+
+    /// 一键安装本机 Whisper 环境：uv（或 python3）建 ~/.whisper_venv → 装 mlx-whisper → 下载 whisper-large-v3-turbo 模型（优先 hf-mirror）。
+    static func installWhisper(job: SpeechJob?, onLog: @escaping (String) -> Void) async -> Result<Void, CutMessageError> {
+        #if !arch(arm64)
+        return .failure(CutMessageError(message: "Whisper 本机模型需要 Apple Silicon（M 系列）芯片；这台 Mac 会继续使用 Apple 语音识别"))
+        #else
+        if whisperReady { return .success(()) }
+        let home = whisperHome
+        let venv = home + "/.whisper_venv"
+        let python = venv + "/bin/python"
+        if whisperCLI == nil {
+            guard whisperInstallerAvailable else {
+                return .failure(CutMessageError(message: "没找到 python3 或 uv，无法安装 Whisper 环境。请先在终端执行 xcode-select --install（或从 python.org 安装 Python 3.11+）后重试；不安装也能用 Apple 语音识别。"))
+            }
+            if !FileManager.default.isExecutableFile(atPath: python) {
+                if let uv = whisperUVPath {
+                    onLog("==> 用 uv 创建 Python 环境 \(venv)")
+                    var r = await runStreaming(uv, ["venv", venv, "--python", "3.11"], job: job, onLog: onLog)
+                    if r.code != 0 {
+                        onLog("uv --python 3.11 失败（退出码 \(r.code)），改用系统 python3")
+                        let py = whisperPythonPath ?? "/usr/bin/python3"
+                        r = await runStreaming(py, ["-m", "venv", venv], job: job, onLog: onLog)
+                        if r.code != 0 {
+                            return .failure(CutMessageError(message: "创建 Python 环境失败：\(r.output.split(separator: "\n").suffix(2).joined(separator: " "))"))
+                        }
+                    }
+                } else {
+                    let py = whisperPythonPath ?? "/usr/bin/python3"
+                    onLog("==> 用系统 python3 创建环境 \(venv)")
+                    let r = await runStreaming(py, ["-m", "venv", venv], job: job, onLog: onLog)
+                    if r.code != 0 {
+                        return .failure(CutMessageError(message: "创建 Python 环境失败：\(r.output.split(separator: "\n").suffix(2).joined(separator: " "))"))
+                    }
+                }
+            }
+            guard FileManager.default.isExecutableFile(atPath: python) else {
+                return .failure(CutMessageError(message: "Python 环境没建成功（缺少 \(python)）"))
+            }
+            onLog("==> 安装 mlx-whisper（联网，可能需要几分钟）")
+            var installCode: Int32 = -1
+            var lastOut = ""
+            if let uv = whisperUVPath {
+                let r = await runStreaming(uv, ["pip", "install", "--python", python, "mlx-whisper"], job: job, onLog: onLog)
+                installCode = r.code; lastOut = r.output
+            }
+            if whisperCLI == nil {
+                // uv 不可用或失败时，用 venv 里的 pip 再试一次
+                onLog("==> 用 venv pip 安装 mlx-whisper")
+                let pip = venv + "/bin/pip"
+                var r = await runStreaming(pip, ["install", "--upgrade", "pip"], job: job, onLog: onLog)
+                r = await runStreaming(pip, ["install", "mlx-whisper"], job: job, onLog: onLog)
+                installCode = r.code; lastOut = r.output
+            }
+            if job?.cancelled == true { return .failure(CutMessageError(message: "已停止")) }
+            guard whisperCLI != nil else {
+                return .failure(CutMessageError(message: "安装 mlx-whisper 失败（退出码 \(installCode)）：\(lastOut.split(separator: "\n").suffix(2).joined(separator: " "))"))
+            }
+        }
+        if whisperModelDir == nil {
+            onLog("==> 下载 Whisper 模型 \(whisperRepo)（约 1.6 GB，需联网）")
+            let snippet = "from huggingface_hub import snapshot_download; print('MODEL_PATH=' + snapshot_download('\(whisperRepo)'))"
+            var ok = false
+            for endpoint in ["https://hf-mirror.com", ""] {
+                if job?.cancelled == true { return .failure(CutMessageError(message: "已停止")) }
+                var extra: [String: String] = ["HF_HOME": home + "/.cache/huggingface"]
+                if !endpoint.isEmpty { extra["HF_ENDPOINT"] = endpoint }
+                onLog(endpoint.isEmpty ? "==> 尝试官方 huggingface.co" : "==> 模型源：\(endpoint)")
+                let r = await runStreaming(python, ["-c", snippet], env: extra, job: job, onLog: onLog)
+                if r.code == 0 && whisperModelDir != nil { ok = true; break }
+                onLog("下载失败（退出码 \(r.code)）：\(r.output.split(separator: "\n").suffix(2).joined(separator: " "))")
+            }
+            if job?.cancelled == true { return .failure(CutMessageError(message: "已停止")) }
+            guard ok, whisperReady else {
+                return .failure(CutMessageError(message: "Whisper 模型下载失败，请检查网络后重试；不下载也能用 Apple 语音识别。"))
+            }
+        }
+        onLog("==> Whisper 环境已就绪")
+        return whisperReady ? .success(()) : .failure(CutMessageError(message: "安装完但检测不到 Whisper，请重启手边再试"))
+        #endif
+    }
 
     static func whisperStatusText() -> String {
         if let model = whisperModelDir {
