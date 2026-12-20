@@ -1329,6 +1329,16 @@ enum VideoCutEngine {
             var env = ProcessInfo.processInfo.environment
             env["PYTHONIOENCODING"] = "utf-8"
             env["HF_HUB_OFFLINE"] = "1"
+            // 从 Finder / 程序坞启动时 PATH 通常只有 /usr/bin:/bin:/usr/sbin:/sbin，
+            // mlx_whisper 内部还会再调用 ffmpeg（subprocess），所以必须补上 Homebrew 等目录。
+            var pathParts = (env["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin").split(separator: ":").map(String.init)
+            var extraDirs: [String] = []
+            if let ff = ffmpegPath { extraDirs.append((ff as NSString).deletingLastPathComponent) }
+            extraDirs += ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"]
+            for d in extraDirs.reversed() where !d.isEmpty && !pathParts.contains(d) {
+                pathParts.insert(d, at: 0)
+            }
+            env["PATH"] = pathParts.joined(separator: ":")
             p.environment = env
             let errPipe = Pipe()
             p.standardError = errPipe
