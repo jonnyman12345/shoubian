@@ -181,6 +181,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let code = SelfTest.cutWatermarkImageCLI(input: args[i + 1], image: args[i + 2], output: args[i + 3], position: pos)
             exit(code)
         }
+        if let i = args.firstIndex(of: "--cut-asr"), i + 1 < args.count {
+            let lang = (i + 2 < args.count && !args[i + 2].hasPrefix("-")) ? args[i + 2] : "中文"
+            let code = SelfTest.cutASRCLI(input: args[i + 1], language: lang)
+            exit(code)
+        }
         if let i = args.firstIndex(of: "--cut-translate"), i + 3 < args.count {
             let code = SelfTest.cutTranslateCLI(input: args[i + 1], output: args[i + 2], targetName: args[i + 3])
             exit(code)

@@ -131,12 +131,12 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 ![全球货币换算](docs/screenshots/currency.png)
 
 ### 视频快剪（去停顿 / 分割 / 混剪 / 字幕 / 水印 / 转换 / 审片）
-参考开源项目「非丨剪」的视频工序，用 SwiftUI + 本机 ffmpeg / Apple 语音识别重写为手边风格；侧栏「视频快剪」进入。七个工序（字幕的翻译需联网）：
+参考开源项目「非丨剪」的视频工序，用 SwiftUI + 本机 ffmpeg / Whisper 语音模型重写为手边风格；侧栏「视频快剪」进入。七个工序（字幕的翻译需联网）：
 
 - **去停顿**：解码成 16 kHz 单声道分析 20 ms 音量帧，按说话音量自适应定静音线；三档可选（稳健只剪 0.8 秒以上长停顿 / 精炼 0.25 秒 / 紧凑 0.15 秒）；拖入视频后立刻给出「12.0 秒 → 9.2 秒，省 2.8 秒」预估；成品 `原名_精炼.mp4`，段间带极短淡入淡出，画面和声音一起裁
 - **分割**：按固定时长（默认 30 秒）或按镜头切换（ffmpeg `scene > 0.35` 检测）切成多段，输出到 `原名_分割` 文件夹，H.264 MP4
 - **混剪**：拖入素材文件夹，设定成片时长（秒），按文件名顺序或乱序取片段拼成一条；可静音导出；按第一个素材的分辨率输出（最长边 ≤ 1920），30 fps
-- **字幕**：点「视频转字幕」读取**当前已加载的视频**（不是麦克风，只识别第一条）转成 SRT：识别语言可选 中文 / English / 日本語 / 한국어（中文、English 本机离线；日本語、한국어 走 Apple 在线识别，需联网），按 40 秒分段识别再合并，首次使用需允许「语音识别」；「翻译为」可选 中文 / English / 日本語 / 한국어，「翻译字幕」或转字幕时自动接着翻译（Google 翻译优先，遇 429 限流自动改用 MyMemory，失败保留原字幕）；也可导入 / 粘贴 / 编辑 SRT；选字号（小 / 中 / 大）后点「烧录字幕」，生成 ASS 样式（白字黑边、底部居中）再用 libass 压进画面，成品 `原名_字幕.mp4`
+- **字幕**：点「视频转字幕」读取**当前已加载的视频**（不是麦克风，只识别第一条）转成 SRT：**优先用本机 Whisper 模型**（`mlx_whisper` + `mlx-community/whisper-large-v3-turbo`，约 1.6 GB，识别带标点；长视频每 5 分钟切段识别后合并时间轴），模型没装好时自动退回 Apple 语音识别；识别语言可选 中文 / English / 日本語 / 한국어；「翻译为」可选 中文 / English / 日本語 / 한국어，「翻译字幕」或转字幕时自动接着翻译（Google 翻译优先，遇 429 限流自动改用 MyMemory，失败保留原字幕）；也可导入 / 粘贴 / 编辑 SRT；选字号（小 / 中 / 大）后点「烧录字幕」，生成 ASS 样式（白字黑边、底部居中）再用 libass 压进画面，成品 `原名_字幕.mp4`
 - **水印**：文字或图片水印，位置可选 左上 / 右上 / 居中 / 左下 / 右下；文字可调字号、白色 / 黑色、不透明度（自动加描边）；图片可调「占画面宽度」百分比与不透明度（建议透明底 PNG）；输出 `原名_水印.mp4`
 - **转换**：视频转 H.264 MP4，或只提取声音为 M4A / MP3（192 kbps）
 - **审片**：逐项检查整体响度（EBU R128）、峰值爆音、忽大忽小、开头结尾无声、黑屏 / 定格、分辨率、码率、拍摄地点与平台视频编号；给出「可以发 / 要你看 N 处」结论；声音偏小或偏响时可一键调到 -16 LUFS 另存
@@ -164,7 +164,7 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 - **OFD → PDF**：`ofdconverter/` 为独立 Java 21 工程，使用 [ofdrw-converter](https://github.com/ofdrw/ofdrw) 2.3.7（默认 iText 引擎）将 OFD 转成 PDF；打包时用 `jlink` 生成精简 JRE 与依赖一起内嵌进 `.app`
 - **MD文档编辑器**：自研 Markdown 解析器（`MDParser` 块级 + `MDInline` 行内，支持标题、列表、任务列表、引用、围栏代码、表格、分隔线、强调、链接、行内代码）；PDF 用 CoreGraphics + CoreText 逐行排版分页（A4 595×841 pt，页边距 52 pt，54 行左右自动换页），Word 由 `MarkdownDocx` 直接拼 OOXML（`[Content_Types].xml` / `word/document.xml` / `word/styles.xml`）再用系统 `/usr/bin/zip` 打包，无第三方依赖。
 - **全球货币换算**：`CurrencyAPI` 通过 URLSession 请求 `https://open.er-api.com/v6/latest/USD`（ExchangeRate-API 免费接口，无需 Key；结果为 1 USD 兑各币种），默认强制直连，失败时读取 `CFNetworkCopySystemProxySettings` 系统代理重试；`CurrencyStore` 计算交叉汇率（金额 × 目标汇率 / 来源汇率），把 `{base, rates, updatedAt, nextUpdateAt}` 缓存到 UserDefaults（`shoubian.currency.cache.v1`），供离线使用；注意 ISO 4217 是 3 位代码，国旗 emoji 需要单独维护「货币代码 → 2 位国家代码」映射。
-- **视频快剪**：调用本机 ffmpeg / ffprobe（优先 `Contents/Resources/bin/`，其次 `/opt/homebrew/bin`、`/usr/local/bin`、`/usr/bin`）。去停顿把音频解成 16 kHz 单声道，每 20 ms 算 RMS dB，取第 95 / 第 5 百分位当说话 / 空白音量，相差 ≥ 15 dB 才剪（否则提示分不出停顿）；静音线 = 说话音量 − 18 dB，切点前后留保护时长，`filter_complex_script` 里用 trim/atrim + concat 一次完成；分割用 `select='gt(scene,0.35)',showinfo` 读 `pts_time`；混剪统一 scale/pad/fps + 缺音频时用 `anullsrc`，再 concat；字幕用自写 SRT 解析 + 生成 ASS（`PlayResX/Y` 取视频尺寸、字号 = 高度 × 0.045/0.06/0.078）再 `ass=...:fontsdir=...`；语音识别用 `SFSpeechRecognizer`（zh-CN / en-US / ja-JP / ko-KR；有离线听写资源的中文、English 用 `requiresOnDeviceRecognition = true`，日/韩自动走 Apple 服务器识别；音频按 40 秒切块识别后把 `segment.timestamp` 加偏移合并成行）；字幕翻译用 Google `translate_a/single`（`sl=auto`、整批按换行拼接、行数不匹配时逐行回退），HTTP 429/403 时整轮切换 MyMemory（`api.mymemory.translated.net`，直连，按字符类型猜源语言 zh-CN/ja/ko/en），两者都失败保留原字幕；水印文字用 `drawtext`（`textfile=` 避免转义、字体指向复制的 Arial Unicode），图片用 `scale + colorchannelmixer=aa + overlay`；审片用 `ebur128=peak=true,silencedetect`、`blackdetect,freezedetect`、ffprobe 标签检查；进度通过 `-progress pipe:1` 的 `out_time_us` 换算；所有成品先写临时名再由 `uniqueURL` 确保不覆盖。
+- **视频快剪**：调用本机 ffmpeg / ffprobe（优先 `Contents/Resources/bin/`，其次 `/opt/homebrew/bin`、`/usr/local/bin`、`/usr/bin`）。去停顿把音频解成 16 kHz 单声道，每 20 ms 算 RMS dB，取第 95 / 第 5 百分位当说话 / 空白音量，相差 ≥ 15 dB 才剪（否则提示分不出停顿）；静音线 = 说话音量 − 18 dB，切点前后留保护时长，`filter_complex_script` 里用 trim/atrim + concat 一次完成；分割用 `select='gt(scene,0.35)',showinfo` 读 `pts_time`；混剪统一 scale/pad/fps + 缺音频时用 `anullsrc`，再 concat；字幕用自写 SRT 解析 + 生成 ASS（`PlayResX/Y` 取视频尺寸、字号 = 高度 × 0.045/0.06/0.078）再 `ass=...:fontsdir=...`；语音识别优先走本机 Whisper 模型（`~/.whisper_venv/bin/mlx_whisper`，模型直接传 HF 缓存快照目录，`HF_HUB_OFFLINE=1`；每段 300 秒先转 16 kHz 单声道 wav 再 `--output-format srt`，`parseSRT` 后加时间偏移合并，模型文件是符号链接要 `resolvingSymlinksInPath()` 再判断大小），不可用时退回 Apple `SFSpeechRecognizer`（zh-CN / en-US / ja-JP / ko-KR；有离线听写资源的中文、English 用 `requiresOnDeviceRecognition = true`，日/韩自动走 Apple 服务器识别；音频按 40 秒切块识别后把 `segment.timestamp` 加偏移合并成行；Apple 对静音段报 `No speech detected` 时跳过该段而不是判整条失败）；字幕翻译用 Google `translate_a/single`（`sl=auto`、整批按换行拼接、行数不匹配时逐行回退），HTTP 429/403 时整轮切换 MyMemory（`api.mymemory.translated.net`，直连，按字符类型猜源语言 zh-CN/ja/ko/en），两者都失败保留原字幕；水印文字用 `drawtext`（`textfile=` 避免转义、字体指向复制的 Arial Unicode），图片用 `scale + colorchannelmixer=aa + overlay`；审片用 `ebur128=peak=true,silencedetect`、`blackdetect,freezedetect`、ffprobe 标签检查；进度通过 `-progress pipe:1` 的 `out_time_us` 换算；所有成品先写临时名再由 `uniqueURL` 确保不覆盖。
 - **打包**：`build.command`（Swift 构建 → Gradle 拉取/构建转换器 → jlink → 组装 .app → ad-hoc 签名 → DMG）
 
 ## 构建
@@ -179,7 +179,7 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 ./build.command
 ```
 
-产物：`build/手边.app` 和 `~/Downloads/手边-0.13.0-arm64.dmg`（约 119 MB）。
+产物：`build/手边.app` 和 `~/Downloads/手边-0.13.1-arm64.dmg`（约 119 MB）。
 
 > 若 Command Line Tools 被系统更新到 27.3 且缺少 `libSwiftUIMacros.dylib`（编译报 `plugin for module 'SwiftUIMacros' not found`），`build.command` 会自动回退使用 `MacOSX26.5.sdk`。
 
@@ -256,6 +256,7 @@ Markdown 导出命令行验证：
 "build/手边.app/Contents/MacOS/Shoubian" --cut-subtitle 输入.mp4 字幕.srt /tmp/字幕.mp4 中  # 烧录字幕（小 / 中 / 大）
 "build/手边.app/Contents/MacOS/Shoubian" --cut-watermark 输入.mp4 /tmp/水印.mp4 "@手边" 右下 白   # 文字水印
 "build/手边.app/Contents/MacOS/Shoubian" --cut-watermark-image 输入.mp4 logo.png /tmp/水印.mp4 右上 # 图片水印
+"build/手边.app/Contents/MacOS/Shoubian" --cut-asr 输入.mp4 中文   # 用 Whisper 模型识别视频语音（中文 / English / 日本語 / 한국어）
 "build/手边.app/Contents/MacOS/Shoubian" --cut-translate 字幕.srt /tmp/译.srt English   # 字幕翻译（中文 / English / 日本語 / 한국어，联网）
 ```
 
@@ -318,5 +319,5 @@ Info.plist / Package.swift / build.command
   - 分享短链解析依赖 `curl -L` 跟随跳转（应用内置 `/usr/bin/curl`），短链过期时会退回到原链接并提示无法解析。
 - MD文档编辑器：导出 Word 时使用系统 `/usr/bin/zip` 打包 OOXML；表格按等宽列生成，单元格内边距与 Word 主题样式可能随打开的应用（Word / Pages / 预览）略有差异。PDF 固定 A4 纵向与页边距，暂不支持自定义纸张大小、页眉页脚或图片嵌入（图片按 `[图片：说明]` 文本占位）。
 - 全球货币换算：牌价来自 ExchangeRate-API 免费接口，通常每日更新一次；打开页面或点击「刷新汇率」时会联网发送请求（仅请求接口，不上传本地文件），上次牌价缓存在本机，离线可继续换算。换算结果仅供参考，实际交易以银行 / 卡组织牌价为准。
-- 视频快剪：依赖本机 ffmpeg（`brew install ffmpeg`）；实现去停顿、分割、混剪、字幕、水印、转 MP4 / 提取音频、审片七个工序，其余（加壳、运镜、整理、觅音、机位、补录 / 去口误）在后续版本加入。音频解码为 16 kHz 单声道做停顿分析，成品画面用 libx264 veryfast crf 20–21 重新编码（1080p 长视频会比源文件慢，属正常）。处理时请保持窗口打开，可随时点「停止」。字幕的「视频转字幕」读取当前加载的视频（不是麦克风；`NSSpeechRecognitionUsageDescription`，首次使用需在系统弹窗点「允许」，只识别第一条视频）：中文 / English 用本机离线听写，日本語 / 한국어 本机没有离线资源时走 Apple 在线识别（需联网）；也可以在文本框直接编辑或导入自己的 SRT，不需要识别权限。「翻译字幕」需联网：Google 翻译被限流（429）时自动改用 MyMemory，两者都连不上时保留原字幕并提示；国内网络可能需要先打开系统代理。
+- 视频快剪：依赖本机 ffmpeg（`brew install ffmpeg`）；实现去停顿、分割、混剪、字幕、水印、转 MP4 / 提取音频、审片七个工序，其余（加壳、运镜、整理、觅音、机位、补录 / 去口误）在后续版本加入。音频解码为 16 kHz 单声道做停顿分析，成品画面用 libx264 veryfast crf 20–21 重新编码（1080p 长视频会比源文件慢，属正常）。处理时请保持窗口打开，可随时点「停止」。字幕的「视频转字幕」读取当前加载的视频（不是麦克风，只识别第一条视频）：优先用本机 Whisper 模型（需要 `~/.whisper_venv/bin/mlx_whisper` 与 HuggingFace 缓存的 `mlx-community/whisper-large-v3-turbo`，界面会显示模型是否就绪；1 小时视频大约要几分钟，5 分钟一段一段识别），模型不可用时退回 Apple 语音识别（`NSSpeechRecognitionUsageDescription`，首次使用需在系统弹窗点「允许」；中文 / English 本机离线，日本語 / 한국어 走 Apple 在线识别，需联网；Apple 对没人声的片段会报 No speech detected，程序会跳过该段继续）。也可以在文本框直接编辑或导入自己的 SRT，不需要识别权限。「翻译字幕」需联网：Google 翻译被限流（429）时自动改用 MyMemory，两者都连不上时保留原字幕并提示；国内网络可能需要先打开系统代理。
 - 暂未添加开源许可证（默认保留所有权利）。

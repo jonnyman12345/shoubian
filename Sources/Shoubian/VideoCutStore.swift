@@ -661,17 +661,19 @@ final class VideoCutStore: ObservableObject {
             return
         }
         let language = speechLanguage
-        let avail = VideoCutEngine.speechAvailable(locale: language.locale)
-        guard avail.ok else {
-            errorMessage = avail.message
-            return
+        if !VideoCutEngine.whisperReady {
+            let avail = VideoCutEngine.speechAvailable(locale: language.locale)
+            guard avail.ok else {
+                errorMessage = avail.message
+                return
+            }
         }
         let target = translateTarget
         isWorking = true
         isTranscribing = true
         transcribeProgress = 0
         progress = 0
-        statusText = "正在准备识别加载的视频…"
+        statusText = VideoCutEngine.whisperReady ? "正在用本机 Whisper 模型识别加载的视频…" : "正在准备识别加载的视频…"
         errorMessage = nil
         let job = SpeechJob()
         speechJob = job

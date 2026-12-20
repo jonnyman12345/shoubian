@@ -143,6 +143,7 @@ final class CutCancelToken {
 final class SpeechJob {
     private let lock = NSLock()
     private var task: SFSpeechRecognitionTask?
+    private var process: Process?
     private var cancelledFlag = false
 
     var cancelled: Bool {
@@ -159,12 +160,22 @@ final class SpeechJob {
         if c { t?.cancel() }
     }
 
+    func setProcess(_ p: Process?) {
+        lock.lock()
+        process = p
+        let c = cancelledFlag
+        lock.unlock()
+        if c, let p, p.isRunning { p.terminate() }
+    }
+
     func cancel() {
         lock.lock()
         cancelledFlag = true
         let t = task
+        let p = process
         lock.unlock()
         t?.cancel()
+        if p?.isRunning == true { p?.terminate() }
     }
 }
 
@@ -228,6 +239,16 @@ enum CutSpeechLanguage: String, CaseIterable, Identifiable {
     /// True when this Mac has the offline dictation asset; otherwise Apple's server recognition is used (needs network).
     var isOnDevice: Bool {
         SFSpeechRecognizer(locale: Locale(identifier: locale))?.supportsOnDeviceRecognition ?? false
+    }
+
+    /// Whisper language code used by mlx_whisper.
+    var whisperCode: String {
+        switch self {
+        case .chinese: return "zh"
+        case .english: return "en"
+        case .japanese: return "ja"
+        case .korean: return "ko"
+        }
     }
 }
 
@@ -1253,7 +1274,140 @@ enum VideoCutEngine {
         CutSpeechLanguage.allCases.filter { speechAvailable(locale: $0.locale).ok }
     }
 
+    // MARK: - Whisper 本地语音转文字模型（mlx_whisper + mlx-community/whisper-large-v3-turbo）
+
+    static let whisperRepo = "mlx-community/whisper-large-v3-turbo"
+    static let whisperModelSizeMB = 1600
+
+    /// mlx_whisper 命令行（用户目录里的 ~/.whisper_venv 或 Homebrew 安装）。
+    static var whisperCLI: String? {
+        let home = NSHomeDirectory()
+        let candidates = [
+            home + "/.whisper_venv/bin/mlx_whisper",
+            "/opt/homebrew/bin/mlx_whisper",
+            "/usr/local/bin/mlx_whisper"
+        ]
+        return candidates.first { FileManager.default.isExecutableFile(atPath: $0) }
+    }
+
+    /// 已下载到本机的 Whisper 模型快照目录（含完整体重文件）。
+    static var whisperModelDir: String? {
+        let hub = NSHomeDirectory() + "/.cache/huggingface/hub/models--" + whisperRepo.replacingOccurrences(of: "/", with: "--") + "/snapshots"
+        guard let dirs = try? FileManager.default.contentsOfDirectory(atPath: hub) else { return nil }
+        for d in dirs {
+            let p = hub + "/" + d
+            for name in ["weights.safetensors", "model.safetensors"] {
+                let weights = p + "/" + name
+                // 模型文件是 HF 缓存里的符号链接，必须先解析再取大小（attributesOfItem 不跟随链接）
+                let resolved = URL(fileURLWithPath: weights).resolvingSymlinksInPath().path
+                if let attrs = try? FileManager.default.attributesOfItem(atPath: resolved),
+                   let size = (attrs[.size] as? NSNumber)?.int64Value, size > 200_000_000 {
+                    return p
+                }
+            }
+        }
+        return nil
+    }
+
+    /// 本机 Whisper 模型是否就绪（命令行 + 模型都在）。
+    static var whisperReady: Bool { whisperCLI != nil && whisperModelDir != nil }
+
+    static func whisperStatusText() -> String {
+        if let model = whisperModelDir {
+            let name = (model as NSString).lastPathComponent.prefix(8)
+            return "Whisper 本机模型（\(whisperRepo.split(separator: "/").last ?? "")）已就绪"
+        }
+        if whisperCLI != nil { return "已装 mlx_whisper，但还没下载 Whisper 模型（约 1.6 GB）" }
+        return "未安装 Whisper 模型，改用 Apple 语音识别"
+    }
+
+    private static func runWhisperProcess(_ executable: String, _ args: [String], job: SpeechJob) async -> (code: Int32, err: String) {
+        await withCheckedContinuation { (cont: CheckedContinuation<(code: Int32, err: String), Never>) in
+            let p = Process()
+            p.executableURL = URL(fileURLWithPath: executable)
+            p.arguments = args
+            var env = ProcessInfo.processInfo.environment
+            env["PYTHONIOENCODING"] = "utf-8"
+            env["HF_HUB_OFFLINE"] = "1"
+            p.environment = env
+            let errPipe = Pipe()
+            p.standardError = errPipe
+            p.standardOutput = FileHandle.nullDevice
+            do {
+                try p.run()
+                job.setProcess(p)
+                p.waitUntilExit()
+                let data = errPipe.fileHandleForReading.readDataToEndOfFile()
+                job.setProcess(nil)
+                let text = String(data: data, encoding: .utf8) ?? ""
+                cont.resume(returning: (p.terminationStatus, String(text.suffix(1200))))
+            } catch {
+                job.setProcess(nil)
+                cont.resume(returning: (-1, error.localizedDescription))
+            }
+        }
+    }
+
+    /// 用 Whisper 模型识别：每 5 分钟切一段（16 kHz 单声道 wav）逐段转写，合并成 SRT 条目。
+    private static func transcribeWhisper(url: URL, duration: Double, language: CutSpeechLanguage, job: SpeechJob, onProgress: @escaping (Double) -> Void) async -> Result<[CutSubtitleEntry], CutMessageError> {
+        guard let cli = whisperCLI, let model = whisperModelDir else {
+            return .failure(CutMessageError(message: "Whisper 模型还没准备好：需要 ~/.whisper_venv/bin/mlx_whisper 和 whisper-large-v3-turbo 模型"))
+        }
+        guard let ff = ffmpegPath else { return .failure(CutMessageError(message: "找不到 ffmpeg")) }
+        let total = max(duration, 1.0)
+        let chunkLen = 300.0
+        let chunkCount = max(1, Int(ceil(total / chunkLen)))
+        var entries: [CutSubtitleEntry] = []
+        let tmpDir = FileManager.default.temporaryDirectory.appendingPathComponent("shouban-whisper-\(UUID().uuidString)")
+        try? FileManager.default.createDirectory(at: tmpDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tmpDir) }
+        let code = language.whisperCode
+        for i in 0..<chunkCount {
+            if job.cancelled { return .failure(CutMessageError(message: "已停止")) }
+            let start = Double(i) * chunkLen
+            let len = min(chunkLen, total - start)
+            if len < 0.3 { break }
+            let wav = tmpDir.appendingPathComponent("chunk-\(i).wav")
+            let cut = runTool(ff, ["-v", "error", "-nostdin", "-y", "-ss", fmt2(start), "-t", fmt2(len),
+                                   "-i", url.path, "-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", wav.path], timeout: 120)
+            if cut.code != 0 || !FileManager.default.fileExists(atPath: wav.path) { continue }
+            let name = "part-\(i)"
+            let r = await runWhisperProcess(cli, [wav.path, "--model", model, "--language", code, "--task", "transcribe",
+                                                   "--output-format", "srt", "--output-dir", tmpDir.path, "--output-name", name], job: job)
+            if job.cancelled { return .failure(CutMessageError(message: "已停止")) }
+            if r.code != 0 && i == 0 {
+                return .failure(CutMessageError(message: "Whisper 识别失败：\(r.err.split(separator: "\n").suffix(2).joined(separator: " "))"))
+            }
+            let srtURL = tmpDir.appendingPathComponent("\(name).srt")
+            if let text = try? String(contentsOf: srtURL, encoding: .utf8) {
+                for e in parseSRT(text) {
+                    entries.append(CutSubtitleEntry(start: e.start + start, end: e.end + start, text: e.text))
+                }
+                try? FileManager.default.removeItem(at: srtURL)
+            }
+            onProgress(Double(i + 1) / Double(chunkCount))
+        }
+        if job.cancelled { return .failure(CutMessageError(message: "已停止")) }
+        if entries.isEmpty { return .failure(CutMessageError(message: "Whisper 没有识别到语音内容：视频可能没有音轨、人声太小，或「识别语言」和说话语言不一致")) }
+        var fixed: [CutSubtitleEntry] = []
+        for var e in entries {
+            e.start = max(0, e.start)
+            if let prev = fixed.last, e.start < prev.end { e.start = prev.end + 0.02 }
+            if duration > 0 { e.end = min(e.end, duration) }
+            if e.end <= e.start { e.end = e.start + 0.4 }
+            fixed.append(e)
+        }
+        return .success(fixed)
+    }
+
     static func transcribe(url: URL, duration: Double, locale: String, job: SpeechJob, onProgress: @escaping (Double) -> Void) async -> Result<[CutSubtitleEntry], CutMessageError> {
+        if whisperReady, let lang = CutSpeechLanguage.allCases.first(where: { $0.locale == locale }) {
+            return await transcribeWhisper(url: url, duration: duration, language: lang, job: job, onProgress: onProgress)
+        }
+        return await transcribeApple(url: url, duration: duration, locale: locale, job: job, onProgress: onProgress)
+    }
+
+    static func transcribeApple(url: URL, duration: Double, locale: String, job: SpeechJob, onProgress: @escaping (Double) -> Void) async -> Result<[CutSubtitleEntry], CutMessageError> {
         var status = SFSpeechRecognizer.authorizationStatus()
         if status == .notDetermined {
             status = await requestSpeechAuthorization()
@@ -1285,7 +1439,11 @@ enum VideoCutEngine {
             let res = await recognizeChunk(wav, recognizer: recognizer, job: job, onDevice: recognizer.supportsOnDeviceRecognition)
             if job.cancelled { return .failure(CutMessageError(message: "已停止")) }
             if let err = res.error {
-                if i == 0 { return .failure(CutMessageError(message: "识别失败：\(err)")) }
+                // 某一段没人说话（片头音乐、空镜、停顿）时 Apple 会报 "No speech detected"，
+                // 直接跳过继续下一段；否则整条视频会被第一段静音误判为失败。
+                let low = err.lowercased()
+                let silentChunk = low.contains("no speech")
+                if i == 0 && !silentChunk { return .failure(CutMessageError(message: speechErrorText(err))) }
                 continue
             }
             for e in res.entries {
@@ -1294,7 +1452,7 @@ enum VideoCutEngine {
             onProgress(Double(i + 1) / Double(chunkCount))
         }
         if job.cancelled { return .failure(CutMessageError(message: "已停止")) }
-        if entries.isEmpty { return .failure(CutMessageError(message: "没有识别到语音内容")) }
+        if entries.isEmpty { return .failure(CutMessageError(message: "没有识别到语音内容：视频可能没有音轨、人声太小，或「识别语言」和说话语言不一致")) }
         var fixed: [CutSubtitleEntry] = []
         for var e in entries {
             e.start = max(0, e.start)
@@ -1304,6 +1462,23 @@ enum VideoCutEngine {
             fixed.append(e)
         }
         return .success(fixed)
+    }
+
+    private static func speechErrorText(_ raw: String) -> String {
+        let low = raw.lowercased()
+        if low.contains("no speech") || low.contains("no speech detected") {
+            return "识别失败：没有识别到人声。请确认这个视频有声音、人声清楚，且「识别语言」和说话语言一致；纯音乐、音效、太小声或静音的视频识别不出来"
+        }
+        if raw == "识别超时" {
+            return "识别失败：Apple 语音识别超时没有返回，请再试一次或换一段较短的视频"
+        }
+        if low.contains("network") || low.contains("internet") || low.contains("connection") || low.contains("offline") {
+            return "识别失败：当前语言（日本語 / 한국어）走 Apple 在线识别，需要联网；请检查网络后重试"
+        }
+        if low.contains("kafassistanterror") || low.contains("siri") || low.contains("dictation") || low.contains("assistant") {
+            return "识别失败：本机离线听写资源不可用。可到 系统设置 → 键盘 → 听写 打开该语言，或改用中文 / English 识别（\(raw)）"
+        }
+        return "识别失败：\(raw)"
     }
 
     private static func recognizeChunk(_ wav: URL, recognizer: SFSpeechRecognizer, job: SpeechJob, onDevice: Bool) async -> (entries: [CutSubtitleEntry], error: String?) {

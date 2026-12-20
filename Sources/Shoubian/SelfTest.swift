@@ -293,6 +293,36 @@ enum SelfTest {
         return 0
     }
 
+    static func cutASRCLI(input: String, language: String) -> Int32 {
+        let url = URL(fileURLWithPath: input)
+        guard let info = VideoCutEngine.probe(url) else { print("CUT ASR FAIL probe"); return 1 }
+        guard let lang = CutSpeechLanguage.allCases.first(where: { $0.rawValue == language }) else {
+            print("CUT ASR FAIL lang=\(language)")
+            return 1
+        }
+        let sem = DispatchSemaphore(value: 0)
+        final class Box { var result: Result<[CutSubtitleEntry], CutMessageError>? }
+        let box = Box()
+        let t0 = Date()
+        let engine = VideoCutEngine.whisperReady ? "whisper" : "apple"
+        Task.detached {
+            box.result = await VideoCutEngine.transcribe(url: url, duration: info.duration, locale: lang.locale, job: SpeechJob()) { p in
+                FileHandle.standardError.write("CUT ASR \(Int(p * 100))%\n".data(using: .utf8)!)
+            }
+            sem.signal()
+        }
+        _ = sem.wait(timeout: .now() + 600)
+        guard let result = box.result else { print("CUT ASR FAIL timeout"); return 1 }
+        switch result {
+        case .success(let out):
+            print("CUT ASR OK engine=\(engine) lang=\(lang.rawValue) entries=\(out.count) sec=\(Int(Date().timeIntervalSince(t0))) first=\(out.first?.text ?? "")")
+            return 0
+        case .failure(let err):
+            print("CUT ASR FAIL \(err.message)")
+            return 1
+        }
+    }
+
     static func cutTranslateCLI(input: String, output: String, targetName: String) -> Int32 {
         guard let text = try? String(contentsOfFile: input, encoding: .utf8) else { print("CUT TRANSLATE FAIL read"); return 1 }
         let entries = VideoCutEngine.parseSRT(text)

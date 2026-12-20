@@ -260,14 +260,14 @@ struct VideoCutView: View {
             HStack(spacing: 8) {
                 Text("识别语言").font(.system(size: 11.5)).foregroundColor(Theme.sub)
                 ForEach(CutSpeechLanguage.allCases) { lang in
-                    let supported = VideoCutEngine.speechAvailable(locale: lang.locale).ok
+                    let supported = VideoCutEngine.whisperReady || VideoCutEngine.speechAvailable(locale: lang.locale).ok
                     smallPill(lang.rawValue, active: store.speechLanguage == lang) {
                         store.speechLanguage = lang
                     }
                     .opacity(supported ? 1 : 0.4)
                     .disabled(!supported)
                     .help(supported
-                          ? (lang.isOnDevice ? "识别加载视频里的\(lang.rawValue)语音（本机离线）" : "识别加载视频里的\(lang.rawValue)语音（Apple 在线识别，需联网）")
+                          ? (VideoCutEngine.whisperReady ? "用本机 Whisper 模型识别加载视频里的\(lang.rawValue)语音（不上传）" : (lang.isOnDevice ? "识别加载视频里的\(lang.rawValue)语音（本机离线）" : "识别加载视频里的\(lang.rawValue)语音（Apple 在线识别，需联网）"))
                           : "当前系统不支持该语言的语音识别")
                 }
                 Spacer()
@@ -275,6 +275,10 @@ struct VideoCutView: View {
                     .font(.system(size: 10.5))
                     .foregroundColor(Theme.faint)
             }
+            Text(VideoCutEngine.whisperStatusText())
+                .font(.system(size: 10))
+                .foregroundColor(VideoCutEngine.whisperReady ? Theme.faint : Color(hex: 0xC08A00))
+                .fixedSize(horizontal: false, vertical: true)
 
             // 翻译为
             HStack(spacing: 8) {
@@ -318,7 +322,7 @@ struct VideoCutView: View {
                 Spacer()
                 Text("白字黑边 · 底部居中").font(.system(size: 10.5)).foregroundColor(Theme.faint)
             }
-            Text("「视频转字幕」读取当前加载的视频（只识别第一条）：中文 / English 本机离线识别，日本語 / 한국어 走 Apple 在线识别（需联网），首次使用需在系统弹窗允许「语音识别」；「翻译字幕」联网翻译为中文 / English / 日本語 / 한국어，失败会保留原字幕。")
+            Text("「视频转字幕」读取当前加载的视频（只识别第一条）：优先用本机 Whisper 模型（mlx_whisper，长视频也没问题），模型不可用时退回 Apple 语音识别（中文 / English 离线，日本語 / 한국어 需联网）；「翻译字幕」联网翻译为中文 / English / 日本語 / 한국어，失败会保留原字幕。")
                 .font(.system(size: 10.5))
                 .foregroundColor(Color(hex: 0x9A9AA0))
                 .fixedSize(horizontal: false, vertical: true)
@@ -955,7 +959,7 @@ struct VideoCutView: View {
         case .montage:
             return "读取文件夹里的视频，按目标时长自动截取片段拼接成片；乱序会随机挑选起点，静音导出会去掉原声。输出 30 fps、H.264 + AAC。"
         case .subtitle:
-            return "两种用法：点「视频转字幕」读取当前加载的视频（不是麦克风）——识别语言可选中文 / English / 日本語 / 한국어（中/英本机离线，日/韩走 Apple 在线识别），选「翻译为」时自动接着翻译成中文 / English / 日本語 / 한국어；也可以导入或粘贴自己的 SRT，点「翻译字幕」翻译后再点「烧录字幕」压进画面，生成 原名_字幕.mp4。"
+            return "两种用法：点「视频转字幕」读取当前加载的视频（不是麦克风）——优先用本机 Whisper 大模型（mlx_whisper，中文 / English / 日本語 / 한국어，带标点；长视频按 5 分钟分段识别）转成 SRT，没装模型时才用 Apple 语音识别；识别语言可选中文 / English / 日本語 / 한국어，选「翻译为」时自动接着翻译成中文 / English / 日本語 / 한국어；也可以导入或粘贴自己的 SRT，点「翻译字幕」翻译后再点「烧录字幕」压进画面，生成 原名_字幕.mp4。"
         case .watermark:
             return "给整条视频叠加文字或图片水印：位置可选四角或居中，可调字号 / 大小、颜色、不透明度；文字自动加描边，图片建议透明底 PNG。生成 原名_水印.mp4，原文件不动。"
         case .convert:
