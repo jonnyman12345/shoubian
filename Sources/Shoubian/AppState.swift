@@ -180,7 +180,7 @@ final class AppState: ObservableObject {
     let currency = CurrencyStore()
 
     var version: String {
-        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.11.0"
+        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.12.0"
     }
 
     func addRecent(path: String, name: String, tool: String, detail: String) {

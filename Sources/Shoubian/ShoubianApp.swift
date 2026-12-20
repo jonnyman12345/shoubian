@@ -152,6 +152,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 NotificationCenter.default.post(name: .shoubianCutReviewRun, object: u)
             }
         }
+        if let i = args.firstIndex(of: "--cut-module"), i + 2 < args.count {
+            var info: [String: String] = ["module": args[i + 1], "path": args[i + 2]]
+            if args.contains("--cut-auto-run") { info["run"] = "1" }
+            if args.contains("--cut-asr-run") { info["asr"] = "1" }
+            if args.contains("--cut-sample-srt") { info["sample"] = "1" }
+            if args.contains("--cut-sample-image") { info["sampleImage"] = "1" }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) {
+                NotificationCenter.default.post(name: .shoubianCutModule, object: info)
+            }
+        }
+        if let i = args.firstIndex(of: "--cut-subtitle"), i + 3 < args.count {
+            let size = (i + 4 < args.count && !args[i + 4].hasPrefix("-")) ? args[i + 4] : "中"
+            let code = SelfTest.cutSubtitleCLI(input: args[i + 1], srt: args[i + 2], output: args[i + 3], sizeName: size)
+            exit(code)
+        }
+        if let i = args.firstIndex(of: "--cut-watermark"), i + 3 < args.count {
+            let pos = (i + 4 < args.count && !args[i + 4].hasPrefix("-")) ? args[i + 4] : "右下"
+            let light = (i + 5 < args.count && !args[i + 5].hasPrefix("-")) ? args[i + 5] : "白"
+            let code = SelfTest.cutWatermarkCLI(input: args[i + 1], output: args[i + 2], text: args[i + 3], position: pos, light: light == "白")
+            exit(code)
+        }
+        if let i = args.firstIndex(of: "--cut-watermark-image"), i + 3 < args.count {
+            let pos = (i + 4 < args.count && !args[i + 4].hasPrefix("-")) ? args[i + 4] : "右下"
+            let code = SelfTest.cutWatermarkImageCLI(input: args[i + 1], image: args[i + 2], output: args[i + 3], position: pos)
+            exit(code)
+        }
         if let i = args.firstIndex(of: "--cut-open"), i + 1 < args.count {
             let u = args[i + 1]
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) {
@@ -202,6 +228,7 @@ extension Notification.Name {
     static let shoubianCutOpen = Notification.Name("shoubian.cutOpen")
     static let shoubianCutRun = Notification.Name("shoubian.cutRun")
     static let shoubianCutReviewRun = Notification.Name("shoubian.cutReviewRun")
+    static let shoubianCutModule = Notification.Name("shoubian.cutModule")
 }
 
 struct WindowConfigurator: NSViewRepresentable {

@@ -38,7 +38,7 @@ struct VideoCutView: View {
     private var topbar: some View {
         HStack(spacing: 10) {
             Text("视频快剪").font(.system(size: 19, weight: .semibold))
-            Text("去停顿 · 分割 · 混剪 · 转换 · 审片 —— 本地处理，素材不上传")
+            Text("去停顿 · 分割 · 混剪 · 字幕 · 水印 · 转换 · 审片 —— 本地处理，素材不上传")
                 .font(.system(size: 12))
                 .foregroundColor(Theme.sub)
                 .lineLimit(1)
@@ -84,11 +84,10 @@ struct VideoCutView: View {
                     store.selectModule(m)
                 } label: {
                     HStack(spacing: 5) {
-                        Image(systemName: m.icon).font(.system(size: 11.5, weight: .medium))
                         Text(m.rawValue).font(.system(size: 12.5, weight: active ? .semibold : .regular))
                     }
                     .foregroundColor(active ? .white : Color(hex: 0x3A3A3E))
-                    .padding(.horizontal, 11)
+                    .padding(.horizontal, 10)
                     .frame(height: 30)
                     .background(
                         active
@@ -216,9 +215,181 @@ struct VideoCutView: View {
         case .filter: filterOptions
         case .split: splitOptions
         case .montage: montageOptions
+        case .subtitle: subtitleOptions
+        case .watermark: watermarkOptions
         case .convert: convertOptions
         case .review: reviewOptions
         }
+    }
+
+    private var subtitleOptions: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Text("字幕内容（SRT）").font(.system(size: 12, weight: .semibold))
+                if store.isTranscribing {
+                    ProgressView().controlSize(.mini)
+                    Text("识别中 \(Int(store.transcribeProgress * 100))%")
+                        .font(.system(size: 11)).foregroundColor(Theme.faint)
+                } else if store.subtitleEntriesCount > 0 {
+                    Text("\(store.subtitleEntriesCount) 条").font(.system(size: 11)).foregroundColor(Theme.green)
+                }
+                Spacer()
+                Button {
+                    store.startTranscribe()
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "waveform").font(.system(size: 11))
+                        Text("识别语音").font(.system(size: 11.5, weight: .medium))
+                    }
+                }
+                .buttonStyle(GhostButtonStyle(height: 28, horizontal: 10, fontSize: 11.5))
+                .disabled(store.items.isEmpty || store.isWorking)
+                .help("用本机语音识别把第一条视频的声音转成 SRT 字幕")
+
+                Button("导入 SRT…") { chooseSRT() }
+                    .buttonStyle(GhostButtonStyle(height: 28, horizontal: 10, fontSize: 11.5))
+                    .disabled(store.isWorking)
+                if !store.subtitleSRT.isEmpty {
+                    Button("清空") { store.subtitleSRT = "" }
+                        .buttonStyle(PlainLinkButtonStyle(fontSize: 11.5))
+                        .disabled(store.isWorking)
+                }
+            }
+            TextEditor(text: $store.subtitleSRT)
+                .font(.system(size: 11, design: .monospaced))
+                .scrollContentBackground(.hidden)
+                .padding(8)
+                .frame(minHeight: 150, maxHeight: 190)
+                .background(Color(hex: 0xFAFAFB), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .stroke(Color(hex: 0xE6E6EA), lineWidth: 1)
+                )
+                .overlay(alignment: .topLeading) {
+                    if store.subtitleSRT.isEmpty {
+                        Text("点「识别语音」自动生成，或点「导入 SRT…」/ 直接粘贴 SRT：\n\n1\n00:00:00,500 --> 00:00:02,000\n这里写字幕内容")
+                            .font(.system(size: 11))
+                            .foregroundColor(Color(hex: 0xA0A0A6))
+                            .padding(.horizontal, 13)
+                            .padding(.vertical, 14)
+                            .allowsHitTesting(false)
+                    }
+                }
+            HStack(spacing: 8) {
+                Text("字号").font(.system(size: 11.5)).foregroundColor(Theme.sub)
+                ForEach(CutSubtitleSize.allCases) { s in
+                    smallPill(s.rawValue, active: store.subtitleSize == s) { store.subtitleSize = s }
+                }
+                Spacer()
+                Text("白字黑边 · 底部居中").font(.system(size: 10.5)).foregroundColor(Theme.faint)
+            }
+            Text("识别在本机完成（Apple 语音识别离线模式），首次使用需在系统弹窗里允许「语音识别」，只识别第一条视频；字幕会按字号压进画面。")
+                .font(.system(size: 10.5))
+                .foregroundColor(Color(hex: 0x9A9AA0))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(14)
+        .background(Color(hex: 0xFBFBFC), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Color(hex: 0xEAEAEE), lineWidth: 1))
+    }
+
+    private var watermarkOptions: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Text("水印类型").font(.system(size: 12, weight: .semibold))
+                ForEach(CutWatermarkKind.allCases) { k in
+                    smallPill(k.rawValue, active: store.wmKind == k) { store.wmKind = k }
+                }
+                Spacer()
+            }
+            HStack(spacing: 8) {
+                if store.wmKind == .text {
+                    Text("文字").font(.system(size: 11.5)).foregroundColor(Theme.sub)
+                    TextField("@手边", text: $store.wmText)
+                        .textFieldStyle(.plain)
+                        .font(.system(size: 12.5))
+                        .padding(.horizontal, 9)
+                        .frame(height: 30)
+                        .background(Color(hex: 0xF4F4F6), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).stroke(Color(hex: 0xE2E2E6), lineWidth: 1))
+                } else {
+                    Button(store.wmImage == nil ? "选择图片…" : "更换图片…") { chooseWatermarkImage() }
+                        .buttonStyle(GhostButtonStyle(height: 28, horizontal: 10, fontSize: 11.5))
+                    if let img = store.wmImage {
+                        Text(img.lastPathComponent)
+                            .font(.system(size: 11.5))
+                            .foregroundColor(Color(hex: 0x3D3D42))
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                    } else {
+                        Text("建议用透明底 PNG（logo / 头像）")
+                            .font(.system(size: 11)).foregroundColor(Theme.faint)
+                    }
+                    Spacer()
+                }
+            }
+            HStack(spacing: 8) {
+                Text(store.wmKind == .text ? "字号" : "大小").font(.system(size: 11.5)).foregroundColor(Theme.sub)
+                ForEach(CutWatermarkSize.allCases) { s in
+                    smallPill(s.rawValue, active: store.wmSize == s) { store.wmSize = s }
+                }
+                if store.wmKind == .text {
+                    Text("颜色").font(.system(size: 11.5)).foregroundColor(Theme.sub).padding(.leading, 4)
+                    smallPill("白色", active: store.wmLightText) { store.wmLightText = true }
+                    smallPill("黑色", active: !store.wmLightText) { store.wmLightText = false }
+                }
+                Spacer()
+            }
+            HStack(spacing: 8) {
+                Text("不透明度").font(.system(size: 11.5)).foregroundColor(Theme.sub)
+                Slider(value: $store.wmOpacity, in: 0.1...1.0)
+                    .frame(width: 130)
+                    .controlSize(.small)
+                Text("\(Int(store.wmOpacity * 100))%")
+                    .font(.system(size: 11.5)).monospacedDigit()
+                    .frame(width: 36, alignment: .leading)
+                Spacer()
+            }
+            HStack(spacing: 8) {
+                Text("位置").font(.system(size: 11.5)).foregroundColor(Theme.sub)
+                ForEach(CutWatermarkPosition.allCases) { p in
+                    smallPill(p.rawValue, active: store.wmPosition == p) { store.wmPosition = p }
+                }
+                Spacer()
+            }
+            if store.wmKind == .image {
+                HStack(spacing: 8) {
+                    Text("占画面宽度").font(.system(size: 11.5)).foregroundColor(Theme.sub)
+                    Slider(value: $store.wmImageScale, in: 0.08...0.6)
+                        .frame(width: 130)
+                        .controlSize(.small)
+                    Text("\(Int(store.wmImageScale * 100))%")
+                        .font(.system(size: 11.5)).monospacedDigit()
+                        .frame(width: 36, alignment: .leading)
+                    Spacer()
+                }
+            }
+            Text("水印压在整条视频上；文字水印自动加描边，深浅画面都能看清。原视频不动，成品另存为 原名_水印.mp4。")
+                .font(.system(size: 10.5))
+                .foregroundColor(Color(hex: 0x9A9AA0))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(14)
+        .background(Color(hex: 0xFBFBFC), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Color(hex: 0xEAEAEE), lineWidth: 1))
+    }
+
+    private func smallPill(_ title: String, active: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 11.5, weight: active ? .semibold : .regular))
+                .foregroundColor(active ? .white : Color(hex: 0x3A3A3E))
+                .padding(.horizontal, 10)
+                .frame(height: 26)
+                .background(active ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(Color(hex: 0xF3F3F5)), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).stroke(active ? Color.clear : Color(hex: 0xE1E1E5), lineWidth: 1))
+        }
+        .buttonStyle(.plain)
     }
 
     private var filterOptions: some View {
@@ -649,6 +820,13 @@ struct VideoCutView: View {
             return !store.items.isEmpty
         case .montage:
             return store.montageFolder != nil
+        case .subtitle:
+            return !store.items.isEmpty && store.subtitleEntriesCount > 0 && !store.isWorking
+        case .watermark:
+            let hasContent = store.wmKind == .text
+                ? !store.wmText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                : store.wmImage != nil
+            return !store.items.isEmpty && hasContent
         }
     }
 
@@ -711,7 +889,7 @@ struct VideoCutView: View {
                     Text("这些视频工序会陆续加入：")
                         .font(.system(size: 10.5))
                         .foregroundColor(Theme.faint)
-                    ForEach(["字幕（本地语音识别）", "水印（文字 / logo）", "加壳（手机外框）", "运镜（3D 推镜）", "整理（素材归类改名）", "觅音（降噪 / 人声分离）", "机位（多机位对齐）", "补录 / 去口误"], id: \.self) { item in
+                    ForEach(["加壳（手机外框）", "运镜（3D 推镜）", "整理（素材归类改名）", "觅音（降噪 / 人声分离）", "机位（多机位对齐）", "补录 / 去口误"], id: \.self) { item in
                         HStack(spacing: 6) {
                             Text("·").foregroundColor(Color(hex: 0xC0C0C6))
                             Text(item).font(.system(size: 11)).foregroundColor(Color(hex: 0x6E6E73))
@@ -741,6 +919,10 @@ struct VideoCutView: View {
             return "按固定时长或镜头切换点切成多段，适合把长素材分给不同段落；每段重新编码成 H.264 MP4，方便直接拖进剪辑软件。"
         case .montage:
             return "读取文件夹里的视频，按目标时长自动截取片段拼接成片；乱序会随机挑选起点，静音导出会去掉原声。输出 30 fps、H.264 + AAC。"
+        case .subtitle:
+            return "两种用法：点「识别语音」用 Apple 离线语音识别把第一条视频的声音转成 SRT（中文，首次需允许语音识别）；也可以导入或粘贴自己的 SRT，改好后点「烧录字幕」，按字号把字幕压进画面，生成 原名_字幕.mp4。"
+        case .watermark:
+            return "给整条视频叠加文字或图片水印：位置可选四角或居中，可调字号 / 大小、颜色、不透明度；文字自动加描边，图片建议透明底 PNG。生成 原名_水印.mp4，原文件不动。"
         case .convert:
             return "把视频转成兼容性最好的 H.264 MP4，或只把声音提取成 M4A / MP3；不改变原文件。"
         case .review:
@@ -772,6 +954,35 @@ struct VideoCutView: View {
         p.prompt = "选择"
         if p.runModal() == .OK, let u = p.url {
             store.setMontageFolder(u)
+        }
+    }
+
+    private func chooseSRT() {
+        let p = NSOpenPanel()
+        p.allowedContentTypes = [UTType(filenameExtension: "srt") ?? .plainText, .plainText]
+        p.allowsOtherFileTypes = true
+        p.allowsMultipleSelection = false
+        p.title = "选择 SRT 字幕文件"
+        p.prompt = "导入"
+        let resp = p.runModal()
+        if resp == .OK, let u = p.url {
+            if let text = try? String(contentsOf: u, encoding: .utf8) {
+                store.subtitleSRT = text
+            } else {
+                store.errorMessage = "读取字幕文件失败：\(u.lastPathComponent)（请确认是 UTF-8 文本）"
+            }
+        }
+    }
+
+    private func chooseWatermarkImage() {
+        let p = NSOpenPanel()
+        p.allowedContentTypes = [.image]
+        p.allowsOtherFileTypes = true
+        p.allowsMultipleSelection = false
+        p.title = "选择水印图片"
+        p.prompt = "选择"
+        if p.runModal() == .OK, let u = p.url {
+            store.wmImage = u
         }
     }
 }

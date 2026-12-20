@@ -6,6 +6,8 @@ enum CutModule: String, CaseIterable, Identifiable {
     case filter = "去停顿"
     case split = "分割"
     case montage = "混剪"
+    case subtitle = "字幕"
+    case watermark = "水印"
     case convert = "转换"
     case review = "审片"
 
@@ -16,6 +18,8 @@ enum CutModule: String, CaseIterable, Identifiable {
         case .filter: return "speaker.slash"
         case .split: return "square.split.2x1"
         case .montage: return "square.stack.3d.up"
+        case .subtitle: return "captions.bubble"
+        case .watermark: return "seal"
         case .convert: return "arrow.left.arrow.right"
         case .review: return "checkmark.shield"
         }
@@ -26,6 +30,8 @@ enum CutModule: String, CaseIterable, Identifiable {
         case .filter: return "剪掉口播里的停顿，三档可选"
         case .split: return "按镜头或时长切成一段段"
         case .montage: return "素材文件夹拼成指定时长成片"
+        case .subtitle: return "语音识别生成字幕，或导入 SRT 烧进画面"
+        case .watermark: return "给视频加文字或图片水印"
         case .convert: return "转成 MP4，或提取音频"
         case .review: return "发之前查声音、黑屏、画质和拍摄地点"
         }
@@ -36,6 +42,8 @@ enum CutModule: String, CaseIterable, Identifiable {
         case .filter: return "开始去停顿"
         case .split: return "开始分割"
         case .montage: return "开始混剪"
+        case .subtitle: return "烧录字幕"
+        case .watermark: return "添加水印"
         case .convert: return "开始转换"
         case .review: return "开始检查"
         }
@@ -72,6 +80,22 @@ final class VideoCutStore: ObservableObject {
 
     @Published var convertTarget: CutConvertTarget = .mp4
 
+    // 字幕
+    @Published var subtitleSRT = ""
+    @Published var subtitleSize: CutSubtitleSize = .medium
+    @Published var isTranscribing = false
+    @Published var transcribeProgress: Double = 0
+
+    // 水印
+    @Published var wmKind: CutWatermarkKind = .text
+    @Published var wmText = "@手边"
+    @Published var wmSize: CutWatermarkSize = .medium
+    @Published var wmOpacity: Double = 0.6
+    @Published var wmLightText = true
+    @Published var wmPosition: CutWatermarkPosition = .bottomRight
+    @Published var wmImage: URL?
+    @Published var wmImageScale: Double = 0.22
+
     @Published var reviewResults: [CutReviewResult] = []
 
     @Published var isWorking = false
@@ -84,7 +108,12 @@ final class VideoCutStore: ObservableObject {
 
     let hasFFmpeg: Bool = VideoCutEngine.hasFFmpeg
     private var token: CutCancelToken?
+    private var speechJob: SpeechJob?
     private var analyzedPaths: Set<String> = []
+
+    var subtitleEntriesCount: Int {
+        VideoCutEngine.parseSRT(subtitleSRT).count
+    }
 
     // MARK: module / items
 
@@ -220,12 +249,19 @@ final class VideoCutStore: ObservableObject {
         case .filter: startFilter()
         case .split: startSplit()
         case .montage: startMontage()
+        case .subtitle: startSubtitle()
+        case .watermark: startWatermark()
         case .convert: startConvert()
         case .review: startReview()
         }
     }
 
     func cancel() {
+        if isTranscribing {
+            speechJob?.cancel()
+            statusText = "正在停止…"
+            return
+        }
         token?.cancel()
         statusText = "正在停止…"
     }
@@ -541,6 +577,206 @@ final class VideoCutStore: ObservableObject {
                     if !cancelled { self.progress = 1 }
                     self.lastOutputURL = u
                     self.lastOutputDetail = "\(target.rawValue) · \(outs.count) 个"
+                    NSWorkspace.shared.activateFileViewerSelecting([u])
+                }
+            }
+        }
+    }
+
+    // MARK: subtitle
+
+    private func startSubtitle() {
+        guard !items.isEmpty else {
+            errorMessage = "请先把视频拖进来"
+            return
+        }
+        let entries = VideoCutEngine.parseSRT(subtitleSRT)
+        guard !entries.isEmpty else {
+            errorMessage = "字幕内容为空，或 SRT 格式无法解析（需要「序号 / 时间 --> 时间 / 文字」的 SRT 格式）"
+            return
+        }
+        let size = subtitleSize
+        let tok = beginWork("准备烧录字幕…")
+        let snapshot = items
+        let outDir = VideoCutEngine.outputBase
+        Task.detached(priority: .userInitiated) { [weak self] in
+            var outs: [URL] = []
+            var errs: [String] = []
+            let total = snapshot.reduce(0.0) { $0 + max(1.0, $1.info?.duration ?? 1) }
+            var done = 0.0
+            for (i, item) in snapshot.enumerated() {
+                if tok.isCancelled { break }
+                let info = item.info ?? VideoCutEngine.probe(item.url)
+                guard let info else { errs.append("\(item.name)：读不出文件信息"); continue }
+                guard info.hasVideo else { errs.append("\(item.name)：不是视频，无法烧录字幕"); continue }
+                let out = VideoCutEngine.uniqueURL(outDir, "\(VideoCutEngine.baseName(item.url))_字幕.mp4")
+                await MainActor.run { [weak self] in
+                    self?.statusText = "正在烧录字幕 \(i + 1)/\(snapshot.count)：\(item.name)"
+                }
+                let base = done
+                let r = VideoCutEngine.runBurnSubtitle(url: item.url, outURL: out, entries: entries, size: size,
+                                                       info: info, token: tok) { p in
+                    Task { @MainActor [weak self] in
+                        self?.setProgress((base + p * max(1, info.duration)) / max(total, 0.1))
+                    }
+                }
+                if r.ok {
+                    outs.append(out)
+                    done += max(1, info.duration)
+                } else if !r.cancelled {
+                    errs.append("\(item.name)：\(VideoCutEngine.shortError(r.log))")
+                }
+            }
+            let cancelled = tok.isCancelled
+            await MainActor.run { [weak self] in
+                guard let self else { return }
+                self.endWork()
+                self.results = outs
+                if cancelled {
+                    self.statusText = outs.isEmpty ? "已停止，未生成文件" : "已停止 · 已生成 \(outs.count) 个"
+                } else if !errs.isEmpty {
+                    self.statusText = "完成，\(errs.count) 个失败"
+                    self.errorMessage = errs.joined(separator: "\n")
+                } else {
+                    self.statusText = "完成 · 烧录 \(outs.count) 个字幕视频"
+                }
+                if let u = outs.first {
+                    if !cancelled { self.progress = 1 }
+                    self.lastOutputURL = u
+                    self.lastOutputDetail = "字幕 · \(entries.count) 条 · \(size.rawValue)"
+                    NSWorkspace.shared.activateFileViewerSelecting([u])
+                }
+            }
+        }
+    }
+
+    func startTranscribe() {
+        guard !isWorking else { return }
+        guard let item = items.first else {
+            errorMessage = "请先把要识别字幕的视频拖进来"
+            return
+        }
+        let avail = VideoCutEngine.speechAvailable()
+        guard avail.ok else {
+            errorMessage = avail.message
+            return
+        }
+        isWorking = true
+        isTranscribing = true
+        transcribeProgress = 0
+        progress = 0
+        statusText = "正在准备语音识别…"
+        errorMessage = nil
+        let job = SpeechJob()
+        speechJob = job
+        let duration = item.info?.duration ?? VideoCutEngine.probe(item.url)?.duration ?? 0
+        Task.detached(priority: .userInitiated) { [weak self] in
+            let result = await VideoCutEngine.transcribe(url: item.url, duration: duration, job: job) { p in
+                Task { @MainActor [weak self] in
+                    self?.transcribeProgress = p
+                    self?.progress = p
+                    self?.statusText = "正在识别语音… \(Int(p * 100))%"
+                }
+            }
+            await MainActor.run { [weak self] in
+                guard let self else { return }
+                self.isWorking = false
+                self.isTranscribing = false
+                self.speechJob = nil
+                switch result {
+                case .success(let entries):
+                    self.subtitleSRT = VideoCutEngine.buildSRT(entries)
+                    self.progress = 1
+                    self.transcribeProgress = 1
+                    self.statusText = "识别完成 · \(entries.count) 条字幕，可直接修改后烧录"
+                case .failure(let err):
+                    self.progress = 0
+                    if err.message == "已停止" {
+                        self.statusText = "已停止"
+                    } else {
+                        self.statusText = ""
+                        self.errorMessage = err.message
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: watermark
+
+    private func startWatermark() {
+        guard !items.isEmpty else {
+            errorMessage = "请先把视频拖进来"
+            return
+        }
+        var config = CutWatermarkConfig()
+        config.kind = wmKind
+        config.text = wmText
+        config.size = wmSize
+        config.opacity = wmOpacity
+        config.lightText = wmLightText
+        config.position = wmPosition
+        config.imageURL = wmImage
+        config.imageScale = wmImageScale
+        switch wmKind {
+        case .text:
+            guard !wmText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                errorMessage = "请填写水印文字"
+                return
+            }
+        case .image:
+            guard wmImage != nil else {
+                errorMessage = "请先选择水印图片（PNG 透明底效果最好）"
+                return
+            }
+        }
+        let tok = beginWork("准备添加水印…")
+        let snapshot = items
+        let outDir = VideoCutEngine.outputBase
+        Task.detached(priority: .userInitiated) { [weak self] in
+            var outs: [URL] = []
+            var errs: [String] = []
+            let total = snapshot.reduce(0.0) { $0 + max(1.0, $1.info?.duration ?? 1) }
+            var done = 0.0
+            for (i, item) in snapshot.enumerated() {
+                if tok.isCancelled { break }
+                let info = item.info ?? VideoCutEngine.probe(item.url)
+                guard let info else { errs.append("\(item.name)：读不出文件信息"); continue }
+                guard info.hasVideo else { errs.append("\(item.name)：不是视频，无法加水印"); continue }
+                let out = VideoCutEngine.uniqueURL(outDir, "\(VideoCutEngine.baseName(item.url))_水印.mp4")
+                await MainActor.run { [weak self] in
+                    self?.statusText = "正在加水印 \(i + 1)/\(snapshot.count)：\(item.name)"
+                }
+                let base = done
+                let r = VideoCutEngine.runWatermark(url: item.url, outURL: out, config: config, info: info, token: tok) { p in
+                    Task { @MainActor [weak self] in
+                        self?.setProgress((base + p * max(1, info.duration)) / max(total, 0.1))
+                    }
+                }
+                if r.ok {
+                    outs.append(out)
+                    done += max(1, info.duration)
+                } else if !r.cancelled {
+                    errs.append("\(item.name)：\(VideoCutEngine.shortError(r.log))")
+                }
+            }
+            let cancelled = tok.isCancelled
+            await MainActor.run { [weak self] in
+                guard let self else { return }
+                self.endWork()
+                self.results = outs
+                if cancelled {
+                    self.statusText = outs.isEmpty ? "已停止，未生成文件" : "已停止 · 已生成 \(outs.count) 个"
+                } else if !errs.isEmpty {
+                    self.statusText = "完成，\(errs.count) 个失败"
+                    self.errorMessage = errs.joined(separator: "\n")
+                } else {
+                    self.statusText = "完成 · 加水印 \(outs.count) 个视频"
+                }
+                if let u = outs.first {
+                    if !cancelled { self.progress = 1 }
+                    self.lastOutputURL = u
+                    self.lastOutputDetail = "水印 · \(config.position.rawValue) · \(config.kind.rawValue)"
                     NSWorkspace.shared.activateFileViewerSelecting([u])
                 }
             }

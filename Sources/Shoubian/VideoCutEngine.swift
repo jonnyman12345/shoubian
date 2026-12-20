@@ -1,5 +1,6 @@
 import Foundation
 import AppKit
+import Speech
 
 // MARK: - Models
 
@@ -138,11 +139,108 @@ final class CutCancelToken {
     }
 }
 
+final class SpeechJob {
+    private let lock = NSLock()
+    private var task: SFSpeechRecognitionTask?
+    private var cancelledFlag = false
+
+    var cancelled: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return cancelledFlag
+    }
+
+    func setTask(_ t: SFSpeechRecognitionTask?) {
+        lock.lock()
+        task = t
+        let c = cancelledFlag
+        lock.unlock()
+        if c { t?.cancel() }
+    }
+
+    func cancel() {
+        lock.lock()
+        cancelledFlag = true
+        let t = task
+        lock.unlock()
+        t?.cancel()
+    }
+}
+
+struct CutMessageError: Error {
+    let message: String
+}
+
 struct CutReviewIssue: Identifiable {
     let id = UUID()
     let level: String      // "注意" | "提示"
     let title: String
     let detail: String
+}
+
+// MARK: - Subtitle / watermark models
+
+struct CutSubtitleEntry: Equatable, Identifiable {
+    var id = UUID()
+    var start: Double
+    var end: Double
+    var text: String
+}
+
+enum CutSubtitleSize: String, CaseIterable, Identifiable {
+    case small = "小"
+    case medium = "中"
+    case large = "大"
+    var id: String { rawValue }
+
+    var factor: Double {
+        switch self {
+        case .small: return 0.045
+        case .medium: return 0.060
+        case .large: return 0.078
+        }
+    }
+}
+
+enum CutWatermarkKind: String, CaseIterable, Identifiable {
+    case text = "文字"
+    case image = "图片"
+    var id: String { rawValue }
+}
+
+enum CutWatermarkSize: String, CaseIterable, Identifiable {
+    case small = "小"
+    case medium = "中"
+    case large = "大"
+    var id: String { rawValue }
+
+    var factor: Double {
+        switch self {
+        case .small: return 0.040
+        case .medium: return 0.055
+        case .large: return 0.075
+        }
+    }
+}
+
+enum CutWatermarkPosition: String, CaseIterable, Identifiable {
+    case topLeft = "左上"
+    case topRight = "右上"
+    case center = "居中"
+    case bottomLeft = "左下"
+    case bottomRight = "右下"
+    var id: String { rawValue }
+}
+
+struct CutWatermarkConfig {
+    var kind: CutWatermarkKind = .text
+    var text: String = "@手边"
+    var size: CutWatermarkSize = .medium
+    var opacity: Double = 0.6
+    var lightText: Bool = true
+    var position: CutWatermarkPosition = .bottomRight
+    var imageURL: URL?
+    var imageScale: Double = 0.22
 }
 
 struct CutReviewResult: Identifiable {
@@ -968,6 +1066,380 @@ enum VideoCutEngine {
         return runFFmpeg(args, total: duration, token: token, onProgress: onProgress)
     }
 
+    // MARK: subtitles (SRT / ASS / burn-in)
+
+    private static func fmt2(_ v: Double) -> String { String(format: "%.2f", v) }
+
+    static func srtTime(_ s: Double) -> String {
+        let ms = max(0, Int((s * 1000).rounded()))
+        let h = ms / 3_600_000
+        let m = (ms % 3_600_000) / 60_000
+        let sec = (ms % 60_000) / 1000
+        let milli = ms % 1000
+        return String(format: "%02d:%02d:%02d,%03d", h, m, sec, milli)
+    }
+
+    static func assTime(_ s: Double) -> String {
+        let cs = max(0, Int((s * 100).rounded()))
+        let h = cs / 360_000
+        let m = (cs % 360_000) / 6000
+        let sec = (cs % 6000) / 100
+        let c = cs % 100
+        return String(format: "%d:%02d:%02d.%02d", h, m, sec, c)
+    }
+
+    static func parseSRTTime(_ raw: String) -> Double? {
+        let cleaned = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: ",", with: ".")
+        let parts = cleaned.split(separator: ":").map { Double($0.trimmingCharacters(in: .whitespaces)) }
+        guard !parts.contains(where: { $0 == nil }) else { return nil }
+        let values = parts.compactMap { $0 }
+        if values.count == 3 { return values[0] * 3600 + values[1] * 60 + values[2] }
+        if values.count == 2 { return values[0] * 60 + values[1] }
+        return nil
+    }
+
+    /// Parse SRT text into timed entries. Tolerates BOM / CRLF / missing index lines.
+    static func parseSRT(_ raw: String) -> [CutSubtitleEntry] {
+        var text = raw.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
+        if text.hasPrefix("\u{FEFF}") { text.removeFirst() }
+        var entries: [CutSubtitleEntry] = []
+        let blocks = text.components(separatedBy: "\n\n")
+        for block in blocks {
+            let lines = block.split(separator: "\n", omittingEmptySubsequences: true).map(String.init)
+            guard lines.count >= 2 else { continue }
+            var timeIdx: Int?
+            for (i, line) in lines.prefix(2).enumerated() where line.contains("-->") {
+                timeIdx = i
+                break
+            }
+            guard let ti = timeIdx, ti + 1 < lines.count else { continue }
+            let parts = lines[ti].components(separatedBy: "-->")
+            guard parts.count == 2,
+                  let start = parseSRTTime(parts[0]),
+                  let end = parseSRTTime(parts[1]) else { continue }
+            let body = lines[(ti + 1)...].joined(separator: "\n")
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            if body.isEmpty { continue }
+            entries.append(CutSubtitleEntry(start: start, end: max(end, start + 0.2), text: body))
+        }
+        return entries.sorted { $0.start < $1.start }
+    }
+
+    static func buildSRT(_ entries: [CutSubtitleEntry]) -> String {
+        var out: [String] = []
+        for (i, e) in entries.enumerated() {
+            out.append("\(i + 1)\n\(srtTime(e.start)) --> \(srtTime(e.end))\n\(e.text)\n")
+        }
+        return out.joined(separator: "\n")
+    }
+
+    static func buildASS(entries: [CutSubtitleEntry], size: CutSubtitleSize, width: Int, height: Int) -> String {
+        let w = max(2, width), h = max(2, height)
+        let fontSize = max(14, Int(Double(h) * size.factor))
+        let marginV = max(10, Int(Double(h) * 0.055))
+        let outline = max(1.0, Double(h) * 0.0028)
+        let shadow = outline * 0.35
+        var lines: [String] = []
+        lines.append("[Script Info]")
+        lines.append("ScriptType: v4.00+")
+        lines.append("PlayResX: \(w)")
+        lines.append("PlayResY: \(h)")
+        lines.append("WrapStyle: 2")
+        lines.append("ScaledBorderAndShadow: yes")
+        lines.append("")
+        lines.append("[V4+ Styles]")
+        lines.append("Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding")
+        let marginH = max(20, Int(Double(w) * 0.04))
+        lines.append("Style: Default,Arial Unicode MS,\(fontSize),&H00FFFFFF,&H000000FF,&H00000000,&H7F000000,-1,0,0,0,100,100,0.5,0,1,\(String(format: "%.1f", outline)),\(String(format: "%.1f", shadow)),2,\(marginH),\(marginH),\(marginV),1")
+        lines.append("")
+        lines.append("[Events]")
+        lines.append("Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text")
+        for e in entries {
+            let body = e.text
+                .replacingOccurrences(of: "\\", with: "\\\\")
+                .replacingOccurrences(of: "{", with: "（")
+                .replacingOccurrences(of: "}", with: "）")
+                .replacingOccurrences(of: "\n", with: "\\N")
+            lines.append("Dialogue: 0,\(assTime(e.start)),\(assTime(e.end)),Default,,0,0,0,,\(body)")
+        }
+        return lines.joined(separator: "\n") + "\n"
+    }
+
+    static func runBurnSubtitle(url: URL, outURL: URL, entries: [CutSubtitleEntry], size: CutSubtitleSize,
+                                info: CutMediaInfo, token: CutCancelToken?, onProgress: ((Double) -> Void)? = nil) -> CutRunResult {
+        guard info.hasVideo else { return CutRunResult(code: -1, log: "字幕只能烧录到视频里", cancelled: false) }
+        guard !entries.isEmpty else { return CutRunResult(code: -1, log: "没有可用的字幕内容", cancelled: false) }
+        let ass = buildASS(entries: entries, size: size, width: info.width, height: info.height)
+        let assURL = FileManager.default.temporaryDirectory.appendingPathComponent("shouban-sub-\(UUID().uuidString).ass")
+        do {
+            try ass.write(to: assURL, atomically: true, encoding: .utf8)
+        } catch {
+            return CutRunResult(code: -1, log: "无法写入字幕样式文件：\(error.localizedDescription)", cancelled: false)
+        }
+        defer { try? FileManager.default.removeItem(at: assURL) }
+        let filter = "ass=\(assURL.path):fontsdir=/System/Library/Fonts/Supplemental"
+        let args: [String] = ["-i", url.path, "-map", "0:v:0", "-map", "0:a:0?", "-vf", filter,
+                              "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
+                              "-c:a", "copy", "-movflags", "+faststart", "-progress", "pipe:1", "-nostats", outURL.path]
+        return runFFmpeg(args, total: info.duration, token: token, onProgress: onProgress)
+    }
+
+    // MARK: speech to subtitles (on-device Apple Speech)
+
+    static var speechAuthorizationStatus: SFSpeechRecognizerAuthorizationStatus {
+        SFSpeechRecognizer.authorizationStatus()
+    }
+
+    /// Ask for speech permission (shows the system prompt the first time).
+    static func requestSpeechAuthorization() async -> SFSpeechRecognizerAuthorizationStatus {
+        await withCheckedContinuation { cont in
+            SFSpeechRecognizer.requestAuthorization { status in cont.resume(returning: status) }
+        }
+    }
+
+    static func speechAvailable() -> (ok: Bool, message: String) {
+        guard let r = SFSpeechRecognizer(locale: Locale(identifier: "zh-CN")) else {
+            return (false, "系统不支持中文语音识别")
+        }
+        if !r.isAvailable { return (false, "语音识别暂时不可用，请稍后再试") }
+        if !r.supportsOnDeviceRecognition { return (false, "当前系统不支持中文离线识别（需要 macOS 13 以上）") }
+        return (true, "")
+    }
+
+    static func transcribe(url: URL, duration: Double, job: SpeechJob, onProgress: @escaping (Double) -> Void) async -> Result<[CutSubtitleEntry], CutMessageError> {
+        var status = SFSpeechRecognizer.authorizationStatus()
+        if status == .notDetermined {
+            status = await requestSpeechAuthorization()
+        }
+        guard status == .authorized else {
+            return .failure(CutMessageError(message: "未获得语音识别权限：请到 系统设置 → 隐私与安全性 → 语音识别 里允许「手边」后重试。"))
+        }
+        guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "zh-CN")) else {
+            return .failure(CutMessageError(message: "系统不支持中文语音识别"))
+        }
+        guard recognizer.isAvailable else { return .failure(CutMessageError(message: "语音识别暂时不可用，请稍后再试")) }
+        guard recognizer.supportsOnDeviceRecognition else {
+            return .failure(CutMessageError(message: "当前系统不支持中文离线识别（需要 macOS 13 以上并已安装中文听写）"))
+        }
+        guard ffmpegPath != nil else { return .failure(CutMessageError(message: "找不到 ffmpeg")) }
+        let total = max(duration, 1.0)
+        let chunkLen = 40.0
+        let chunkCount = max(1, Int(ceil(total / chunkLen)))
+        var entries: [CutSubtitleEntry] = []
+        let tmpDir = FileManager.default.temporaryDirectory.appendingPathComponent("shouban-asr-\(UUID().uuidString)")
+        try? FileManager.default.createDirectory(at: tmpDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tmpDir) }
+        for i in 0..<chunkCount {
+            if job.cancelled { return .failure(CutMessageError(message: "已停止")) }
+            let start = Double(i) * chunkLen
+            let len = min(chunkLen, total - start)
+            if len < 0.3 { break }
+            let wav = tmpDir.appendingPathComponent("chunk-\(i).wav")
+            let r = runTool(ffmpegPath!, ["-v", "error", "-nostdin", "-ss", fmt2(start), "-t", fmt2(len),
+                                          "-i", url.path, "-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", wav.path], timeout: 120)
+            if r.code != 0 || !FileManager.default.fileExists(atPath: wav.path) { continue }
+            let res = await recognizeChunk(wav, recognizer: recognizer, job: job)
+            if job.cancelled { return .failure(CutMessageError(message: "已停止")) }
+            if let err = res.error {
+                if i == 0 { return .failure(CutMessageError(message: "识别失败：\(err)")) }
+                continue
+            }
+            for e in res.entries {
+                entries.append(CutSubtitleEntry(start: e.start + start, end: e.end + start, text: e.text))
+            }
+            onProgress(Double(i + 1) / Double(chunkCount))
+        }
+        if job.cancelled { return .failure(CutMessageError(message: "已停止")) }
+        if entries.isEmpty { return .failure(CutMessageError(message: "没有识别到语音内容")) }
+        var fixed: [CutSubtitleEntry] = []
+        for var e in entries {
+            e.start = max(0, e.start)
+            if let prev = fixed.last, e.start < prev.end { e.start = prev.end + 0.02 }
+            if duration > 0 { e.end = min(e.end, duration) }
+            if e.end <= e.start { e.end = e.start + 0.4 }
+            fixed.append(e)
+        }
+        return .success(fixed)
+    }
+
+    private static func recognizeChunk(_ wav: URL, recognizer: SFSpeechRecognizer, job: SpeechJob) async -> (entries: [CutSubtitleEntry], error: String?) {
+        await withCheckedContinuation { (cont: CheckedContinuation<(entries: [CutSubtitleEntry], error: String?), Never>) in
+            let lock = NSLock()
+            var done = false
+            func finish(_ value: (entries: [CutSubtitleEntry], error: String?)) {
+                lock.lock()
+                if done { lock.unlock(); return }
+                done = true
+                lock.unlock()
+                cont.resume(returning: value)
+            }
+            let req = SFSpeechURLRecognitionRequest(url: wav)
+            req.requiresOnDeviceRecognition = true
+            req.shouldReportPartialResults = false
+            req.taskHint = .dictation
+            let task = recognizer.recognitionTask(with: req) { result, error in
+                if let result, result.isFinal {
+                    finish((entriesFromSpeech(result), nil))
+                } else if let error {
+                    finish(([], error.localizedDescription))
+                }
+            }
+            job.setTask(task)
+            DispatchQueue.global().asyncAfter(deadline: .now() + 95) {
+                finish(([], "识别超时"))
+            }
+        }
+    }
+
+    private static func entriesFromSpeech(_ result: SFSpeechRecognitionResult) -> [CutSubtitleEntry] {
+        var out: [CutSubtitleEntry] = []
+        for seg in result.bestTranscription.segments {
+            let s = seg.substring.trimmingCharacters(in: .whitespacesAndNewlines)
+            if s.isEmpty { continue }
+            let start = max(0, seg.timestamp)
+            let end = max(start + 0.25, seg.timestamp + seg.duration)
+            if let last = out.last, start - last.end <= 0.9, (last.text.count + s.count) <= 18, end - last.start <= 6.0 {
+                var merged = last
+                if needsSpace(last.text.last, s.first) { merged.text += " " }
+                merged.text += s
+                merged.end = max(last.end, end)
+                out[out.count - 1] = merged
+            } else {
+                out.append(CutSubtitleEntry(start: start, end: end, text: s))
+            }
+        }
+        return out
+    }
+
+    private static func needsSpace(_ a: Character?, _ b: Character?) -> Bool {
+        guard let a, let b else { return false }
+        return a.isASCII && b.isASCII && (a.isLetter || a.isNumber) && (b.isLetter || b.isNumber)
+    }
+
+    // MARK: watermark
+
+    private static func ensureWatermarkFont() -> String? {
+        let target = FileManager.default.temporaryDirectory.appendingPathComponent("shouban-wm-font.ttf").path
+        if FileManager.default.fileExists(atPath: target) { return target }
+        let candidates = ["/System/Library/Fonts/Supplemental/Arial Unicode.ttf", "/Library/Fonts/Arial Unicode.ttf"]
+        for c in candidates where FileManager.default.fileExists(atPath: c) {
+            try? FileManager.default.createSymbolicLink(atPath: target, withDestinationPath: c)
+            if FileManager.default.fileExists(atPath: target) { return target }
+            try? FileManager.default.copyItem(atPath: c, toPath: target)
+            if FileManager.default.fileExists(atPath: target) { return target }
+        }
+        return nil
+    }
+
+    static func runWatermark(url: URL, outURL: URL, config: CutWatermarkConfig, info: CutMediaInfo,
+                             token: CutCancelToken?, onProgress: ((Double) -> Void)? = nil) -> CutRunResult {
+        guard info.hasVideo else { return CutRunResult(code: -1, log: "水印只能加到视频上", cancelled: false) }
+        let w = max(2, info.width), h = max(2, info.height)
+        let margin = Int(Double(min(w, h)) * 0.03)
+        var args: [String] = ["-i", url.path]
+        var baseArgs: [String] = ["-map", "0:a:0?"]
+        var cleanup: [URL] = []
+        defer { for u in cleanup { try? FileManager.default.removeItem(at: u) } }
+        switch config.kind {
+        case .text:
+            let text = config.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !text.isEmpty else { return CutRunResult(code: -1, log: "水印文字不能为空", cancelled: false) }
+            guard let font = ensureWatermarkFont() else {
+                return CutRunResult(code: -1, log: "找不到可用字体（Arial Unicode）", cancelled: false)
+            }
+            let textURL = FileManager.default.temporaryDirectory.appendingPathComponent("shouban-wm-\(UUID().uuidString).txt")
+            do {
+                try text.write(to: textURL, atomically: true, encoding: .utf8)
+            } catch {
+                return CutRunResult(code: -1, log: "无法写入水印文字：\(error.localizedDescription)", cancelled: false)
+            }
+            cleanup.append(textURL)
+            let fontSize = max(12, Int(Double(h) * config.size.factor))
+            let border = max(1, Int((Double(fontSize) * 0.055).rounded()))
+            let opacity = fmt2(min(1, max(0.05, config.opacity)))
+            let color = config.lightText ? "white@\(opacity)" : "black@\(opacity)"
+            let borderColor = config.lightText ? "black@0.45" : "white@0.55"
+            let pos: String
+            switch config.position {
+            case .topLeft: pos = "x=\(margin):y=\(margin)"
+            case .topRight: pos = "x=w-tw-\(margin):y=\(margin)"
+            case .center: pos = "x=(w-tw)/2:y=(h-th)/2"
+            case .bottomLeft: pos = "x=\(margin):y=h-th-\(margin)"
+            case .bottomRight: pos = "x=w-tw-\(margin):y=h-th-\(margin)"
+            }
+            let filter = "drawtext=fontfile=\(font):textfile=\(textURL.path):expansion=none:fontsize=\(fontSize):fontcolor=\(color):borderw=\(border):bordercolor=\(borderColor):\(pos)"
+            args += ["-map", "0:v:0"]
+            args += baseArgs
+            args += ["-vf", filter, "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", "-c:a", "copy"]
+        case .image:
+            guard let img = config.imageURL, FileManager.default.fileExists(atPath: img.path) else {
+                return CutRunResult(code: -1, log: "请先选择水印图片", cancelled: false)
+            }
+            let targetW = max(16, Int(Double(w) * min(0.8, max(0.05, config.imageScale))))
+            let opacity = fmt2(min(1, max(0.05, config.opacity)))
+            args += ["-i", img.path]
+            let pos: String
+            switch config.position {
+            case .topLeft: pos = "\(margin):\(margin)"
+            case .topRight: pos = "W-w-\(margin):\(margin)"
+            case .center: pos = "(W-w)/2:(H-h)/2"
+            case .bottomLeft: pos = "\(margin):H-h-\(margin)"
+            case .bottomRight: pos = "W-w-\(margin):H-h-\(margin)"
+            }
+            let filter = "[1:v]scale=\(targetW):-2,format=rgba,colorchannelmixer=aa=\(opacity)[wm];[0:v][wm]overlay=\(pos)[v]"
+            args += ["-filter_complex", filter, "-map", "[v]", "-map", "0:a:0?",
+                     "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", "-c:a", "copy"]
+        }
+        args += ["-movflags", "+faststart", "-progress", "pipe:1", "-nostats", outURL.path]
+        return runFFmpeg(args, total: info.duration, token: token, onProgress: onProgress)
+    }
+
+    /// Render a small transparent PNG logo used by `--cut-sample-image` UI checks.
+    static func makeSampleWatermarkImage() -> URL? {
+        let side: CGFloat = 240
+        let img = NSImage(size: NSSize(width: side, height: side))
+        img.lockFocus()
+        NSColor.clear.setFill()
+        NSRect(x: 0, y: 0, width: side, height: side).fill()
+        let path = NSBezierPath(roundedRect: NSRect(x: 12, y: 12, width: side - 24, height: side - 24), xRadius: 44, yRadius: 44)
+        NSColor(calibratedRed: 0.05, green: 0.40, blue: 0.92, alpha: 0.95).setFill()
+        path.fill()
+        let attrs: [NSAttributedString.Key: Any] = [
+            .font: NSFont.systemFont(ofSize: 66, weight: .bold),
+            .foregroundColor: NSColor.white
+        ]
+        let str = NSAttributedString(string: "手边", attributes: attrs)
+        let sz = str.size()
+        str.draw(at: NSPoint(x: (side - sz.width) / 2, y: (side - sz.height) / 2))
+        img.unlockFocus()
+        guard let tiff = img.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff),
+              let png = rep.representation(using: .png, properties: [:]) else { return nil }
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("shouban-wm-sample.png")
+        do {
+            try png.write(to: url)
+            return url
+        } catch {
+            return nil
+        }
+    }
+
+    // MARK: recut selftest helpers
+
+    static func subtitleSelftest() -> Bool {
+        let srt = "1\n00:00:00,500 --> 00:00:02,000\n你好，手边\n\n2\n00:00:02,500 --> 00:00:04,250\n第二句字幕\n换行测试\n"
+        let entries = parseSRT(srt)
+        let again = parseSRT(buildSRT(entries))
+        let ass = buildASS(entries: entries, size: .medium, width: 1920, height: 1080)
+        let ok = entries.count == 2 && abs(entries[0].start - 0.5) < 0.001 && abs(entries[0].end - 2.0) < 0.001
+            && entries[0].text == "你好，手边" && entries[1].text.contains("换行测试")
+            && again.count == 2 && again[1].text == entries[1].text
+            && ass.contains("PlayResY: 1080") && ass.contains("Fontsize") && ass.contains("你好，手边")
+            && ass.contains("\\N换行测试") && ass.contains("Dialogue: 0,0:00:00.50,0:00:02.00,Default")
+        print("SELFTEST videoCut srt entries=\(entries.count) roundtrip=\(again.count) ass_lines=\(ass.split(separator: "\n").filter { $0.hasPrefix("Dialogue:") }.count)")
+        return ok
+    }
+
     // MARK: selftest fixture
 
     static func selftest() -> Bool {
@@ -984,6 +1456,6 @@ enum VideoCutEngine {
             && a.speechDb > a.blankDb && cutClean && a.segments.count >= 3
             && steady.keptDuration > a.keptDuration
         print("SELFTEST videoCut speech=\(String(format: "%.0f", a.speechDb)) blank=\(String(format: "%.0f", a.blankDb)) kept=\(String(format: "%.2f", a.keptDuration)) steady=\(String(format: "%.2f", steady.keptDuration)) compact=\(String(format: "%.2f", compact.keptDuration)) segments=\(a.segments.count)")
-        return ok
+        return ok && subtitleSelftest()
     }
 }

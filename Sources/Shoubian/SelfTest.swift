@@ -238,6 +238,61 @@ enum SelfTest {
         return after.loudness != nil && abs((after.loudness ?? 0) + 16) < 3 ? 0 : 1
     }
 
+    static func cutSubtitleCLI(input: String, srt: String, output: String, sizeName: String) -> Int32 {
+        let url = URL(fileURLWithPath: input)
+        guard let info = VideoCutEngine.probe(url), info.hasVideo else { print("CUT SUBTITLE FAIL probe"); return 1 }
+        guard let text = try? String(contentsOf: URL(fileURLWithPath: srt), encoding: .utf8) else { print("CUT SUBTITLE FAIL read srt"); return 1 }
+        let entries = VideoCutEngine.parseSRT(text)
+        guard !entries.isEmpty else { print("CUT SUBTITLE FAIL empty srt"); return 1 }
+        let size = CutSubtitleSize.allCases.first { $0.rawValue == sizeName } ?? .medium
+        let out = URL(fileURLWithPath: output)
+        try? FileManager.default.createDirectory(at: out.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let r = VideoCutEngine.runBurnSubtitle(url: url, outURL: out, entries: entries, size: size, info: info, token: nil)
+        if !r.ok { print("CUT SUBTITLE FAIL \(VideoCutEngine.shortError(r.log))"); return 1 }
+        let bytes = (try? FileManager.default.attributesOfItem(atPath: out.path)[.size] as? Int64) ?? 0
+        print("CUT SUBTITLE OK entries=\(entries.count) size=\(size.rawValue) bytes=\(bytes) path=\(out.path)")
+        return 0
+    }
+
+    static func cutWatermarkCLI(input: String, output: String, text: String, position: String, light: Bool) -> Int32 {
+        let url = URL(fileURLWithPath: input)
+        guard let info = VideoCutEngine.probe(url), info.hasVideo else { print("CUT WM FAIL probe"); return 1 }
+        var cfg = CutWatermarkConfig()
+        cfg.kind = .text
+        cfg.text = text
+        cfg.lightText = light
+        cfg.position = CutWatermarkPosition.allCases.first { $0.rawValue == position } ?? .bottomRight
+        let out = URL(fileURLWithPath: output)
+        try? FileManager.default.createDirectory(at: out.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let r = VideoCutEngine.runWatermark(url: url, outURL: out, config: cfg, info: info, token: nil)
+        if !r.ok {
+            print("CUT WM FAIL \(VideoCutEngine.shortError(r.log))")
+            print("CUT WM LOG \(r.log.suffix(700))")
+            return 1
+        }
+        let bytes = (try? FileManager.default.attributesOfItem(atPath: out.path)[.size] as? Int64) ?? 0
+        print("CUT WM OK text=\(text) pos=\(cfg.position.rawValue) color=\(light ? "白" : "黑") bytes=\(bytes) path=\(out.path)")
+        return 0
+    }
+
+    static func cutWatermarkImageCLI(input: String, image: String, output: String, position: String) -> Int32 {
+        let url = URL(fileURLWithPath: input)
+        guard let info = VideoCutEngine.probe(url), info.hasVideo else { print("CUT WM IMG FAIL probe"); return 1 }
+        var cfg = CutWatermarkConfig()
+        cfg.kind = .image
+        cfg.imageURL = URL(fileURLWithPath: image)
+        cfg.position = CutWatermarkPosition.allCases.first { $0.rawValue == position } ?? .bottomRight
+        cfg.imageScale = 0.2
+        cfg.opacity = 0.85
+        let out = URL(fileURLWithPath: output)
+        try? FileManager.default.createDirectory(at: out.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let r = VideoCutEngine.runWatermark(url: url, outURL: out, config: cfg, info: info, token: nil)
+        if !r.ok { print("CUT WM IMG FAIL \(VideoCutEngine.shortError(r.log))"); return 1 }
+        let bytes = (try? FileManager.default.attributesOfItem(atPath: out.path)[.size] as? Int64) ?? 0
+        print("CUT WM IMG OK image=\(URL(fileURLWithPath: image).lastPathComponent) pos=\(cfg.position.rawValue) bytes=\(bytes) path=\(out.path)")
+        return 0
+    }
+
     static func cutReviewCLI(input: String) -> Int32 {
         let url = URL(fileURLWithPath: input)
         let r = VideoCutEngine.review(url: url)

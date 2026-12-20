@@ -130,6 +130,43 @@ struct ContentView: View {
                 app.tool = .videoCut
                 app.videoCut.loadDemo()
             }
+            .onReceive(NotificationCenter.default.publisher(for: .shoubianCutModule)) { note in
+                guard let info = note.object as? [String: String], let path = info["path"] else { return }
+                app.tool = .videoCut
+                app.videoCut.add(urls: [URL(fileURLWithPath: path)])
+                if let name = info["module"], let m = CutModule(rawValue: name) {
+                    app.videoCut.selectModule(m)
+                }
+                if info["sample"] == "1" {
+                    app.videoCut.subtitleSRT = """
+                    1
+                    00:00:00,400 --> 00:00:02,600
+                    大家好，这里是手边视频快剪
+
+                    2
+                    00:00:03,400 --> 00:00:06,600
+                    自动识别语音生成字幕，也可以导入 SRT
+
+                    3
+                    00:00:07,200 --> 00:00:10,200
+                    改好之后一键烧录进画面
+                    """
+                }
+                if info["sampleImage"] == "1", let img = VideoCutEngine.makeSampleWatermarkImage() {
+                    app.videoCut.wmImage = img
+                    app.videoCut.wmKind = .image
+                }
+                if info["run"] == "1" {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) {
+                        app.videoCut.start()
+                    }
+                }
+                if info["asr"] == "1" {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) {
+                        app.videoCut.startTranscribe()
+                    }
+                }
+            }
             .sheet(isPresented: $app.showAbout) {
                 AboutView().environmentObject(app)
             }
