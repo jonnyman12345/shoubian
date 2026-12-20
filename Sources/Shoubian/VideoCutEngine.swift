@@ -1348,6 +1348,25 @@ enum VideoCutEngine {
         }
     }
 
+    private static let whisperLogQueue = DispatchQueue(label: "shoubian.whisper.log")
+
+    static func whisperLog(_ line: String) {
+        whisperLogQueue.async {
+            let dir = NSHomeDirectory() + "/Library/Logs"
+            let path = dir + "/Shoubian-whisper.log"
+            let fmt = DateFormatter()
+            fmt.dateFormat = "yyyy-MM-dd HH:mm:ss"
+            let entry = "[\(fmt.string(from: Date()))] \(line)\n"
+            if let handle = FileHandle(forWritingAtPath: path) {
+                handle.seekToEndOfFile()
+                handle.write(entry.data(using: .utf8)!)
+                handle.closeFile()
+            } else {
+                try? entry.write(toFile: path, atomically: true, encoding: .utf8)
+            }
+        }
+    }
+
     /// 用 Whisper 模型识别：每 5 分钟切一段（16 kHz 单声道 wav）逐段转写，合并成 SRT 条目。
     private static func transcribeWhisper(url: URL, duration: Double, language: CutSpeechLanguage, job: SpeechJob, onProgress: @escaping (Double) -> Void) async -> Result<[CutSubtitleEntry], CutMessageError> {
         guard let cli = whisperCLI, let model = whisperModelDir else {
@@ -1362,6 +1381,11 @@ enum VideoCutEngine {
         try? FileManager.default.createDirectory(at: tmpDir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: tmpDir) }
         let code = language.whisperCode
+        var cutFailed = 0
+        var procFailed = 0
+        var emptySRT = 0
+        var lastError = ""
+        whisperLog("START url=\(url.path) duration=\(String(format: "%.1f", total)) lang=\(language.rawValue)/\(code) chunks=\(chunkCount) cli=\(cli) model=\(model)")
         for i in 0..<chunkCount {
             if job.cancelled { return .failure(CutMessageError(message: "已停止")) }
             let start = Double(i) * chunkLen
@@ -1370,25 +1394,44 @@ enum VideoCutEngine {
             let wav = tmpDir.appendingPathComponent("chunk-\(i).wav")
             let cut = runTool(ff, ["-v", "error", "-nostdin", "-y", "-ss", fmt2(start), "-t", fmt2(len),
                                    "-i", url.path, "-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", wav.path], timeout: 120)
-            if cut.code != 0 || !FileManager.default.fileExists(atPath: wav.path) { continue }
+            if cut.code != 0 || !FileManager.default.fileExists(atPath: wav.path) {
+                cutFailed += 1
+                lastError = "ffmpeg 切音频失败(code=\(cut.code)) \(cut.err.suffix(200))"
+                whisperLog("chunk \(i) CUT FAIL code=\(cut.code) err=\(cut.err.suffix(300))")
+                continue
+            }
             let name = "part-\(i)"
             let r = await runWhisperProcess(cli, [wav.path, "--model", model, "--language", code, "--task", "transcribe",
                                                    "--output-format", "srt", "--output-dir", tmpDir.path, "--output-name", name], job: job)
             if job.cancelled { return .failure(CutMessageError(message: "已停止")) }
-            if r.code != 0 && i == 0 {
-                return .failure(CutMessageError(message: "Whisper 识别失败：\(r.err.split(separator: "\n").suffix(2).joined(separator: " "))"))
-            }
             let srtURL = tmpDir.appendingPathComponent("\(name).srt")
+            let exists = FileManager.default.fileExists(atPath: srtURL.path)
+            var chunkEntries = 0
             if let text = try? String(contentsOf: srtURL, encoding: .utf8) {
-                for e in parseSRT(text) {
+                let parsed = parseSRT(text)
+                for e in parsed {
                     entries.append(CutSubtitleEntry(start: e.start + start, end: e.end + start, text: e.text))
                 }
+                chunkEntries = parsed.count
                 try? FileManager.default.removeItem(at: srtURL)
+            }
+            if chunkEntries == 0 { emptySRT += 1 }
+            if r.code != 0 {
+                procFailed += 1
+                lastError = "Whisper 退出码 \(r.code)：\(r.err.suffix(200))"
+            }
+            whisperLog("chunk \(i) start=\(Int(start)) whisperCode=\(r.code) srt=\(exists) entries=\(chunkEntries) err=\(r.err.suffix(250))")
+            if r.code != 0 && entries.isEmpty && procFailed == i + 1 {
+                return .failure(CutMessageError(message: "Whisper 识别失败：\(r.err.split(separator: "\n").suffix(2).joined(separator: " "))"))
             }
             onProgress(Double(i + 1) / Double(chunkCount))
         }
         if job.cancelled { return .failure(CutMessageError(message: "已停止")) }
-        if entries.isEmpty { return .failure(CutMessageError(message: "Whisper 没有识别到语音内容：视频可能没有音轨、人声太小，或「识别语言」和说话语言不一致")) }
+        if entries.isEmpty {
+            whisperLog("EMPTY chunks=\(chunkCount) cutFailed=\(cutFailed) procFailed=\(procFailed) emptySRT=\(emptySRT) lastError=\(lastError)")
+            let detail = "（\(chunkCount) 段：无音轨/切音频失败 \(cutFailed) 段，Whisper 出错 \(procFailed) 段，空字幕 \(emptySRT) 段）"
+            return .failure(CutMessageError(message: "Whisper 没有识别到语音内容：视频可能没有音轨、人声太小，或「识别语言」和说话语言不一致 \(detail)\(lastError.isEmpty ? "" : "；最后错误：\(lastError)")"))
+        }
         var fixed: [CutSubtitleEntry] = []
         for var e in entries {
             e.start = max(0, e.start)
