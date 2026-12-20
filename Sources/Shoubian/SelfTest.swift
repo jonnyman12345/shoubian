@@ -293,6 +293,40 @@ enum SelfTest {
         return 0
     }
 
+    static func cutTranslateCLI(input: String, output: String, targetName: String) -> Int32 {
+        guard let text = try? String(contentsOfFile: input, encoding: .utf8) else { print("CUT TRANSLATE FAIL read"); return 1 }
+        let entries = VideoCutEngine.parseSRT(text)
+        guard !entries.isEmpty else { print("CUT TRANSLATE FAIL parse"); return 1 }
+        guard let target = CutTranslateTarget.allCases.first(where: { $0.rawValue == targetName }), target != .none else {
+            print("CUT TRANSLATE FAIL target=\(targetName)")
+            return 1
+        }
+        let sem = DispatchSemaphore(value: 0)
+        final class Box { var result: Result<[CutSubtitleEntry], CutMessageError>? }
+        let box = Box()
+        Task.detached {
+            box.result = await VideoCutEngine.translate(entries: entries, to: target, job: nil)
+            sem.signal()
+        }
+        _ = sem.wait(timeout: .now() + 120)
+        guard let result = box.result else { print("CUT TRANSLATE FAIL timeout"); return 1 }
+        switch result {
+        case .success(let out):
+            let srt = VideoCutEngine.buildSRT(out)
+            let url = URL(fileURLWithPath: output)
+            try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            do { try srt.write(to: url, atomically: true, encoding: .utf8) } catch {
+                print("CUT TRANSLATE FAIL write \(error.localizedDescription)")
+                return 1
+            }
+            print("CUT TRANSLATE OK target=\(target.rawValue) entries=\(out.count) first=\(out.first?.text ?? "") path=\(output)")
+            return 0
+        case .failure(let err):
+            print("CUT TRANSLATE FAIL \(err.message)")
+            return 1
+        }
+    }
+
     static func cutReviewCLI(input: String) -> Int32 {
         let url = URL(fileURLWithPath: input)
         let r = VideoCutEngine.review(url: url)

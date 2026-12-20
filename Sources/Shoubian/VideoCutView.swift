@@ -238,13 +238,13 @@ struct VideoCutView: View {
                     store.startTranscribe()
                 } label: {
                     HStack(spacing: 4) {
-                        Image(systemName: "waveform").font(.system(size: 11))
-                        Text("识别语音").font(.system(size: 11.5, weight: .medium))
+                        Image(systemName: "captions.bubble").font(.system(size: 11))
+                        Text("视频转字幕").font(.system(size: 11.5, weight: .medium))
                     }
                 }
                 .buttonStyle(GhostButtonStyle(height: 28, horizontal: 10, fontSize: 11.5))
                 .disabled(store.items.isEmpty || store.isWorking)
-                .help("用本机语音识别把第一条视频的声音转成 SRT 字幕")
+                .help("读取当前加载的视频（只识别第一条），用本机语音识别转成 SRT，不是麦克风")
 
                 Button("导入 SRT…") { chooseSRT() }
                     .buttonStyle(GhostButtonStyle(height: 28, horizontal: 10, fontSize: 11.5))
@@ -254,6 +254,41 @@ struct VideoCutView: View {
                         .buttonStyle(PlainLinkButtonStyle(fontSize: 11.5))
                         .disabled(store.isWorking)
                 }
+            }
+
+            // 识别语言
+            HStack(spacing: 8) {
+                Text("识别语言").font(.system(size: 11.5)).foregroundColor(Theme.sub)
+                ForEach(CutSpeechLanguage.allCases) { lang in
+                    let supported = VideoCutEngine.speechAvailable(locale: lang.locale).ok
+                    smallPill(lang.rawValue, active: store.speechLanguage == lang) {
+                        store.speechLanguage = lang
+                    }
+                    .opacity(supported ? 1 : 0.4)
+                    .disabled(!supported)
+                    .help(supported
+                          ? (lang.isOnDevice ? "识别加载视频里的\(lang.rawValue)语音（本机离线）" : "识别加载视频里的\(lang.rawValue)语音（Apple 在线识别，需联网）")
+                          : "当前系统不支持该语言的语音识别")
+                }
+                Spacer()
+                Text("读取加载视频的声音，不是麦克风")
+                    .font(.system(size: 10.5))
+                    .foregroundColor(Theme.faint)
+            }
+
+            // 翻译为
+            HStack(spacing: 8) {
+                Text("翻译为").font(.system(size: 11.5)).foregroundColor(Theme.sub)
+                ForEach(CutTranslateTarget.allCases) { t in
+                    smallPill(t.rawValue, active: store.translateTarget == t) {
+                        store.translateTarget = t
+                    }
+                }
+                Spacer()
+                Button("翻译字幕") { store.startTranslate() }
+                    .buttonStyle(GhostButtonStyle(height: 26, horizontal: 9, fontSize: 11.5))
+                    .disabled(store.translateTarget == .none || store.subtitleEntriesCount == 0 || store.isWorking)
+                    .help("把上面编辑框里的字幕翻译成所选语言（需联网）")
             }
             TextEditor(text: $store.subtitleSRT)
                 .font(.system(size: 11, design: .monospaced))
@@ -267,7 +302,7 @@ struct VideoCutView: View {
                 )
                 .overlay(alignment: .topLeading) {
                     if store.subtitleSRT.isEmpty {
-                        Text("点「识别语音」自动生成，或点「导入 SRT…」/ 直接粘贴 SRT：\n\n1\n00:00:00,500 --> 00:00:02,000\n这里写字幕内容")
+                        Text("点「视频转字幕」识别当前加载的视频，或点「导入 SRT…」/ 直接粘贴 SRT：\n\n1\n00:00:00,500 --> 00:00:02,000\n这里写字幕内容")
                             .font(.system(size: 11))
                             .foregroundColor(Color(hex: 0xA0A0A6))
                             .padding(.horizontal, 13)
@@ -283,7 +318,7 @@ struct VideoCutView: View {
                 Spacer()
                 Text("白字黑边 · 底部居中").font(.system(size: 10.5)).foregroundColor(Theme.faint)
             }
-            Text("识别在本机完成（Apple 语音识别离线模式），首次使用需在系统弹窗里允许「语音识别」，只识别第一条视频；字幕会按字号压进画面。")
+            Text("「视频转字幕」读取当前加载的视频（只识别第一条）：中文 / English 本机离线识别，日本語 / 한국어 走 Apple 在线识别（需联网），首次使用需在系统弹窗允许「语音识别」；「翻译字幕」联网翻译为中文 / English / 日本語 / 한국어，失败会保留原字幕。")
                 .font(.system(size: 10.5))
                 .foregroundColor(Color(hex: 0x9A9AA0))
                 .fixedSize(horizontal: false, vertical: true)
@@ -920,7 +955,7 @@ struct VideoCutView: View {
         case .montage:
             return "读取文件夹里的视频，按目标时长自动截取片段拼接成片；乱序会随机挑选起点，静音导出会去掉原声。输出 30 fps、H.264 + AAC。"
         case .subtitle:
-            return "两种用法：点「识别语音」用 Apple 离线语音识别把第一条视频的声音转成 SRT（中文，首次需允许语音识别）；也可以导入或粘贴自己的 SRT，改好后点「烧录字幕」，按字号把字幕压进画面，生成 原名_字幕.mp4。"
+            return "两种用法：点「视频转字幕」读取当前加载的视频（不是麦克风）——识别语言可选中文 / English / 日本語 / 한국어（中/英本机离线，日/韩走 Apple 在线识别），选「翻译为」时自动接着翻译成中文 / English / 日本語 / 한국어；也可以导入或粘贴自己的 SRT，点「翻译字幕」翻译后再点「烧录字幕」压进画面，生成 原名_字幕.mp4。"
         case .watermark:
             return "给整条视频叠加文字或图片水印：位置可选四角或居中，可调字号 / 大小、颜色、不透明度；文字自动加描边，图片建议透明底 PNG。生成 原名_水印.mp4，原文件不动。"
         case .convert:

@@ -158,6 +158,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if args.contains("--cut-asr-run") { info["asr"] = "1" }
             if args.contains("--cut-sample-srt") { info["sample"] = "1" }
             if args.contains("--cut-sample-image") { info["sampleImage"] = "1" }
+            if let ti = args.firstIndex(of: "--cut-translate-run"), ti + 1 < args.count {
+                info["translate"] = args[ti + 1]
+            }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) {
                 NotificationCenter.default.post(name: .shoubianCutModule, object: info)
             }
@@ -176,6 +179,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let i = args.firstIndex(of: "--cut-watermark-image"), i + 3 < args.count {
             let pos = (i + 4 < args.count && !args[i + 4].hasPrefix("-")) ? args[i + 4] : "右下"
             let code = SelfTest.cutWatermarkImageCLI(input: args[i + 1], image: args[i + 2], output: args[i + 3], position: pos)
+            exit(code)
+        }
+        if let i = args.firstIndex(of: "--cut-translate"), i + 3 < args.count {
+            let code = SelfTest.cutTranslateCLI(input: args[i + 1], output: args[i + 2], targetName: args[i + 3])
             exit(code)
         }
         if let i = args.firstIndex(of: "--cut-open"), i + 1 < args.count {

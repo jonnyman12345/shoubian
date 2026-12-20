@@ -166,6 +166,12 @@ struct ContentView: View {
                         app.videoCut.startTranscribe()
                     }
                 }
+                if let tname = info["translate"], let t = CutTranslateTarget(rawValue: tname) {
+                    app.videoCut.translateTarget = t
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) {
+                        app.videoCut.startTranslate()
+                    }
+                }
             }
             .sheet(isPresented: $app.showAbout) {
                 AboutView().environmentObject(app)

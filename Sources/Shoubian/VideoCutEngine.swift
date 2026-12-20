@@ -1,6 +1,7 @@
 import Foundation
 import AppKit
 import Speech
+import CFNetwork
 
 // MARK: - Models
 
@@ -206,6 +207,47 @@ enum CutWatermarkKind: String, CaseIterable, Identifiable {
     case text = "文字"
     case image = "图片"
     var id: String { rawValue }
+}
+
+enum CutSpeechLanguage: String, CaseIterable, Identifiable {
+    case chinese = "中文"
+    case english = "English"
+    case japanese = "日本語"
+    case korean = "한국어"
+    var id: String { rawValue }
+
+    var locale: String {
+        switch self {
+        case .chinese: return "zh-CN"
+        case .english: return "en-US"
+        case .japanese: return "ja-JP"
+        case .korean: return "ko-KR"
+        }
+    }
+
+    /// True when this Mac has the offline dictation asset; otherwise Apple's server recognition is used (needs network).
+    var isOnDevice: Bool {
+        SFSpeechRecognizer(locale: Locale(identifier: locale))?.supportsOnDeviceRecognition ?? false
+    }
+}
+
+enum CutTranslateTarget: String, CaseIterable, Identifiable {
+    case none = "不翻译"
+    case chinese = "中文"
+    case english = "English"
+    case japanese = "日本語"
+    case korean = "한국어"
+    var id: String { rawValue }
+
+    var code: String? {
+        switch self {
+        case .none: return nil
+        case .chinese: return "zh-CN"
+        case .english: return "en"
+        case .japanese: return "ja"
+        case .korean: return "ko"
+        }
+    }
 }
 
 enum CutWatermarkSize: String, CaseIterable, Identifiable {
@@ -1198,16 +1240,20 @@ enum VideoCutEngine {
         }
     }
 
-    static func speechAvailable() -> (ok: Bool, message: String) {
-        guard let r = SFSpeechRecognizer(locale: Locale(identifier: "zh-CN")) else {
-            return (false, "系统不支持中文语音识别")
+    static func speechAvailable(locale: String = "zh-CN") -> (ok: Bool, message: String) {
+        guard let r = SFSpeechRecognizer(locale: Locale(identifier: locale)) else {
+            return (false, "系统不支持所选语言的语音识别")
         }
         if !r.isAvailable { return (false, "语音识别暂时不可用，请稍后再试") }
-        if !r.supportsOnDeviceRecognition { return (false, "当前系统不支持中文离线识别（需要 macOS 13 以上）") }
         return (true, "")
     }
 
-    static func transcribe(url: URL, duration: Double, job: SpeechJob, onProgress: @escaping (Double) -> Void) async -> Result<[CutSubtitleEntry], CutMessageError> {
+    /// Recognition languages offered in the UI.
+    static var supportedSpeechLanguages: [CutSpeechLanguage] {
+        CutSpeechLanguage.allCases.filter { speechAvailable(locale: $0.locale).ok }
+    }
+
+    static func transcribe(url: URL, duration: Double, locale: String, job: SpeechJob, onProgress: @escaping (Double) -> Void) async -> Result<[CutSubtitleEntry], CutMessageError> {
         var status = SFSpeechRecognizer.authorizationStatus()
         if status == .notDetermined {
             status = await requestSpeechAuthorization()
@@ -1215,13 +1261,10 @@ enum VideoCutEngine {
         guard status == .authorized else {
             return .failure(CutMessageError(message: "未获得语音识别权限：请到 系统设置 → 隐私与安全性 → 语音识别 里允许「手边」后重试。"))
         }
-        guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "zh-CN")) else {
-            return .failure(CutMessageError(message: "系统不支持中文语音识别"))
+        guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: locale)) else {
+            return .failure(CutMessageError(message: "系统不支持所选语言的语音识别"))
         }
         guard recognizer.isAvailable else { return .failure(CutMessageError(message: "语音识别暂时不可用，请稍后再试")) }
-        guard recognizer.supportsOnDeviceRecognition else {
-            return .failure(CutMessageError(message: "当前系统不支持中文离线识别（需要 macOS 13 以上并已安装中文听写）"))
-        }
         guard ffmpegPath != nil else { return .failure(CutMessageError(message: "找不到 ffmpeg")) }
         let total = max(duration, 1.0)
         let chunkLen = 40.0
@@ -1239,7 +1282,7 @@ enum VideoCutEngine {
             let r = runTool(ffmpegPath!, ["-v", "error", "-nostdin", "-ss", fmt2(start), "-t", fmt2(len),
                                           "-i", url.path, "-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", wav.path], timeout: 120)
             if r.code != 0 || !FileManager.default.fileExists(atPath: wav.path) { continue }
-            let res = await recognizeChunk(wav, recognizer: recognizer, job: job)
+            let res = await recognizeChunk(wav, recognizer: recognizer, job: job, onDevice: recognizer.supportsOnDeviceRecognition)
             if job.cancelled { return .failure(CutMessageError(message: "已停止")) }
             if let err = res.error {
                 if i == 0 { return .failure(CutMessageError(message: "识别失败：\(err)")) }
@@ -1263,7 +1306,7 @@ enum VideoCutEngine {
         return .success(fixed)
     }
 
-    private static func recognizeChunk(_ wav: URL, recognizer: SFSpeechRecognizer, job: SpeechJob) async -> (entries: [CutSubtitleEntry], error: String?) {
+    private static func recognizeChunk(_ wav: URL, recognizer: SFSpeechRecognizer, job: SpeechJob, onDevice: Bool) async -> (entries: [CutSubtitleEntry], error: String?) {
         await withCheckedContinuation { (cont: CheckedContinuation<(entries: [CutSubtitleEntry], error: String?), Never>) in
             let lock = NSLock()
             var done = false
@@ -1275,7 +1318,8 @@ enum VideoCutEngine {
                 cont.resume(returning: value)
             }
             let req = SFSpeechURLRecognitionRequest(url: wav)
-            req.requiresOnDeviceRecognition = true
+            // 中文 / English 有离线听写资源时强制离线；日本語 / 한국어 没有时交给 Apple 的服务器识别（需要联网）。
+            req.requiresOnDeviceRecognition = onDevice
             req.shouldReportPartialResults = false
             req.taskHint = .dictation
             let task = recognizer.recognitionTask(with: req) { result, error in
@@ -1424,6 +1468,239 @@ enum VideoCutEngine {
         }
     }
 
+    // MARK: translation (subtitle text, multilingual)
+
+    static func guessSourceCode(_ text: String) -> String {
+        let scalars = text.unicodeScalars
+        if scalars.contains(where: { (0xAC00...0xD7AF).contains($0.value) || (0x1100...0x11FF).contains($0.value) }) { return "ko" }
+        if scalars.contains(where: { (0x3040...0x30FF).contains($0.value) }) { return "ja" }
+        if scalars.contains(where: { (0x4E00...0x9FFF).contains($0.value) || (0x3400...0x4DBF).contains($0.value) }) { return "zh-CN" }
+        return "en"
+    }
+
+    /// Extract the translated text from a Google `translate_a/single` response.
+    static func parseGoogleTranslateText(_ data: Data) -> String? {
+        guard let obj = try? JSONSerialization.jsonObject(with: data) as? [Any],
+              let segs = obj.first as? [Any] else { return nil }
+        var out = ""
+        for s in segs {
+            if let arr = s as? [Any], let first = arr.first as? String {
+                out += first
+            }
+        }
+        return out.isEmpty ? nil : out
+    }
+
+    private static func applySystemProxy(_ config: URLSessionConfiguration) {
+        guard let settings = CFNetworkCopySystemProxySettings()?.takeRetainedValue() as? [String: Any] else { return }
+        let host = (settings[kCFNetworkProxiesHTTPSProxy as String] as? String)
+            ?? (settings[kCFNetworkProxiesHTTPProxy as String] as? String) ?? ""
+        let httpsPort = (settings[kCFNetworkProxiesHTTPSPort as String] as? NSNumber)?.intValue ?? 0
+        let httpPort = (settings[kCFNetworkProxiesHTTPPort as String] as? NSNumber)?.intValue ?? 0
+        let port = httpsPort > 0 ? httpsPort : httpPort
+        let enabled = ((settings[kCFNetworkProxiesHTTPSEnable as String] as? NSNumber)?.boolValue ?? false)
+            || ((settings[kCFNetworkProxiesHTTPEnable as String] as? NSNumber)?.boolValue ?? false)
+        tlog("proxy host=\(host) port=\(port) enabled=\(enabled)")
+        if enabled, !host.isEmpty, port > 0 {
+            config.connectionProxyDictionary = [
+                kCFNetworkProxiesHTTPEnable as String: 1,
+                kCFNetworkProxiesHTTPProxy as String: host,
+                kCFNetworkProxiesHTTPPort as String: port,
+                kCFNetworkProxiesHTTPSEnable as String: 1,
+                kCFNetworkProxiesHTTPSProxy as String: host,
+                kCFNetworkProxiesHTTPSPort as String: port
+            ]
+        }
+    }
+
+    private static func httpGetData(url: URL, direct: Bool, timeout: TimeInterval = 20) async -> (data: Data?, status: Int) {
+        let config = URLSessionConfiguration.ephemeral
+        config.timeoutIntervalForRequest = timeout
+        config.timeoutIntervalForResource = timeout + 10
+        if direct {
+            config.connectionProxyDictionary = [:]
+        } else {
+            applySystemProxy(config)
+        }
+        var req = URLRequest(url: url)
+        req.timeoutInterval = timeout
+        req.setValue("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15", forHTTPHeaderField: "User-Agent")
+        do {
+            let (data, resp) = try await URLSession(configuration: config).data(for: req)
+            let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
+            if !(200...299).contains(code) {
+                tlog("http status=\(code) direct=\(direct) url=\(url.host ?? "") body=\(String(data: data.prefix(80), encoding: .utf8) ?? "")")
+                return (nil, code)
+            }
+            return (data, code)
+        } catch {
+            tlog("http error direct=\(direct) url=\(url.host ?? "") err=\(error.localizedDescription)")
+            return (nil, 0)
+        }
+    }
+
+    private static func tlog(_ s: String) {
+        if ProcessInfo.processInfo.environment["SHOUBIAN_DEBUG_TRANSLATE"] == "1" {
+            FileHandle.standardError.write(("[translate] " + s + "\n").data(using: .utf8)!)
+        }
+    }
+
+    /// Returns (translated text, HTTP status). status 429/403 means Google is rate limiting us — stop trying.
+    private static func googleTranslate(_ text: String, target: String, direct: Bool, timeout: TimeInterval) async -> (text: String?, status: Int) {
+        var comps = URLComponents(string: "https://translate.googleapis.com/translate_a/single")
+        comps?.queryItems = [
+            URLQueryItem(name: "client", value: "gtx"),
+            URLQueryItem(name: "sl", value: "auto"),
+            URLQueryItem(name: "tl", value: target),
+            URLQueryItem(name: "dt", value: "t"),
+            URLQueryItem(name: "q", value: text)
+        ]
+        guard let url = comps?.url else { return (nil, 0) }
+        let t0 = Date()
+        let r = await httpGetData(url: url, direct: direct, timeout: timeout)
+        tlog("google direct=\(direct) chars=\(text.count) status=\(r.status) ms=\(Int(Date().timeIntervalSince(t0) * 1000))")
+        guard let data = r.data else { return (nil, r.status) }
+        return (parseGoogleTranslateText(data), r.status)
+    }
+
+    private static func myMemoryTranslate(_ text: String, target: String) async -> String? {
+        var comps = URLComponents(string: "https://api.mymemory.translated.net/get")
+        let source = guessSourceCode(text)
+        comps?.queryItems = [
+            URLQueryItem(name: "q", value: text),
+            URLQueryItem(name: "langpair", value: "\(source)|\(target)")
+        ]
+        guard let url = comps?.url else { return nil }
+        let r = await httpGetData(url: url, direct: true, timeout: 12)
+        guard let data = r.data,
+              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+        if (obj["quotaFinished"] as? Bool) == true { return nil }
+        guard let resp = obj["responseData"] as? [String: Any], let t = resp["translatedText"] as? String else { return nil }
+        let trimmed = t.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, !trimmed.uppercased().contains("MYMEMORY WARNING") else { return nil }
+        return trimmed
+    }
+
+    /// Translate a batch of lines (newline separated) with Google; `blocked` means Google returned 429/403.
+    private static func translateBatchGoogle(_ lines: [String], target: String) async -> (lines: [String]?, blocked: Bool) {
+        let joined = lines.joined(separator: "\n")
+        let first = await googleTranslate(joined, target: target, direct: false, timeout: 8)
+        if first.status == 429 || first.status == 403 { return (nil, true) }
+        if let text = first.text {
+            var parts = text.components(separatedBy: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
+            while let last = parts.last, last.isEmpty { parts.removeLast() }
+            if parts.count == lines.count { return (parts, false) }
+        }
+        if first.status == 0 || first.status >= 500 {
+            let second = await googleTranslate(joined, target: target, direct: true, timeout: 6)
+            if second.status == 429 || second.status == 403 { return (nil, true) }
+            if let text = second.text {
+                var parts = text.components(separatedBy: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
+                while let last = parts.last, last.isEmpty { parts.removeLast() }
+                if parts.count == lines.count { return (parts, false) }
+            }
+        }
+        return (nil, false)
+    }
+
+    static func translateLines(_ lines: [String], target: String, job: SpeechJob?, onProgress: ((Double) -> Void)? = nil) async -> Result<[String], CutMessageError> {
+        guard !lines.isEmpty else { return .failure(CutMessageError(message: "没有可翻译的字幕")) }
+        var output: [String] = Array(repeating: "", count: lines.count)
+        var index = 0
+        var anyOK = false
+        var googleBlocked = false
+        while index < lines.count {
+            if job?.cancelled == true { return .failure(CutMessageError(message: "已停止")) }
+            var chunk: [String] = []
+            var chars = 0
+            let start = index
+            while index < lines.count && chunk.count < 20 && chars + lines[index].count < 1200 {
+                chunk.append(lines[index])
+                chars += lines[index].count
+                index += 1
+            }
+            var translated: [String]? = nil
+            if !googleBlocked {
+                let batch = await translateBatchGoogle(chunk, target: target)
+                if let ok = batch.lines {
+                    translated = ok
+                    anyOK = true
+                } else if batch.blocked {
+                    googleBlocked = true
+                    tlog("google blocked (429/403) — using MyMemory for the rest")
+                }
+            }
+            if translated == nil {
+                var perLine: [String] = []
+                var ok = true
+                for line in chunk {
+                    if job?.cancelled == true { return .failure(CutMessageError(message: "已停止")) }
+                    var t: String? = nil
+                    if !googleBlocked {
+                        let g = await googleTranslate(line, target: target, direct: false, timeout: 6)
+                        if g.status == 429 || g.status == 403 {
+                            googleBlocked = true
+                        } else if let gt = g.text, !gt.isEmpty {
+                            t = gt
+                        }
+                    }
+                    if t == nil { t = await myMemoryTranslate(line, target: target) }
+                    if let t, !t.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        perLine.append(t.trimmingCharacters(in: .whitespacesAndNewlines))
+                    } else {
+                        perLine.append(line)
+                        ok = false
+                    }
+                }
+                if ok { anyOK = true }
+                translated = perLine
+            }
+            for (offset, value) in (translated ?? chunk).enumerated() where start + offset < output.count {
+                output[start + offset] = value
+            }
+            onProgress?(Double(index) / Double(max(1, lines.count)))
+        }
+        if !anyOK {
+            return .failure(CutMessageError(message: "翻译失败：连不上翻译服务。国内网络请先打开系统代理后再试；原字幕未被改动。"))
+        }
+        return .success(output)
+    }
+
+    static func translate(entries: [CutSubtitleEntry], to target: CutTranslateTarget, job: SpeechJob? = nil, onProgress: ((Double) -> Void)? = nil) async -> Result<[CutSubtitleEntry], CutMessageError> {
+        guard let code = target.code else {
+            return .failure(CutMessageError(message: "请先选择要翻译成的语言"))
+        }
+        guard !entries.isEmpty else { return .failure(CutMessageError(message: "没有可翻译的字幕")) }
+        let lines = entries.map { $0.text.replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespaces) }
+        let res = await translateLines(lines, target: code, job: job, onProgress: onProgress)
+        switch res {
+        case .failure(let err):
+            return .failure(err)
+        case .success(let translated):
+            var out: [CutSubtitleEntry] = []
+            for (i, e) in entries.enumerated() {
+                var copy = e
+                if i < translated.count, !translated[i].isEmpty { copy.text = translated[i] }
+                out.append(copy)
+            }
+            return .success(out)
+        }
+    }
+
+    static func translationSelftest() -> Bool {
+        let fixture = #"[[["Hello ","你好",null,null,10],["World","世界",null,null,10]],null,"zh-CN"]"#
+        let parsed = parseGoogleTranslateText(Data(fixture.utf8))
+        let src1 = guessSourceCode("你好世界")
+        let src2 = guessSourceCode("Hello world")
+        let src3 = guessSourceCode("こんにちは")
+        let src4 = guessSourceCode("안녕하세요")
+        let codes = CutTranslateTarget.allCases.compactMap { $0.code }
+        let ok = parsed == "Hello World" && src1 == "zh-CN" && src2 == "en" && src3 == "ja" && src4 == "ko"
+            && codes == ["zh-CN", "en", "ja", "ko"]
+        print("SELFTEST videoCut translate parsed=\(parsed ?? "nil") src=\(src1),\(src2),\(src3),\(src4) targets=\(codes.count)")
+        return ok
+    }
+
     // MARK: recut selftest helpers
 
     static func subtitleSelftest() -> Bool {
@@ -1456,6 +1733,6 @@ enum VideoCutEngine {
             && a.speechDb > a.blankDb && cutClean && a.segments.count >= 3
             && steady.keptDuration > a.keptDuration
         print("SELFTEST videoCut speech=\(String(format: "%.0f", a.speechDb)) blank=\(String(format: "%.0f", a.blankDb)) kept=\(String(format: "%.2f", a.keptDuration)) steady=\(String(format: "%.2f", steady.keptDuration)) compact=\(String(format: "%.2f", compact.keptDuration)) segments=\(a.segments.count)")
-        return ok && subtitleSelftest()
+        return ok && subtitleSelftest() && translationSelftest()
     }
 }

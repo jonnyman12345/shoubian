@@ -83,7 +83,10 @@ final class VideoCutStore: ObservableObject {
     // 字幕
     @Published var subtitleSRT = ""
     @Published var subtitleSize: CutSubtitleSize = .medium
+    @Published var speechLanguage: CutSpeechLanguage = .chinese
+    @Published var translateTarget: CutTranslateTarget = .none
     @Published var isTranscribing = false
+    @Published var isTranslating = false
     @Published var transcribeProgress: Double = 0
 
     // 水印
@@ -257,7 +260,7 @@ final class VideoCutStore: ObservableObject {
     }
 
     func cancel() {
-        if isTranscribing {
+        if isTranscribing || isTranslating {
             speechJob?.cancel()
             statusText = "正在停止…"
             return
@@ -650,49 +653,145 @@ final class VideoCutStore: ObservableObject {
         }
     }
 
+    /// 读取当前已加载的视频（不是麦克风），本地语音识别生成字幕；选择「翻译为」时会接着翻译。
     func startTranscribe() {
         guard !isWorking else { return }
         guard let item = items.first else {
-            errorMessage = "请先把要识别字幕的视频拖进来"
+            errorMessage = "请先把要转字幕的视频拖进来"
             return
         }
-        let avail = VideoCutEngine.speechAvailable()
+        let language = speechLanguage
+        let avail = VideoCutEngine.speechAvailable(locale: language.locale)
         guard avail.ok else {
             errorMessage = avail.message
             return
         }
+        let target = translateTarget
         isWorking = true
         isTranscribing = true
         transcribeProgress = 0
         progress = 0
-        statusText = "正在准备语音识别…"
+        statusText = "正在准备识别加载的视频…"
         errorMessage = nil
         let job = SpeechJob()
         speechJob = job
         let duration = item.info?.duration ?? VideoCutEngine.probe(item.url)?.duration ?? 0
+        let transcribeShare = target == .none ? 1.0 : 0.65
         Task.detached(priority: .userInitiated) { [weak self] in
-            let result = await VideoCutEngine.transcribe(url: item.url, duration: duration, job: job) { p in
+            let result = await VideoCutEngine.transcribe(url: item.url, duration: duration, locale: language.locale, job: job) { p in
                 Task { @MainActor [weak self] in
                     self?.transcribeProgress = p
+                    self?.progress = p * transcribeShare
+                    self?.statusText = "正在识别视频声音（\(language.rawValue)）… \(Int(p * 100))%"
+                }
+            }
+            switch result {
+            case .failure(let err):
+                await MainActor.run { [weak self] in
+                    guard let self else { return }
+                    self.isWorking = false
+                    self.isTranscribing = false
+                    self.speechJob = nil
+                    self.progress = 0
+                    if err.message == "已停止" {
+                        self.statusText = "已停止"
+                    } else {
+                        self.statusText = ""
+                        self.errorMessage = err.message
+                    }
+                }
+            case .success(let entries):
+                if target == .none {
+                    await MainActor.run { [weak self] in
+                        guard let self else { return }
+                        self.isWorking = false
+                        self.isTranscribing = false
+                        self.speechJob = nil
+                        self.subtitleSRT = VideoCutEngine.buildSRT(entries)
+                        self.progress = 1
+                        self.transcribeProgress = 1
+                        self.statusText = "视频转字幕完成 · \(entries.count) 条（\(language.rawValue)）"
+                    }
+                    return
+                }
+                await MainActor.run { [weak self] in
+                    self?.statusText = "识别完成 \(entries.count) 条，正在翻译为 \(target.rawValue)…"
+                }
+                let translated = await VideoCutEngine.translate(entries: entries, to: target, job: job) { p in
+                    Task { @MainActor [weak self] in
+                        self?.progress = transcribeShare + p * (1 - transcribeShare)
+                        self?.statusText = "正在翻译为 \(target.rawValue)… \(Int(p * 100))%"
+                    }
+                }
+                await MainActor.run { [weak self] in
+                    guard let self else { return }
+                    self.isWorking = false
+                    self.isTranscribing = false
+                    self.isTranslating = false
+                    self.speechJob = nil
+                    switch translated {
+                    case .success(let out):
+                        self.subtitleSRT = VideoCutEngine.buildSRT(out)
+                        self.progress = 1
+                        self.transcribeProgress = 1
+                        self.statusText = "视频转字幕并翻译完成 · \(out.count) 条 → \(target.rawValue)"
+                    case .failure(let err):
+                        self.subtitleSRT = VideoCutEngine.buildSRT(entries)
+                        self.progress = 1
+                        self.transcribeProgress = 1
+                        if err.message == "已停止" {
+                            self.statusText = "已停止翻译，保留识别出的原字幕"
+                        } else {
+                            self.statusText = "视频转字幕完成 · 翻译失败（保留原语言字幕）"
+                            self.errorMessage = err.message
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// Translate the SRT currently in the editor into the chosen target language.
+    func startTranslate() {
+        guard !isWorking else { return }
+        guard translateTarget.code != nil else {
+            errorMessage = "请先在「翻译为」里选择目标语言（中文 / English / 日本語 / 한국어）"
+            return
+        }
+        let target = translateTarget
+        let entries = VideoCutEngine.parseSRT(subtitleSRT)
+        guard !entries.isEmpty else {
+            errorMessage = "字幕内容为空或 SRT 无法解析，先「视频转字幕」、导入或粘贴 SRT 后再翻译"
+            return
+        }
+        isWorking = true
+        isTranslating = true
+        progress = 0
+        statusText = "正在翻译字幕 → \(target.rawValue)…"
+        errorMessage = nil
+        let job = SpeechJob()
+        speechJob = job
+        Task.detached(priority: .userInitiated) { [weak self] in
+            let result = await VideoCutEngine.translate(entries: entries, to: target, job: job) { p in
+                Task { @MainActor [weak self] in
                     self?.progress = p
-                    self?.statusText = "正在识别语音… \(Int(p * 100))%"
+                    self?.statusText = "正在翻译字幕 → \(target.rawValue)… \(Int(p * 100))%"
                 }
             }
             await MainActor.run { [weak self] in
                 guard let self else { return }
                 self.isWorking = false
-                self.isTranscribing = false
+                self.isTranslating = false
                 self.speechJob = nil
                 switch result {
-                case .success(let entries):
-                    self.subtitleSRT = VideoCutEngine.buildSRT(entries)
+                case .success(let out):
+                    self.subtitleSRT = VideoCutEngine.buildSRT(out)
                     self.progress = 1
-                    self.transcribeProgress = 1
-                    self.statusText = "识别完成 · \(entries.count) 条字幕，可直接修改后烧录"
+                    self.statusText = "翻译完成 · \(out.count) 条 → \(target.rawValue)"
                 case .failure(let err):
                     self.progress = 0
                     if err.message == "已停止" {
-                        self.statusText = "已停止"
+                        self.statusText = "已停止，原字幕保留"
                     } else {
                         self.statusText = ""
                         self.errorMessage = err.message
