@@ -89,6 +89,64 @@ final class VideoCutStore: ObservableObject {
     @Published var isTranslating = false
     @Published var transcribeProgress: Double = 0
 
+    // 大模型翻译（OpenAI 兼容接口，默认指向本机 Strata）
+    @Published var llmEnabled: Bool = (UserDefaults.standard.object(forKey: "shoubian.llm.enabled") as? Bool) ?? true {
+        didSet { UserDefaults.standard.set(llmEnabled, forKey: "shoubian.llm.enabled") }
+    }
+    @Published var llmBaseURL: String = (UserDefaults.standard.string(forKey: "shoubian.llm.baseURL") ?? "http://127.0.0.1:18500/v1") {
+        didSet { UserDefaults.standard.set(llmBaseURL, forKey: "shoubian.llm.baseURL") }
+    }
+    @Published var llmModel: String = (UserDefaults.standard.string(forKey: "shoubian.llm.model") ?? "") {
+        didSet { UserDefaults.standard.set(llmModel, forKey: "shoubian.llm.model") }
+    }
+    @Published var llmAPIKey: String = (UserDefaults.standard.string(forKey: "shoubian.llm.apiKey") ?? VideoCutStore.defaultLLMKey()) {
+        didSet { UserDefaults.standard.set(llmAPIKey, forKey: "shoubian.llm.apiKey") }
+    }
+    @Published var llmTestMessage = ""
+    @Published var isTestingLLM = false
+
+    var llmConfig: VideoCutEngine.CutLLMConfig {
+        VideoCutEngine.CutLLMConfig(enabled: llmEnabled,
+                                    baseURL: llmBaseURL.trimmingCharacters(in: .whitespacesAndNewlines),
+                                    model: llmModel.trimmingCharacters(in: .whitespacesAndNewlines),
+                                    apiKey: llmAPIKey.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+
+    /// 本机 Strata 的 api_key（环境变量或 ~/.strata/data/native-instances/*.json），找不到就留空。
+    nonisolated static func defaultLLMKey() -> String {
+        let env = ProcessInfo.processInfo.environment["STRATA_API_KEY"] ?? ""
+        if !env.isEmpty { return env }
+        let dir = NSHomeDirectory() + "/.strata/data/native-instances"
+        guard let files = try? FileManager.default.contentsOfDirectory(atPath: dir) else { return "" }
+        for f in files where f.hasSuffix(".json") {
+            if let data = FileManager.default.contents(atPath: dir + "/" + f),
+               let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+               let key = obj["api_key"] as? String, !key.isEmpty {
+                return key
+            }
+        }
+        return ""
+    }
+
+    func testLLM() {
+        guard !isTestingLLM else { return }
+        var cfg = llmConfig
+        cfg.enabled = true
+        isTestingLLM = true
+        llmTestMessage = "正在测试连接…"
+        Task.detached(priority: .userInitiated) { [weak self] in
+            let r = await VideoCutEngine.llmTest(config: cfg)
+            await MainActor.run {
+                guard let self else { return }
+                self.isTestingLLM = false
+                switch r {
+                case .success(let msg): self.llmTestMessage = "✓ " + msg
+                case .failure(let err): self.llmTestMessage = "✗ " + err.message
+                }
+            }
+        }
+    }
+
     // 水印
     @Published var wmKind: CutWatermarkKind = .text
     @Published var wmText = "@手边"
@@ -679,6 +737,7 @@ final class VideoCutStore: ObservableObject {
         speechJob = job
         let duration = item.info?.duration ?? VideoCutEngine.probe(item.url)?.duration ?? 0
         let transcribeShare = target == .none ? 1.0 : 0.65
+        let llm = llmConfig
         Task.detached(priority: .userInitiated) { [weak self] in
             let result = await VideoCutEngine.transcribe(url: item.url, duration: duration, locale: language.locale, job: job) { p in
                 Task { @MainActor [weak self] in
@@ -719,7 +778,7 @@ final class VideoCutStore: ObservableObject {
                 await MainActor.run { [weak self] in
                     self?.statusText = "识别完成 \(entries.count) 条，正在翻译为 \(target.rawValue)…"
                 }
-                let translated = await VideoCutEngine.translate(entries: entries, to: target, job: job) { p in
+                let translated = await VideoCutEngine.translate(entries: entries, to: target, job: job, llm: llm) { p in
                     Task { @MainActor [weak self] in
                         self?.progress = transcribeShare + p * (1 - transcribeShare)
                         self?.statusText = "正在翻译为 \(target.rawValue)… \(Int(p * 100))%"
@@ -773,8 +832,9 @@ final class VideoCutStore: ObservableObject {
         errorMessage = nil
         let job = SpeechJob()
         speechJob = job
+        let llm = llmConfig
         Task.detached(priority: .userInitiated) { [weak self] in
-            let result = await VideoCutEngine.translate(entries: entries, to: target, job: job) { p in
+            let result = await VideoCutEngine.translate(entries: entries, to: target, job: job, llm: llm) { p in
                 Task { @MainActor [weak self] in
                     self?.progress = p
                     self?.statusText = "正在翻译字幕 → \(target.rawValue)… \(Int(p * 100))%"

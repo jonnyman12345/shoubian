@@ -1841,11 +1841,237 @@ enum VideoCutEngine {
         return .success(output)
     }
 
-    static func translate(entries: [CutSubtitleEntry], to target: CutTranslateTarget, job: SpeechJob? = nil, onProgress: ((Double) -> Void)? = nil) async -> Result<[CutSubtitleEntry], CutMessageError> {
+    // MARK: - 大模型翻译（OpenAI 兼容 /v1/chat/completions）
+
+    struct CutLLMConfig: Equatable {
+        var enabled = false
+        var baseURL = ""
+        var model = ""
+        var apiKey = ""
+    }
+
+    private static func llmNormalizedBase(_ raw: String) -> String {
+        var s = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        while s.hasSuffix("/") { s.removeLast() }
+        return s
+    }
+
+    private static func llmIsLocal(_ url: URL) -> Bool {
+        let host = (url.host ?? "").lowercased()
+        return host == "127.0.0.1" || host == "localhost" || host == "::1"
+    }
+
+    private static func llmSessionConfig(url: URL, timeout: TimeInterval) -> URLSessionConfiguration {
+        let config = URLSessionConfiguration.ephemeral
+        config.timeoutIntervalForRequest = timeout
+        config.timeoutIntervalForResource = timeout + 60
+        if llmIsLocal(url) {
+            config.connectionProxyDictionary = [:]
+        } else {
+            applySystemProxy(config)
+        }
+        return config
+    }
+
+    private static func llmGetModels(base: String, apiKey: String) async -> [String] {
+        guard let url = URL(string: base + "/models") else { return [] }
+        var req = URLRequest(url: url)
+        req.timeoutInterval = 8
+        if !apiKey.isEmpty { req.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization") }
+        let config = llmSessionConfig(url: url, timeout: 8)
+        guard let (data, _) = try? await URLSession(configuration: config).data(for: req) else { return [] }
+        guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let arr = obj["data"] as? [[String: Any]] else { return [] }
+        return arr.compactMap { $0["id"] as? String }.filter { !$0.isEmpty }
+    }
+
+    /// 模型字段留空时，自动取 /v1/models 返回的第一个模型。
+    private static func llmResolveModel(config: CutLLMConfig, base: String) async -> String? {
+        let m = config.model.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !m.isEmpty { return m }
+        let ids = await llmGetModels(base: base, apiKey: config.apiKey)
+        return ids.first
+    }
+
+    private static func llmChat(base: String, apiKey: String, model: String, messages: [[String: String]], maxTokens: Int, timeout: TimeInterval) async -> Result<String, CutMessageError> {
+        guard let url = URL(string: base + "/chat/completions") else {
+            return .failure(CutMessageError(message: "接口地址不对：\(base)"))
+        }
+        let body: [String: Any] = [
+            "model": model,
+            "messages": messages,
+            "temperature": 0.2,
+            "max_tokens": maxTokens,
+            "stream": false
+        ]
+        guard let payload = try? JSONSerialization.data(withJSONObject: body) else {
+            return .failure(CutMessageError(message: "请求构造失败"))
+        }
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.timeoutInterval = timeout
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        if !apiKey.isEmpty { req.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization") }
+        req.httpBody = payload
+        let config = llmSessionConfig(url: url, timeout: timeout)
+        do {
+            let (data, resp) = try await URLSession(configuration: config).data(for: req)
+            let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
+            guard (200...299).contains(code) else {
+                let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+                let msg = ((obj?["error"] as? [String: Any])?["message"] as? String)
+                    ?? String(data: data.prefix(160), encoding: .utf8) ?? ""
+                return .failure(CutMessageError(message: "大模型接口返回 HTTP \(code)：\(msg)"))
+            }
+            guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let choices = obj["choices"] as? [[String: Any]],
+                  let message = choices.first?["message"] as? [String: Any] else {
+                return .failure(CutMessageError(message: "大模型返回格式不认识"))
+            }
+            var content = (message["content"] as? String) ?? ""
+            // 推理模型可能把思考写在 content 的 <think> 标签里，去掉标签外的内容
+            if let r = content.range(of: "</think>") { content = String(content[r.upperBound...]) }
+            content = content.replacingOccurrences(of: "```", with: "").trimmingCharacters(in: .whitespacesAndNewlines)
+            if content.isEmpty { return .failure(CutMessageError(message: "大模型返回了空内容（可把 max_tokens 调大或换非推理模型）")) }
+            return .success(content)
+        } catch {
+            return .failure(CutMessageError(message: "连不上大模型接口：\(error.localizedDescription)"))
+        }
+    }
+
+    /// 解析 "1|译文" / "1. 译文" / "1、译文" 这类按行编号的输出；编号和行数必须与输入一致。
+    static func parseLLMNumberedLines(_ text: String, count: Int) -> [String]? {
+        let clean = text.replacingOccurrences(of: "```", with: "")
+        var map: [Int: String] = [:]
+        for raw in clean.components(separatedBy: .newlines) {
+            let line = raw.trimmingCharacters(in: .whitespaces)
+            if line.isEmpty { continue }
+            var digits = ""
+            var rest = Substring(line)
+            while let c = rest.first, c.isNumber { digits.append(c); rest = rest.dropFirst() }
+            guard let n = Int(digits), n >= 1, n <= count else { continue }
+            rest = rest.drop(while: { " \t|｜.、:：)）]-".contains($0) })
+            let value = String(rest).trimmingCharacters(in: .whitespaces)
+            if !value.isEmpty { map[n] = value }
+        }
+        guard map.count == count else { return nil }
+        return (1...count).map { map[$0] ?? "" }
+    }
+
+    private static func llmTranslateLines(_ lines: [String], target: CutTranslateTarget, config: CutLLMConfig, job: SpeechJob?, onProgress: ((Double) -> Void)?) async -> Result<[String], CutMessageError> {
+        let base = llmNormalizedBase(config.baseURL)
+        guard !base.isEmpty else { return .failure(CutMessageError(message: "大模型接口地址是空的")) }
+        guard let model = await llmResolveModel(config: config, base: base) else {
+            return .failure(CutMessageError(message: "拿不到模型名称：请填「模型」或确认接口的 /models 可用"))
+        }
+        var output = Array(repeating: "", count: lines.count)
+        var index = 0
+        var anyOK = false
+        let langName = target.rawValue
+        while index < lines.count {
+            if job?.cancelled == true { return .failure(CutMessageError(message: "已停止")) }
+            var chunk: [String] = []
+            var chars = 0
+            let start = index
+            while index < lines.count && chunk.count < 24 && chars + lines[index].count < 1400 {
+                chunk.append(lines[index])
+                chars += lines[index].count
+                index += 1
+            }
+            let numbered = chunk.enumerated().map { "\($0.offset + 1)|\($0.element)" }.joined(separator: "\n")
+            let system = "你是专业的影视字幕翻译。把输入按编号逐行翻译成\(langName)，输出格式固定为「编号|译文」：每行一条、编号连续且与输入行数完全相同；不要合并、不要拆分、不要省略，不要输出解释、注释或多余内容。"
+            let messages: [[String: String]] = [
+                ["role": "system", "content": system],
+                ["role": "user", "content": numbered]
+            ]
+            var attempt = await llmChat(base: base, apiKey: config.apiKey, model: model, messages: messages, maxTokens: 4096, timeout: 150)
+            var parsed: [String]? = nil
+            switch attempt {
+            case .success(let content):
+                parsed = parseLLMNumberedLines(content, count: chunk.count)
+                if parsed == nil {
+                    // 行数/编号没对上：再要求一次，严格只输出编号|译文
+                    let retryMessages: [[String: String]] = [
+                        ["role": "system", "content": system + " 只输出 \(chunk.count) 行，格式如 1|译文。不要思考过程。"],
+                        ["role": "user", "content": numbered]
+                    ]
+                    attempt = await llmChat(base: base, apiKey: config.apiKey, model: model, messages: retryMessages, maxTokens: 4096, timeout: 150)
+                    if case .success(let content2) = attempt {
+                        parsed = parseLLMNumberedLines(content2, count: chunk.count)
+                    }
+                }
+            case .failure(let err):
+                return .failure(err)
+            }
+            if job?.cancelled == true { return .failure(CutMessageError(message: "已停止")) }
+            guard let values = parsed, values.count == chunk.count else {
+                return .failure(CutMessageError(message: "大模型翻出来的行数和原文对不上（可能把多行合并了），已放弃本轮大模型翻译"))
+            }
+            for (offset, value) in values.enumerated() where start + offset < output.count {
+                output[start + offset] = value
+            }
+            anyOK = true
+            onProgress?(Double(index) / Double(max(1, lines.count)))
+        }
+        if job?.cancelled == true { return .failure(CutMessageError(message: "已停止")) }
+        if !anyOK { return .failure(CutMessageError(message: "大模型没有返回译文")) }
+        return .success(output)
+    }
+
+    static func llmTranslate(entries: [CutSubtitleEntry], to target: CutTranslateTarget, config: CutLLMConfig, job: SpeechJob? = nil, onProgress: ((Double) -> Void)? = nil) async -> Result<[CutSubtitleEntry], CutMessageError> {
+        guard target.code != nil else { return .failure(CutMessageError(message: "请先选择要翻译成的语言")) }
+        guard !entries.isEmpty else { return .failure(CutMessageError(message: "没有可翻译的字幕")) }
+        let lines = entries.map { $0.text.replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespaces) }
+        let res = await llmTranslateLines(lines, target: target, config: config, job: job, onProgress: onProgress)
+        switch res {
+        case .failure(let err):
+            return .failure(err)
+        case .success(let translated):
+            var out: [CutSubtitleEntry] = []
+            for (i, e) in entries.enumerated() {
+                var copy = e
+                if i < translated.count, !translated[i].isEmpty { copy.text = translated[i] }
+                out.append(copy)
+            }
+            return .success(out)
+        }
+    }
+
+    static func llmTest(config: CutLLMConfig) async -> Result<String, CutMessageError> {
+        let base = llmNormalizedBase(config.baseURL)
+        guard !base.isEmpty else { return .failure(CutMessageError(message: "请先填接口地址，例如 http://127.0.0.1:18500/v1")) }
+        guard let model = await llmResolveModel(config: config, base: base) else {
+            return .failure(CutMessageError(message: "连不上接口或拿不到模型列表，请检查地址 / API Key"))
+        }
+        let t0 = Date()
+        let messages: [[String: String]] = [
+            ["role": "system", "content": "只回复原文，不要解释。"],
+            ["role": "user", "content": "回复两个字：可以"]
+        ]
+        switch await llmChat(base: base, apiKey: config.apiKey, model: model, messages: messages, maxTokens: 1024, timeout: 60) {
+        case .success(let text):
+            let ms = Int(Date().timeIntervalSince(t0) * 1000)
+            return .success("连接正常 · 模型 \(model) · \(ms) ms")
+        case .failure(let err):
+            return .failure(err)
+        }
+    }
+
+    static func translate(entries: [CutSubtitleEntry], to target: CutTranslateTarget, job: SpeechJob? = nil, llm: CutLLMConfig? = nil, onProgress: ((Double) -> Void)? = nil) async -> Result<[CutSubtitleEntry], CutMessageError> {
         guard let code = target.code else {
             return .failure(CutMessageError(message: "请先选择要翻译成的语言"))
         }
         guard !entries.isEmpty else { return .failure(CutMessageError(message: "没有可翻译的字幕")) }
+        if let llm, llm.enabled {
+            let r = await llmTranslate(entries: entries, to: target, config: llm, job: job, onProgress: onProgress)
+            switch r {
+            case .success:
+                return r
+            case .failure(let err):
+                if err.message == "已停止" { return r }
+                tlog("LLM translate failed: \(err.message) — fallback to free engines")
+            }
+        }
         let lines = entries.map { $0.text.replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespaces) }
         let res = await translateLines(lines, target: code, job: job, onProgress: onProgress)
         switch res {
@@ -1870,9 +2096,13 @@ enum VideoCutEngine {
         let src3 = guessSourceCode("こんにちは")
         let src4 = guessSourceCode("안녕하세요")
         let codes = CutTranslateTarget.allCases.compactMap { $0.code }
+        let llmPipe = parseLLMNumberedLines("1|你好\n2|世界", count: 2)
+        let llmDot = parseLLMNumberedLines("1. 你好\n2、世界", count: 2)
+        let llmShort = parseLLMNumberedLines("1|只有一行", count: 2)
         let ok = parsed == "Hello World" && src1 == "zh-CN" && src2 == "en" && src3 == "ja" && src4 == "ko"
             && codes == ["zh-CN", "en", "ja", "ko"]
-        print("SELFTEST videoCut translate parsed=\(parsed ?? "nil") src=\(src1),\(src2),\(src3),\(src4) targets=\(codes.count)")
+            && llmPipe == ["你好", "世界"] && llmDot == ["你好", "世界"] && llmShort == nil
+        print("SELFTEST videoCut translate parsed=\(parsed ?? "nil") src=\(src1),\(src2),\(src3),\(src4) targets=\(codes.count) llm=\(llmPipe?.count ?? 0),\(llmDot?.count ?? 0),\(llmShort == nil ? "mismatch-ok" : "bad")")
         return ok
     }
 

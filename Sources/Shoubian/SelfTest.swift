@@ -323,6 +323,45 @@ enum SelfTest {
         }
     }
 
+    static func cutLLMCLI(input: String, output: String, targetName: String) -> Int32 {
+        guard let text = try? String(contentsOfFile: input, encoding: .utf8) else { print("CUT LLM FAIL read"); return 1 }
+        let entries = VideoCutEngine.parseSRT(text)
+        guard !entries.isEmpty else { print("CUT LLM FAIL parse"); return 1 }
+        guard let target = CutTranslateTarget.allCases.first(where: { $0.rawValue == targetName }), target != .none else {
+            print("CUT LLM FAIL target=\(targetName)")
+            return 1
+        }
+        let cfg = VideoCutEngine.CutLLMConfig(enabled: true,
+                                              baseURL: ProcessInfo.processInfo.environment["SHOUBIAN_LLM_URL"] ?? "http://127.0.0.1:18500/v1",
+                                              model: ProcessInfo.processInfo.environment["SHOUBIAN_LLM_MODEL"] ?? "",
+                                              apiKey: ProcessInfo.processInfo.environment["SHOUBIAN_LLM_KEY"] ?? VideoCutStore.defaultLLMKey())
+        let sem = DispatchSemaphore(value: 0)
+        final class Box { var result: Result<[CutSubtitleEntry], CutMessageError>? }
+        let box = Box()
+        let t0 = Date()
+        Task.detached {
+            box.result = await VideoCutEngine.llmTranslate(entries: entries, to: target, config: cfg, job: nil)
+            sem.signal()
+        }
+        _ = sem.wait(timeout: .now() + 300)
+        guard let result = box.result else { print("CUT LLM FAIL timeout"); return 1 }
+        switch result {
+        case .success(let out):
+            let srt = VideoCutEngine.buildSRT(out)
+            let url = URL(fileURLWithPath: output)
+            try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            do { try srt.write(to: url, atomically: true, encoding: .utf8) } catch {
+                print("CUT LLM FAIL write \(error.localizedDescription)")
+                return 1
+            }
+            print("CUT LLM OK target=\(target.rawValue) entries=\(out.count) sec=\(Int(Date().timeIntervalSince(t0))) first=\(out.first?.text ?? "")")
+            return 0
+        case .failure(let err):
+            print("CUT LLM FAIL \(err.message)")
+            return 1
+        }
+    }
+
     static func cutTranslateCLI(input: String, output: String, targetName: String) -> Int32 {
         guard let text = try? String(contentsOfFile: input, encoding: .utf8) else { print("CUT TRANSLATE FAIL read"); return 1 }
         let entries = VideoCutEngine.parseSRT(text)

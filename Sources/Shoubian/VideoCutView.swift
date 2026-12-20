@@ -885,6 +885,11 @@ struct VideoCutView: View {
                     .lineSpacing(2)
                     .fixedSize(horizontal: false, vertical: true)
 
+                if store.module == .subtitle {
+                    Rectangle().fill(Color(hex: 0xEDEDF0)).frame(height: 1)
+                    llmSettingsSection
+                }
+
                 Rectangle().fill(Color(hex: 0xEDEDF0)).frame(height: 1)
 
                 VStack(alignment: .leading, spacing: 7) {
@@ -950,6 +955,61 @@ struct VideoCutView: View {
         .background(Color(hex: 0xFAFAFB))
     }
 
+    private var llmSettingsSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("大模型翻译").font(.system(size: 11.5, weight: .semibold)).foregroundColor(Color(hex: 0x6E6E73))
+                Spacer()
+                Toggle("", isOn: $store.llmEnabled)
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                    .controlSize(.mini)
+                    .help("开启后翻译字幕优先用大模型")
+            }
+            Text("兼容 OpenAI 接口（/v1/chat/completions）。默认指向本机 Strata；也可填 DeepSeek、Ollama、LM Studio 等。关闭或连不上时自动回退免费翻译。")
+                .font(.system(size: 10.5))
+                .foregroundColor(Color(hex: 0x9A9AA0))
+                .fixedSize(horizontal: false, vertical: true)
+            if store.llmEnabled {
+                llmField("接口地址", text: $store.llmBaseURL, prompt: "http://127.0.0.1:18500/v1")
+                llmField("模型", text: $store.llmModel, prompt: "留空自动取第一个模型")
+                llmField("API Key", text: $store.llmAPIKey, prompt: "本机可留空", secure: true)
+                HStack(spacing: 8) {
+                    Button("测试连接") { store.testLLM() }
+                        .buttonStyle(GhostButtonStyle(height: 24, horizontal: 9, fontSize: 11))
+                        .disabled(store.isTestingLLM)
+                    Spacer()
+                    if store.isTestingLLM {
+                        ProgressView().controlSize(.mini).scaleEffect(0.7)
+                    }
+                }
+                if !store.llmTestMessage.isEmpty {
+                    Text(store.llmTestMessage)
+                        .font(.system(size: 10.5))
+                        .foregroundColor(store.llmTestMessage.hasPrefix("✓") ? Theme.green : (store.llmTestMessage.hasPrefix("✗") ? Color(hex: 0xC0392B) : Theme.sub))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+    }
+
+    private func llmField(_ title: String, text: Binding<String>, prompt: String, secure: Bool = false) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(title).font(.system(size: 10.5)).foregroundColor(Color(hex: 0x8A8A90))
+            if secure {
+                SecureField(prompt, text: text)
+                    .textFieldStyle(.roundedBorder)
+                    .font(.system(size: 11))
+                    .controlSize(.small)
+            } else {
+                TextField(prompt, text: text)
+                    .textFieldStyle(.roundedBorder)
+                    .font(.system(size: 11))
+                    .controlSize(.small)
+            }
+        }
+    }
+
     private var moduleNote: String {
         switch store.module {
         case .filter:
@@ -959,7 +1019,7 @@ struct VideoCutView: View {
         case .montage:
             return "读取文件夹里的视频，按目标时长自动截取片段拼接成片；乱序会随机挑选起点，静音导出会去掉原声。输出 30 fps、H.264 + AAC。"
         case .subtitle:
-            return "两种用法：点「视频转字幕」读取当前加载的视频（不是麦克风）——优先用本机 Whisper 大模型（mlx_whisper，中文 / English / 日本語 / 한국어，带标点；长视频按 5 分钟分段识别）转成 SRT，没装模型时才用 Apple 语音识别；识别语言可选中文 / English / 日本語 / 한국어，选「翻译为」时自动接着翻译成中文 / English / 日本語 / 한국어；也可以导入或粘贴自己的 SRT，点「翻译字幕」翻译后再点「烧录字幕」压进画面，生成 原名_字幕.mp4。"
+            return "两种用法：点「视频转字幕」读取当前加载的视频（不是麦克风）——优先用本机 Whisper 大模型（mlx_whisper，中文 / English / 日本語 / 한국어，带标点；长视频按 5 分钟分段识别）转成 SRT，没装模型时才用 Apple 语音识别；识别语言可选中文 / English / 日本語 / 한국어，选「翻译为」时自动接着翻译成中文 / English / 日本語 / 한국어（上方「大模型翻译」开启时优先用大模型整批翻译，失败自动回退免费翻译）；也可以导入或粘贴自己的 SRT，点「翻译字幕」翻译后再点「烧录字幕」压进画面，生成 原名_字幕.mp4。"
         case .watermark:
             return "给整条视频叠加文字或图片水印：位置可选四角或居中，可调字号 / 大小、颜色、不透明度；文字自动加描边，图片建议透明底 PNG。生成 原名_水印.mp4，原文件不动。"
         case .convert:

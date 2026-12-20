@@ -192,6 +192,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let code = SelfTest.cutASRCLI(input: args[i + 1], language: lang)
             exit(code)
         }
+        if let i = args.firstIndex(of: "--cut-llm"), i + 3 < args.count {
+            let code = SelfTest.cutLLMCLI(input: args[i + 1], output: args[i + 2], targetName: args[i + 3])
+            exit(code)
+        }
         if let i = args.firstIndex(of: "--cut-translate"), i + 3 < args.count {
             let code = SelfTest.cutTranslateCLI(input: args[i + 1], output: args[i + 2], targetName: args[i + 3])
             exit(code)
