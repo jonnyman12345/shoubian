@@ -154,6 +154,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         if let i = args.firstIndex(of: "--cut-module"), i + 2 < args.count {
             var info: [String: String] = ["module": args[i + 1], "path": args[i + 2]]
+            if let li = args.firstIndex(of: "--cut-lang"), li + 1 < args.count {
+                info["lang"] = args[li + 1]
+            }
+            if let tgi = args.firstIndex(of: "--cut-target"), tgi + 1 < args.count {
+                info["target"] = args[tgi + 1]
+            }
             if args.contains("--cut-auto-run") { info["run"] = "1" }
             if args.contains("--cut-asr-run") { info["asr"] = "1" }
             if args.contains("--cut-sample-srt") { info["sample"] = "1" }

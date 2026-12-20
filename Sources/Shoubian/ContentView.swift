@@ -137,6 +137,12 @@ struct ContentView: View {
                 if let name = info["module"], let m = CutModule(rawValue: name) {
                     app.videoCut.selectModule(m)
                 }
+                if let lname = info["lang"], let l = CutSpeechLanguage(rawValue: lname) {
+                    app.videoCut.speechLanguage = l
+                }
+                if let tname = info["target"], let t = CutTranslateTarget(rawValue: tname) {
+                    app.videoCut.translateTarget = t
+                }
                 if info["sample"] == "1" {
                     app.videoCut.subtitleSRT = """
                     1
