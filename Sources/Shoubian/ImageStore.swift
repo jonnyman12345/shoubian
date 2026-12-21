@@ -18,7 +18,7 @@ struct ImageItem: Identifiable {
             parts.append("\(pixelWidth) × \(pixelHeight)")
         }
         parts.append(formatBytes(fileSize))
-        if rotation != 0 { parts.append("已旋转 \(rotation)°") }
+        if rotation != 0 { parts.append(LF("已旋转 %@°", String(rotation))) }
         return parts.joined(separator: " · ")
     }
 }
@@ -106,7 +106,7 @@ final class ImagesStore: ObservableObject {
     @Published var fitMode: ImageFitMode = .fit
     @Published var margin: PageMargin = .small
     @Published var perPage: Int = 1
-    @Published var outputName: String = "合并图片.pdf"
+    @Published var outputName: String = "Merged Images.pdf"
     @Published var outputDir: URL = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
         ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Downloads", isDirectory: true)
     @Published var revealAfter: Bool = true
@@ -192,8 +192,8 @@ final class ImagesStore: ObservableObject {
         p.canChooseFiles = false
         p.canCreateDirectories = true
         p.directoryURL = outputDir
-        p.prompt = "选择"
-        p.title = "选择保存位置"
+        p.prompt = L("选择")
+        p.title = L("选择保存位置")
         if p.runModal() == .OK, let u = p.url {
             outputDir = u
         }
@@ -201,7 +201,7 @@ final class ImagesStore: ObservableObject {
 
     private func normalizedName() -> String {
         var n = outputName.trimmingCharacters(in: .whitespacesAndNewlines)
-        if n.isEmpty { n = "合并图片.pdf" }
+        if n.isEmpty { n = "Merged Images.pdf" }
         if !n.lowercased().hasSuffix(".pdf") { n += ".pdf" }
         return n
     }

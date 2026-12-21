@@ -53,7 +53,7 @@ enum OFDError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .helperMissing:
-            return "找不到 OFD 解析组件（应用资源不完整）。"
+            return L("找不到 OFD 解析组件（应用资源不完整）。")
         case .failed(let msg):
             return msg
         }
@@ -95,7 +95,7 @@ struct OFDConverter {
         }
         let text = String(data: data, encoding: .utf8) ?? ""
         let tail = text.trimmingCharacters(in: .whitespacesAndNewlines).suffix(400)
-        let msg = tail.isEmpty ? "OFD 解析失败（退出码 \(p.terminationStatus)）" : "OFD 解析失败：\(tail)"
+        let msg = tail.isEmpty ? LF("OFD 解析失败（退出码 %@）", String(p.terminationStatus)) : LF("OFD 解析失败：%@", String(tail))
         return .failure(OFDError.failed(String(msg)))
     }
 }
@@ -141,7 +141,7 @@ final class OFDStore: ObservableObject {
                         self.phase = .ready
                         completion?(true, doc.pageCount)
                     } else {
-                        self.phase = .failed("生成的文档无法读取")
+                        self.phase = .failed(L("生成的文档无法读取"))
                         completion?(false, 0)
                     }
                 case .failure(let err):
@@ -217,7 +217,7 @@ final class AppState: ObservableObject {
     let update = UpdateStore()
 
     var version: String {
-        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.17.0"
+        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.17.1"
     }
 
     func addRecent(path: String, name: String, tool: String, detail: String) {
@@ -231,7 +231,7 @@ final class AppState: ObservableObject {
         tool = .ofd
         ofd.open(url) { [weak self] ok, pages in
             guard let self, ok else { return }
-            self.addRecent(path: url.path, name: url.lastPathComponent, tool: "ofd", detail: "\(pages) 页")
+            self.addRecent(path: url.path, name: url.lastPathComponent, tool: "ofd", detail: LF("%@ 页", String(pages)))
         }
     }
 
@@ -263,8 +263,8 @@ final class AppState: ObservableObject {
         p.canChooseDirectories = false
         p.allowsMultipleSelection = false
         p.allowsOtherFileTypes = true
-        p.title = "选择压缩包"
-        p.prompt = "打开"
+        p.title = L("选择压缩包")
+        p.prompt = L("打开")
         if p.runModal() == .OK, let u = p.url {
             openArchive(u)
         }
@@ -275,7 +275,7 @@ final class AppState: ObservableObject {
         markdown.open(url)
         if markdown.fileURL?.path == url.path {
             addRecent(path: url.path, name: url.lastPathComponent, tool: "markdown",
-                      detail: "\(markdown.wordCount) 字")
+                      detail: LF("%@ 字", String(markdown.wordCount)))
         }
     }
 
@@ -284,8 +284,8 @@ final class AppState: ObservableObject {
         p.allowedContentTypes = [UTType(filenameExtension: "md") ?? .plainText, .plainText]
         p.allowsOtherFileTypes = true
         p.allowsMultipleSelection = false
-        p.title = "打开 Markdown 文件"
-        p.prompt = "打开"
+        p.title = L("打开 Markdown 文件")
+        p.prompt = L("打开")
         if p.runModal() == .OK, let u = p.url {
             openMarkdown(u)
         }
@@ -301,7 +301,7 @@ final class AppState: ObservableObject {
         p.allowedContentTypes = [.image]
         p.allowsOtherFileTypes = true
         p.allowsMultipleSelection = false
-        p.title = "选择正面照片"
+        p.title = L("选择正面照片")
         if p.runModal() == .OK, let u = p.url {
             openIDPhoto(u)
         }
@@ -312,7 +312,7 @@ final class AppState: ObservableObject {
         p.allowedContentTypes = [ofdType]
         p.allowsOtherFileTypes = true
         p.allowsMultipleSelection = false
-        p.title = "打开 OFD 文件"
+        p.title = L("打开 OFD 文件")
         if p.runModal() == .OK, let u = p.url {
             openOFD(u)
         }
@@ -323,7 +323,7 @@ final class AppState: ObservableObject {
         p.allowedContentTypes = [.image]
         p.allowsMultipleSelection = true
         p.canChooseDirectories = true
-        p.title = "选择图片"
+        p.title = L("选择图片")
         if p.runModal() == .OK, !p.urls.isEmpty {
             openImages(p.urls)
         }

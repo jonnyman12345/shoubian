@@ -191,7 +191,7 @@ enum VideoEngine {
             try p.run()
         } catch {
             pipe.fileHandleForReading.readabilityHandler = nil
-            return RunResult(code: -1, output: "无法启动 \(executable.lastPathComponent)：\(error.localizedDescription)", lines: [])
+            return RunResult(code: -1, output: LF("无法启动 %@：%@", executable.lastPathComponent, error.localizedDescription), lines: [])
         }
         onStart?(p)
         if let timeout {
@@ -310,7 +310,7 @@ enum VideoEngine {
             thumb = URL(string: first)
         }
         let info = VideoInfo(
-            title: desc.isEmpty ? "抖音视频" : desc,
+            title: desc.isEmpty ? L("抖音视频") : desc,
             uploader: author,
             duration: durationMs / 1000.0,
             extractor: "douyin",
@@ -467,7 +467,7 @@ enum VideoEngine {
             let thumb = parts.count > 4 ? clean(parts[4]) : ""
             let web = parts.count > 5 ? clean(parts[5]) : ""
             return VideoInfo(
-                title: title.isEmpty ? "未命名视频" : title,
+                title: title.isEmpty ? L("未命名视频") : title,
                 uploader: uploader,
                 duration: duration,
                 extractor: extractor,
@@ -594,11 +594,11 @@ final class VideoDownloadStore: ObservableObject {
     func parse() {
         let extracted = VideoEngine.extractURL(from: urlText)
         guard !extracted.isEmpty, extracted.lowercased().hasPrefix("http") else {
-            errorMessage = "请先粘贴视频链接或分享文案"
+            errorMessage = L("请先粘贴视频链接或分享文案")
             return
         }
         guard let exe = VideoEngine.bundledYTDlp else {
-            errorMessage = "缺少 yt-dlp 组件（应用资源不完整）"
+            errorMessage = L("缺少 yt-dlp 组件（应用资源不完整）")
             return
         }
         guard !isParsing && !isDownloading else { return }
@@ -607,7 +607,7 @@ final class VideoDownloadStore: ObservableObject {
         isParsing = true
         errorMessage = nil
         info = nil
-        statusText = "正在解析链接…"
+        statusText = L("正在解析链接…")
         let proxy = effectiveProxy
         let cookies = cookieSource
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
@@ -658,7 +658,7 @@ final class VideoDownloadStore: ObservableObject {
                     self.statusText = ""
                 } else {
                     self.statusText = ""
-                    self.errorMessage = VideoEngine.friendlyError(res.lines, fallback: "解析失败，请检查链接是否正确")
+                    self.errorMessage = VideoEngine.friendlyError(res.lines, fallback: L("解析失败，请检查链接是否正确"))
                 }
             }
         }
@@ -677,7 +677,7 @@ final class VideoDownloadStore: ObservableObject {
 
     func download() {
         guard let info else {
-            errorMessage = "请先解析视频链接"
+            errorMessage = L("请先解析视频链接")
             return
         }
         guard !isDownloading else { return }
@@ -686,7 +686,7 @@ final class VideoDownloadStore: ObservableObject {
             return
         }
         guard let exe = VideoEngine.bundledYTDlp else {
-            errorMessage = "缺少 yt-dlp 组件（应用资源不完整）"
+            errorMessage = L("缺少 yt-dlp 组件（应用资源不完整）")
             return
         }
         let url = lastParsedURL.isEmpty
@@ -695,7 +695,7 @@ final class VideoDownloadStore: ObservableObject {
         do {
             try FileManager.default.createDirectory(at: outputDir, withIntermediateDirectories: true)
         } catch {
-            errorMessage = "无法创建保存目录：\(error.localizedDescription)"
+            errorMessage = LF("无法创建保存目录：%@", error.localizedDescription)
             return
         }
         let outDir = outputDir
@@ -705,7 +705,7 @@ final class VideoDownloadStore: ObservableObject {
         isDownloading = true
         cancelRequested = false
         progress = 0
-        statusText = "正在下载…"
+        statusText = L("正在下载…")
         errorMessage = nil
         lastOutputURL = nil
         dlProcess = nil
@@ -717,12 +717,12 @@ final class VideoDownloadStore: ObservableObject {
                 if let p = VideoEngine.parseProgress(line) {
                     DispatchQueue.main.async {
                         self?.progress = p
-                        self?.statusText = "正在下载 \(Int((p * 100).rounded()))%"
+                        self?.statusText = LF("正在下载 %@", "\(Int((p * 100).rounded()))%")
                     }
                 } else if line.contains("[Merger]") || line.contains("[ExtractAudio]") || line.contains("Merging") {
                     DispatchQueue.main.async {
                         self?.progress = 1
-                        self?.statusText = "正在合并音视频…"
+                        self?.statusText = L("正在合并音视频…")
                     }
                 }
             })
@@ -734,17 +734,17 @@ final class VideoDownloadStore: ObservableObject {
                     self.progress = 1
                     if let path = VideoEngine.parseOutputPath(from: res.lines, outputDir: outDir) {
                         self.lastOutputURL = path
-                        self.statusText = "下载完成"
+                        self.statusText = L("下载完成")
                     } else {
-                        self.errorMessage = "下载完成，但没有找到输出文件"
+                        self.errorMessage = L("下载完成，但没有找到输出文件")
                         self.statusText = ""
                     }
                 } else if self.cancelRequested {
-                    self.statusText = "已取消"
+                    self.statusText = L("已取消")
                     self.errorMessage = nil
                 } else {
                     self.statusText = ""
-                    self.errorMessage = VideoEngine.friendlyError(res.lines, fallback: "下载失败")
+                    self.errorMessage = VideoEngine.friendlyError(res.lines, fallback: L("下载失败"))
                 }
             }
         }
@@ -762,7 +762,7 @@ final class VideoDownloadStore: ObservableObject {
 
     private func downloadDouyin(info: VideoInfo) {
         if quality == .audio {
-            errorMessage = "抖音视频暂不支持仅音频，请选择清晰度下载"
+            errorMessage = L("抖音视频暂不支持仅音频，请选择清晰度下载")
             return
         }
         let pool: [VideoEngine.DouyinGear]
@@ -774,20 +774,20 @@ final class VideoDownloadStore: ObservableObject {
         }
         guard let chosen = pool.max(by: { $0.bitrate < $1.bitrate }),
               let url = URL(string: chosen.url) else {
-            errorMessage = "没有可用的视频地址"
+            errorMessage = L("没有可用的视频地址")
             return
         }
         do {
             try FileManager.default.createDirectory(at: outputDir, withIntermediateDirectories: true)
         } catch {
-            errorMessage = "无法创建保存目录：\(error.localizedDescription)"
+            errorMessage = LF("无法创建保存目录：%@", error.localizedDescription)
             return
         }
         let dest = uniqueDestination(for: info, in: outputDir, ext: "mp4")
         isDownloading = true
         cancelRequested = false
         progress = 0
-        statusText = "正在下载…"
+        statusText = L("正在下载…")
         errorMessage = nil
         lastOutputURL = nil
         dlProcess = nil
@@ -812,7 +812,7 @@ final class VideoDownloadStore: ObservableObject {
             onProgress: { [weak self] p in
                 DispatchQueue.main.async {
                     self?.progress = p
-                    self?.statusText = "正在下载 \(Int((p * 100).rounded()))%"
+                    self?.statusText = LF("正在下载 %@", "\(Int((p * 100).rounded()))%")
                 }
             },
             onDone: { [weak self] result in
@@ -839,14 +839,14 @@ final class VideoDownloadStore: ObservableObject {
         case .success(let url):
             progress = 1
             lastOutputURL = url
-            statusText = "下载完成"
+            statusText = L("下载完成")
         case .failure(let error):
             if cancelRequested {
-                statusText = "已取消"
+                statusText = L("已取消")
                 errorMessage = nil
             } else {
                 statusText = ""
-                errorMessage = "抖音下载失败：\(error.localizedDescription)"
+                errorMessage = LF("抖音下载失败：%@", error.localizedDescription)
             }
         }
     }
@@ -873,7 +873,7 @@ final class VideoDownloadStore: ObservableObject {
         douyinGears = []
         urlText = "https://www.youtube.com/watch?v=jNQXAC9IVRw"
         info = VideoInfo(
-            title: "示例视频：海岸线延时摄影 4K 演示片段",
+            title: L("示例视频：海岸线延时摄影 4K 演示片段"),
             uploader: "@shoubian_demo",
             duration: 95,
             extractor: "youtube",

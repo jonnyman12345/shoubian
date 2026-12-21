@@ -137,7 +137,7 @@ final class VideoCutStore: ObservableObject {
         guard !isInstallingWhisper, !isWorking else { return }
         isInstallingWhisper = true
         whisperInstallError = nil
-        whisperInstallLog = ["准备安装 Whisper 环境…"]
+        whisperInstallLog = [L("准备安装 Whisper 环境…")]
         let job = SpeechJob()
         speechJob = job
         Task.detached(priority: .userInitiated) { [weak self] in
@@ -156,7 +156,7 @@ final class VideoCutStore: ObservableObject {
                 self.speechJob = nil
                 switch r {
                 case .success:
-                    self.whisperInstallLog.append("✓ 完成：Whisper 模型已就绪")
+                    self.whisperInstallLog.append(L("✓ 完成：Whisper 模型已就绪"))
                 case .failure(let err):
                     self.whisperInstallError = err.message
                     self.whisperInstallLog.append("✗ " + err.message)
@@ -174,7 +174,7 @@ final class VideoCutStore: ObservableObject {
         var cfg = llmConfig
         cfg.enabled = true
         isTestingLLM = true
-        llmTestMessage = "正在测试连接…"
+        llmTestMessage = L("正在测试连接…")
         Task.detached(priority: .userInitiated) { [weak self] in
             let r = await VideoCutEngine.llmTest(config: cfg)
             await MainActor.run {
@@ -277,6 +277,12 @@ final class VideoCutStore: ObservableObject {
     }
 
     static func formatTime(_ s: Double) -> String {
+        if isEnglishUI {
+            if s < 60 { return String(format: "%.1fs", s) }
+            let m = Int(s) / 60
+            let sec = s - Double(m * 60)
+            return String(format: "%dm %.0fs", m, sec)
+        }
         if s < 60 { return String(format: "%.1f 秒", s) }
         let m = Int(s) / 60
         let sec = s - Double(m * 60)
@@ -344,7 +350,7 @@ final class VideoCutStore: ObservableObject {
     func start() {
         guard !isWorking else { return }
         guard hasFFmpeg else {
-            errorMessage = "未找到 ffmpeg。请先安装（终端执行 brew install ffmpeg），再重新打开手边。"
+            errorMessage = L("未找到 ffmpeg。请先安装（终端执行 brew install ffmpeg），再重新打开手边。")
             return
         }
         switch module {
@@ -361,11 +367,11 @@ final class VideoCutStore: ObservableObject {
     func cancel() {
         if isTranscribing || isTranslating {
             speechJob?.cancel()
-            statusText = "正在停止…"
+            statusText = L("正在停止…")
             return
         }
         token?.cancel()
-        statusText = "正在停止…"
+        statusText = L("正在停止…")
     }
 
     private func beginWork(_ text: String) -> CutCancelToken {
@@ -405,11 +411,11 @@ final class VideoCutStore: ObservableObject {
 
     private func startFilter() {
         guard !items.isEmpty else {
-            errorMessage = "请先把视频拖进来"
+            errorMessage = L("请先把视频拖进来")
             return
         }
         if analyzing {
-            errorMessage = "正在分析停顿，请稍等几秒再开始"
+            errorMessage = L("正在分析停顿，请稍等几秒再开始")
             return
         }
         let mode = filterMode
@@ -418,10 +424,10 @@ final class VideoCutStore: ObservableObject {
             return (item, a)
         }
         guard !jobs.isEmpty else {
-            errorMessage = "选中的视频没有可剪的停顿（或还没分析完），换一档模式再试。"
+            errorMessage = L("选中的视频没有可剪的停顿（或还没分析完），换一档模式再试。")
             return
         }
-        let tok = beginWork("准备去停顿…")
+        let tok = beginWork(L("准备去停顿…"))
         let total = jobs.reduce(0.0) { $0 + $1.1.keptDuration }
         let outDir = VideoCutEngine.outputBase
         Task.detached(priority: .userInitiated) { [weak self] in
@@ -435,7 +441,7 @@ final class VideoCutStore: ObservableObject {
                 let hasAudio = item.info?.hasAudio ?? true
                 let base = done
                 await MainActor.run { [weak self] in
-                    self?.statusText = "正在去停顿 \(i + 1)/\(jobs.count)：\(item.name)"
+                    self?.statusText = LF("正在去停顿 %@/%@：%@", String(i + 1), String(jobs.count), item.name)
                 }
                 let r = VideoCutEngine.runFilter(url: item.url, mode: mode, analysis: analysis, outURL: out,
                                                  hasAudio: hasAudio, token: tok) { p in
@@ -461,20 +467,20 @@ final class VideoCutStore: ObservableObject {
         endWork()
         results = outs
         if cancelled {
-            statusText = outs.isEmpty ? "已停止，未生成文件" : "已停止 · 已生成 \(outs.count) 个"
-            if let u = outs.last { lastOutputURL = u; lastOutputDetail = "已停止 · 已生成 \(outs.count) 个" }
+            statusText = outs.isEmpty ? L("已停止，未生成文件") : LF("已停止 · 已生成 %@ 个", String(outs.count))
+            if let u = outs.last { lastOutputURL = u; lastOutputDetail = LF("已停止 · 已生成 %@ 个", String(outs.count)) }
             return
         }
         if !errors.isEmpty {
-            statusText = "完成，\(errors.count) 个失败"
+            statusText = LF("完成，%@ 个失败", String(errors.count))
             errorMessage = errors.joined(separator: "\n")
         } else {
-            statusText = "完成 · 生成 \(outs.count) 个文件"
+            statusText = LF("完成 · 生成 %@ 个文件", String(outs.count))
         }
         if let u = outs.first {
             progress = 1
             lastOutputURL = u
-            lastOutputDetail = "去停顿 · \(mode.rawValue) · \(outs.count) 个"
+            lastOutputDetail = LF("去停顿 · %@ · %@ 个", L(mode.rawValue), String(outs.count))
             NSWorkspace.shared.activateFileViewerSelecting([u])
         }
     }
@@ -483,16 +489,16 @@ final class VideoCutStore: ObservableObject {
 
     private func startSplit() {
         guard !items.isEmpty else {
-            errorMessage = "请先把视频拖进来"
+            errorMessage = L("请先把视频拖进来")
             return
         }
         let mode = splitMode
         let seconds = Double(splitSeconds.trimmingCharacters(in: .whitespaces)) ?? 0
         if mode == .byDuration && seconds < 1 {
-            errorMessage = "每段时长至少 1 秒"
+            errorMessage = L("每段时长至少 1 秒")
             return
         }
-        let tok = beginWork("准备分割…")
+        let tok = beginWork(L("准备分割…"))
         let snapshot = items
         Task.detached(priority: .userInitiated) { [weak self] in
             var outs: [URL] = []
@@ -503,28 +509,28 @@ final class VideoCutStore: ObservableObject {
                 if tok.isCancelled { cancelled = true; break }
                 let info = item.info ?? VideoCutEngine.probe(item.url)
                 guard let info, info.duration > 0 else {
-                    errs.append("\(item.name)：读不出文件信息")
+                    errs.append(LF("%@：读不出文件信息", item.name))
                     continue
                 }
                 var shots: [Double] = []
                 if mode == .byShot {
                     await MainActor.run { [weak self] in
-                        self?.statusText = "正在检测镜头 \(idx + 1)/\(count)：\(item.name)"
+                        self?.statusText = LF("正在检测镜头 %@/%@：%@", String(idx + 1), String(count), item.name)
                     }
                     shots = VideoCutEngine.detectShotTimes(url: item.url)
                     if shots.isEmpty {
-                        errs.append("\(item.name)：没有检测到明显的镜头切换，可改用「按时长」")
+                        errs.append(LF("%@：没有检测到明显的镜头切换，可改用「按时长」", item.name))
                         continue
                     }
                 }
                 let segs = VideoCutEngine.splitSegments(duration: info.duration, mode: mode, seconds: seconds, shots: shots)
                 guard segs.count >= 1 else {
-                    errs.append("\(item.name)：切不出片段")
+                    errs.append(LF("%@：切不出片段", item.name))
                     continue
                 }
                 let folder = VideoCutEngine.uniqueURL(VideoCutEngine.outputBase, "\(VideoCutEngine.baseName(item.url))_分割")
                 await MainActor.run { [weak self] in
-                    self?.statusText = "正在分割 \(idx + 1)/\(count)：\(item.name)（\(segs.count) 段）"
+                    self?.statusText = LF("正在分割 %@/%@：%@（%@ 段）", String(idx + 1), String(count), item.name, String(segs.count))
                 }
                 let baseProgress = Double(idx) / Double(count)
                 let r = VideoCutEngine.runSplit(url: item.url, segments: segs, outDir: folder,
@@ -549,19 +555,19 @@ final class VideoCutStore: ObservableObject {
         endWork()
         results = outs
         if cancelled {
-            statusText = outs.isEmpty ? "已停止，未生成文件" : "已停止 · 已生成 \(outs.count) 段"
+            statusText = outs.isEmpty ? L("已停止，未生成文件") : LF("已停止 · 已生成 %@ 段", String(outs.count))
             return
         }
         if !errors.isEmpty {
-            statusText = "完成，\(errors.count) 个失败"
+            statusText = LF("完成，%@ 个失败", String(errors.count))
             errorMessage = errors.joined(separator: "\n")
         } else {
-            statusText = "完成 · 生成 \(outs.count) 个片段"
+            statusText = LF("完成 · 生成 %@ 个片段", String(outs.count))
         }
         if let first = outs.first {
             progress = 1
             lastOutputURL = first
-            lastOutputDetail = "分割 · \(outs.count) 段"
+            lastOutputDetail = LF("分割 · %@ 段", String(outs.count))
             let folder = first.deletingLastPathComponent()
             NSWorkspace.shared.activateFileViewerSelecting([first])
             _ = folder
@@ -572,22 +578,22 @@ final class VideoCutStore: ObservableObject {
 
     private func startMontage() {
         guard let folder = montageFolder else {
-            errorMessage = "请先选择或拖入素材文件夹"
+            errorMessage = L("请先选择或拖入素材文件夹")
             return
         }
         guard let target = Double(montageSeconds.trimmingCharacters(in: .whitespaces)), target >= 1 else {
-            errorMessage = "目标时长至少 1 秒"
+            errorMessage = L("目标时长至少 1 秒")
             return
         }
         let random = montageRandom
         let mute = montageMute
-        let tok = beginWork("正在读取素材…")
+        let tok = beginWork(L("正在读取素材…"))
         Task.detached(priority: .userInitiated) { [weak self] in
             let r = VideoCutEngine.runMontage(folder: folder, target: target, random: random, mute: mute,
                                               token: tok) { p in
                 Task { @MainActor [weak self] in
                     self?.setProgress(p)
-                    self?.statusText = "正在生成混剪…"
+                    self?.statusText = L("正在生成混剪…")
                 }
             }
             await MainActor.run { [weak self] in
@@ -596,14 +602,14 @@ final class VideoCutStore: ObservableObject {
                 if let url = r.url {
                     self.results = [url]
                     self.progress = 1
-                    self.statusText = "完成 · 混剪已生成"
+                    self.statusText = L("完成 · 混剪已生成")
                     self.lastOutputURL = url
-                    self.lastOutputDetail = "混剪 · \(Int(target)) 秒\(mute ? " · 静音" : "")"
+                    self.lastOutputDetail = L("混剪") + " · " + LF("%@ 秒", String(Int(target))) + (mute ? " · " + L("静音") : "")
                     NSWorkspace.shared.activateFileViewerSelecting([url])
                 } else if r.cancelled {
-                    self.statusText = "已停止，未生成文件"
+                    self.statusText = L("已停止，未生成文件")
                 } else {
-                    self.fail(r.error ?? "混剪失败")
+                    self.fail(r.error ?? L("混剪失败"))
                 }
             }
         }
@@ -613,11 +619,11 @@ final class VideoCutStore: ObservableObject {
 
     private func startConvert() {
         guard !items.isEmpty else {
-            errorMessage = "请先把视频拖进来"
+            errorMessage = L("请先把视频拖进来")
             return
         }
         let target = convertTarget
-        let tok = beginWork("准备转换…")
+        let tok = beginWork(L("准备转换…"))
         let snapshot = items
         let outDir = VideoCutEngine.outputBase
         Task.detached(priority: .userInitiated) { [weak self] in
@@ -630,11 +636,11 @@ final class VideoCutStore: ObservableObject {
                 let info = item.info ?? VideoCutEngine.probe(item.url)
                 let dur = info?.duration ?? 0
                 if target == .mp4 && !(info?.hasVideo ?? true) {
-                    errs.append("\(item.name)：不是视频，无法转成 MP4")
+                    errs.append(LF("%@：不是视频，无法转成 MP4", item.name))
                     continue
                 }
                 if (target == .m4a || target == .mp3) && !(info?.hasAudio ?? false) {
-                    errs.append("\(item.name)：没有声音，无法提取音频")
+                    errs.append(LF("%@：没有声音，无法提取音频", item.name))
                     continue
                 }
                 let name: String = {
@@ -646,7 +652,7 @@ final class VideoCutStore: ObservableObject {
                 }()
                 let out = VideoCutEngine.uniqueURL(outDir, name)
                 await MainActor.run { [weak self] in
-                    self?.statusText = "正在转换 \(i + 1)/\(snapshot.count)：\(item.name)"
+                    self?.statusText = LF("正在转换 %@/%@：%@", String(i + 1), String(snapshot.count), item.name)
                 }
                 let base = done
                 let r = VideoCutEngine.runConvert(url: item.url, target: target, outURL: out, duration: dur,
@@ -668,17 +674,17 @@ final class VideoCutStore: ObservableObject {
                 self.endWork()
                 self.results = outs
                 if cancelled {
-                    self.statusText = outs.isEmpty ? "已停止，未生成文件" : "已停止 · 已生成 \(outs.count) 个"
+                    self.statusText = outs.isEmpty ? L("已停止，未生成文件") : LF("已停止 · 已生成 %@ 个", String(outs.count))
                 } else if !errs.isEmpty {
-                    self.statusText = "完成，\(errs.count) 个失败"
+                    self.statusText = LF("完成，%@ 个失败", String(errs.count))
                     self.errorMessage = errs.joined(separator: "\n")
                 } else {
-                    self.statusText = "完成 · 生成 \(outs.count) 个文件"
+                    self.statusText = LF("完成 · 生成 %@ 个文件", String(outs.count))
                 }
                 if let u = outs.first {
                     if !cancelled { self.progress = 1 }
                     self.lastOutputURL = u
-                    self.lastOutputDetail = "\(target.rawValue) · \(outs.count) 个"
+                    self.lastOutputDetail = LF("%@ · %@ 个", L(target.rawValue), String(outs.count))
                     NSWorkspace.shared.activateFileViewerSelecting([u])
                 }
             }
@@ -689,16 +695,16 @@ final class VideoCutStore: ObservableObject {
 
     private func startSubtitle() {
         guard !items.isEmpty else {
-            errorMessage = "请先把视频拖进来"
+            errorMessage = L("请先把视频拖进来")
             return
         }
         let entries = VideoCutEngine.parseSRT(subtitleSRT)
         guard !entries.isEmpty else {
-            errorMessage = "字幕内容为空，或 SRT 格式无法解析（需要「序号 / 时间 --> 时间 / 文字」的 SRT 格式）"
+            errorMessage = L("字幕内容为空，或 SRT 格式无法解析（需要「序号 / 时间 --> 时间 / 文字」的 SRT 格式）")
             return
         }
         let size = subtitleSize
-        let tok = beginWork("准备烧录字幕…")
+        let tok = beginWork(L("准备烧录字幕…"))
         let snapshot = items
         let outDir = VideoCutEngine.outputBase
         Task.detached(priority: .userInitiated) { [weak self] in
@@ -709,11 +715,11 @@ final class VideoCutStore: ObservableObject {
             for (i, item) in snapshot.enumerated() {
                 if tok.isCancelled { break }
                 let info = item.info ?? VideoCutEngine.probe(item.url)
-                guard let info else { errs.append("\(item.name)：读不出文件信息"); continue }
-                guard info.hasVideo else { errs.append("\(item.name)：不是视频，无法烧录字幕"); continue }
+                guard let info else { errs.append(LF("%@：读不出文件信息", item.name)); continue }
+                guard info.hasVideo else { errs.append(LF("%@：不是视频，无法烧录字幕", item.name)); continue }
                 let out = VideoCutEngine.uniqueURL(outDir, "\(VideoCutEngine.baseName(item.url))_字幕.mp4")
                 await MainActor.run { [weak self] in
-                    self?.statusText = "正在烧录字幕 \(i + 1)/\(snapshot.count)：\(item.name)"
+                    self?.statusText = LF("正在烧录字幕 %@/%@：%@", String(i + 1), String(snapshot.count), item.name)
                 }
                 let base = done
                 let r = VideoCutEngine.runBurnSubtitle(url: item.url, outURL: out, entries: entries, size: size,
@@ -735,17 +741,17 @@ final class VideoCutStore: ObservableObject {
                 self.endWork()
                 self.results = outs
                 if cancelled {
-                    self.statusText = outs.isEmpty ? "已停止，未生成文件" : "已停止 · 已生成 \(outs.count) 个"
+                    self.statusText = outs.isEmpty ? L("已停止，未生成文件") : LF("已停止 · 已生成 %@ 个", String(outs.count))
                 } else if !errs.isEmpty {
-                    self.statusText = "完成，\(errs.count) 个失败"
+                    self.statusText = LF("完成，%@ 个失败", String(errs.count))
                     self.errorMessage = errs.joined(separator: "\n")
                 } else {
-                    self.statusText = "完成 · 烧录 \(outs.count) 个字幕视频"
+                    self.statusText = LF("完成 · 烧录 %@ 个字幕视频", String(outs.count))
                 }
                 if let u = outs.first {
                     if !cancelled { self.progress = 1 }
                     self.lastOutputURL = u
-                    self.lastOutputDetail = "字幕 · \(entries.count) 条 · \(size.rawValue)"
+                    self.lastOutputDetail = LF("字幕 · %@ 条 · %@", String(entries.count), L(size.rawValue))
                     NSWorkspace.shared.activateFileViewerSelecting([u])
                 }
             }
@@ -756,7 +762,7 @@ final class VideoCutStore: ObservableObject {
     func startTranscribe() {
         guard !isWorking else { return }
         guard let item = items.first else {
-            errorMessage = "请先把要转字幕的视频拖进来"
+            errorMessage = L("请先把要转字幕的视频拖进来")
             return
         }
         let language = speechLanguage
@@ -772,7 +778,7 @@ final class VideoCutStore: ObservableObject {
         isTranscribing = true
         transcribeProgress = 0
         progress = 0
-        statusText = VideoCutEngine.whisperReady ? "正在用本机 Whisper 模型识别加载的视频…" : "正在准备识别加载的视频…"
+        statusText = VideoCutEngine.whisperReady ? L("正在用本机 Whisper 模型识别加载的视频…") : L("正在准备识别加载的视频…")
         errorMessage = nil
         let job = SpeechJob()
         speechJob = job
@@ -784,7 +790,7 @@ final class VideoCutStore: ObservableObject {
                 Task { @MainActor [weak self] in
                     self?.transcribeProgress = p
                     self?.progress = p * transcribeShare
-                    self?.statusText = "正在识别视频声音（\(language.rawValue)）… \(Int(p * 100))%"
+                    self?.statusText = LF("正在识别视频声音（%@）… %@", L(language.rawValue), "\(Int(p * 100))%")
                 }
             }
             switch result {
@@ -795,8 +801,8 @@ final class VideoCutStore: ObservableObject {
                     self.isTranscribing = false
                     self.speechJob = nil
                     self.progress = 0
-                    if err.message == "已停止" {
-                        self.statusText = "已停止"
+                    if err.message == L("已停止") || err.message == "已停止" {
+                        self.statusText = L("已停止")
                     } else {
                         self.statusText = ""
                         self.errorMessage = err.message
@@ -812,17 +818,17 @@ final class VideoCutStore: ObservableObject {
                         self.subtitleSRT = VideoCutEngine.buildSRT(entries)
                         self.progress = 1
                         self.transcribeProgress = 1
-                        self.statusText = "视频转字幕完成 · \(entries.count) 条（\(language.rawValue)）"
+                        self.statusText = LF("视频转字幕完成 · %@ 条（%@）", String(entries.count), L(language.rawValue))
                     }
                     return
                 }
                 await MainActor.run { [weak self] in
-                    self?.statusText = "识别完成 \(entries.count) 条，正在翻译为 \(target.rawValue)…"
+                    self?.statusText = LF("识别完成 %@ 条，正在翻译为 %@…", String(entries.count), L(target.rawValue))
                 }
                 let translated = await VideoCutEngine.translate(entries: entries, to: target, job: job, llm: llm) { p in
                     Task { @MainActor [weak self] in
                         self?.progress = transcribeShare + p * (1 - transcribeShare)
-                        self?.statusText = "正在翻译为 \(target.rawValue)… \(Int(p * 100))%"
+                        self?.statusText = LF("正在翻译为 %@… %@", L(target.rawValue), "\(Int(p * 100))%")
                     }
                 }
                 await MainActor.run { [weak self] in
@@ -836,15 +842,15 @@ final class VideoCutStore: ObservableObject {
                         self.subtitleSRT = VideoCutEngine.buildSRT(out)
                         self.progress = 1
                         self.transcribeProgress = 1
-                        self.statusText = "视频转字幕并翻译完成 · \(out.count) 条 → \(target.rawValue)"
+                        self.statusText = LF("视频转字幕并翻译完成 · %@ 条 → %@", String(out.count), L(target.rawValue))
                     case .failure(let err):
                         self.subtitleSRT = VideoCutEngine.buildSRT(entries)
                         self.progress = 1
                         self.transcribeProgress = 1
-                        if err.message == "已停止" {
-                            self.statusText = "已停止翻译，保留识别出的原字幕"
+                        if err.message == L("已停止") || err.message == "已停止" {
+                            self.statusText = L("已停止翻译，保留识别出的原字幕")
                         } else {
-                            self.statusText = "视频转字幕完成 · 翻译失败（保留原语言字幕）"
+                            self.statusText = L("视频转字幕完成 · 翻译失败（保留原语言字幕）")
                             self.errorMessage = err.message
                         }
                     }
@@ -857,19 +863,19 @@ final class VideoCutStore: ObservableObject {
     func startTranslate() {
         guard !isWorking else { return }
         guard translateTarget.code != nil else {
-            errorMessage = "请先在「翻译为」里选择目标语言（中文 / English / 日本語 / 한국어）"
+            errorMessage = L("请先在「翻译为」里选择目标语言（中文 / English / 日本語 / 한국어）")
             return
         }
         let target = translateTarget
         let entries = VideoCutEngine.parseSRT(subtitleSRT)
         guard !entries.isEmpty else {
-            errorMessage = "字幕内容为空或 SRT 无法解析，先「视频转字幕」、导入或粘贴 SRT 后再翻译"
+            errorMessage = L("字幕内容为空或 SRT 无法解析，先「视频转字幕」、导入或粘贴 SRT 后再翻译")
             return
         }
         isWorking = true
         isTranslating = true
         progress = 0
-        statusText = "正在翻译字幕 → \(target.rawValue)…"
+        statusText = LF("正在翻译字幕 → %@…", L(target.rawValue))
         errorMessage = nil
         let job = SpeechJob()
         speechJob = job
@@ -878,7 +884,7 @@ final class VideoCutStore: ObservableObject {
             let result = await VideoCutEngine.translate(entries: entries, to: target, job: job, llm: llm) { p in
                 Task { @MainActor [weak self] in
                     self?.progress = p
-                    self?.statusText = "正在翻译字幕 → \(target.rawValue)… \(Int(p * 100))%"
+                    self?.statusText = LF("正在翻译字幕 → %@… %@", L(target.rawValue), "\(Int(p * 100))%")
                 }
             }
             await MainActor.run { [weak self] in
@@ -890,11 +896,11 @@ final class VideoCutStore: ObservableObject {
                 case .success(let out):
                     self.subtitleSRT = VideoCutEngine.buildSRT(out)
                     self.progress = 1
-                    self.statusText = "翻译完成 · \(out.count) 条 → \(target.rawValue)"
+                    self.statusText = LF("翻译完成 · %@ 条 → %@", String(out.count), L(target.rawValue))
                 case .failure(let err):
                     self.progress = 0
-                    if err.message == "已停止" {
-                        self.statusText = "已停止，原字幕保留"
+                    if err.message == L("已停止") || err.message == "已停止" {
+                        self.statusText = L("已停止，原字幕保留")
                     } else {
                         self.statusText = ""
                         self.errorMessage = err.message
@@ -908,7 +914,7 @@ final class VideoCutStore: ObservableObject {
 
     private func startWatermark() {
         guard !items.isEmpty else {
-            errorMessage = "请先把视频拖进来"
+            errorMessage = L("请先把视频拖进来")
             return
         }
         var config = CutWatermarkConfig()
@@ -923,16 +929,16 @@ final class VideoCutStore: ObservableObject {
         switch wmKind {
         case .text:
             guard !wmText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-                errorMessage = "请填写水印文字"
+                errorMessage = L("请填写水印文字")
                 return
             }
         case .image:
             guard wmImage != nil else {
-                errorMessage = "请先选择水印图片（PNG 透明底效果最好）"
+                errorMessage = L("请先选择水印图片（PNG 透明底效果最好）")
                 return
             }
         }
-        let tok = beginWork("准备添加水印…")
+        let tok = beginWork(L("准备添加水印…"))
         let snapshot = items
         let outDir = VideoCutEngine.outputBase
         Task.detached(priority: .userInitiated) { [weak self] in
@@ -943,11 +949,11 @@ final class VideoCutStore: ObservableObject {
             for (i, item) in snapshot.enumerated() {
                 if tok.isCancelled { break }
                 let info = item.info ?? VideoCutEngine.probe(item.url)
-                guard let info else { errs.append("\(item.name)：读不出文件信息"); continue }
-                guard info.hasVideo else { errs.append("\(item.name)：不是视频，无法加水印"); continue }
+                guard let info else { errs.append(LF("%@：读不出文件信息", item.name)); continue }
+                guard info.hasVideo else { errs.append(LF("%@：不是视频，无法加水印", item.name)); continue }
                 let out = VideoCutEngine.uniqueURL(outDir, "\(VideoCutEngine.baseName(item.url))_水印.mp4")
                 await MainActor.run { [weak self] in
-                    self?.statusText = "正在加水印 \(i + 1)/\(snapshot.count)：\(item.name)"
+                    self?.statusText = LF("正在加水印 %@/%@：%@", String(i + 1), String(snapshot.count), item.name)
                 }
                 let base = done
                 let r = VideoCutEngine.runWatermark(url: item.url, outURL: out, config: config, info: info, token: tok) { p in
@@ -968,17 +974,17 @@ final class VideoCutStore: ObservableObject {
                 self.endWork()
                 self.results = outs
                 if cancelled {
-                    self.statusText = outs.isEmpty ? "已停止，未生成文件" : "已停止 · 已生成 \(outs.count) 个"
+                    self.statusText = outs.isEmpty ? L("已停止，未生成文件") : LF("已停止 · 已生成 %@ 个", String(outs.count))
                 } else if !errs.isEmpty {
-                    self.statusText = "完成，\(errs.count) 个失败"
+                    self.statusText = LF("完成，%@ 个失败", String(errs.count))
                     self.errorMessage = errs.joined(separator: "\n")
                 } else {
-                    self.statusText = "完成 · 加水印 \(outs.count) 个视频"
+                    self.statusText = LF("完成 · 加水印 %@ 个视频", String(outs.count))
                 }
                 if let u = outs.first {
                     if !cancelled { self.progress = 1 }
                     self.lastOutputURL = u
-                    self.lastOutputDetail = "水印 · \(config.position.rawValue) · \(config.kind.rawValue)"
+                    self.lastOutputDetail = LF("水印 · %@ · %@", L(config.position.rawValue), L(config.kind.rawValue))
                     NSWorkspace.shared.activateFileViewerSelecting([u])
                 }
             }
@@ -989,10 +995,10 @@ final class VideoCutStore: ObservableObject {
 
     private func startReview() {
         guard !items.isEmpty else {
-            errorMessage = "请先把要发的视频拖进来"
+            errorMessage = L("请先把要发的视频拖进来")
             return
         }
-        let tok = beginWork("准备检查…")
+        let tok = beginWork(L("准备检查…"))
         let snapshot = items
         reviewResults = []
         Task.detached(priority: .userInitiated) { [weak self] in
@@ -1000,7 +1006,7 @@ final class VideoCutStore: ObservableObject {
             for (i, item) in snapshot.enumerated() {
                 if tok.isCancelled { break }
                 await MainActor.run { [weak self] in
-                    self?.statusText = "正在检查 \(i + 1)/\(snapshot.count)：\(item.name)"
+                    self?.statusText = LF("正在检查 %@/%@：%@", String(i + 1), String(snapshot.count), item.name)
                     self?.progress = Double(i) / Double(max(1, snapshot.count))
                 }
                 let r = VideoCutEngine.review(url: item.url, token: tok)
@@ -1012,10 +1018,10 @@ final class VideoCutStore: ObservableObject {
                 self.endWork()
                 self.reviewResults = results
                 if cancelled {
-                    self.statusText = "已停止"
+                    self.statusText = L("已停止")
                 } else {
                     self.progress = 1
-                    self.statusText = "检查完成 · \(results.count) 个文件"
+                    self.statusText = LF("检查完成 · %@ 个文件", String(results.count))
                 }
             }
         }
@@ -1023,14 +1029,14 @@ final class VideoCutStore: ObservableObject {
 
     func fixVolume(for result: CutReviewResult) {
         guard !isWorking else { return }
-        let tok = beginWork("正在调整音量…")
+        let tok = beginWork(L("正在调整音量…"))
         let out = VideoCutEngine.uniqueURL(VideoCutEngine.outputBase, "\(VideoCutEngine.baseName(result.url))_已调音量.mp4")
         Task.detached(priority: .userInitiated) { [weak self] in
             let r = VideoCutEngine.runFixVolume(url: result.url, outURL: out, duration: result.duration, target: -16,
                                                 token: tok) { p in
                 Task { @MainActor [weak self] in
                     self?.setProgress(p)
-                    self?.statusText = "正在调整音量…"
+                    self?.statusText = L("正在调整音量…")
                 }
             }
             await MainActor.run { [weak self] in
@@ -1038,15 +1044,15 @@ final class VideoCutStore: ObservableObject {
                 self.endWork()
                 if r.ok {
                     self.progress = 1
-                    self.statusText = "完成 · 已另存 \(out.lastPathComponent)"
+                    self.statusText = LF("完成 · 已另存 %@", out.lastPathComponent)
                     self.results = [out]
                     self.lastOutputURL = out
-                    self.lastOutputDetail = "调音量 · -16 LUFS"
+                    self.lastOutputDetail = L("调音量") + " · -16 LUFS"
                     NSWorkspace.shared.activateFileViewerSelecting([out])
                 } else if r.cancelled {
-                    self.statusText = "已停止"
+                    self.statusText = L("已停止")
                 } else {
-                    self.errorMessage = "调整音量失败：\(VideoCutEngine.shortError(r.log))"
+                    self.errorMessage = LF("调整音量失败：%@", VideoCutEngine.shortError(r.log))
                     self.statusText = ""
                 }
             }

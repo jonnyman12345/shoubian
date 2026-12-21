@@ -347,19 +347,19 @@ final class ParcelStore: ObservableObject {
         errorMessage = nil
         history = []
         number = "SF1234567890123"
-        remark = "演示单号"
+        remark = isEnglishUI ? "Demo parcel" : "演示单号"
         result = ParcelResult(
             number: "SF1234567890123",
             carrierCode: "shunfeng",
-            carrierName: "顺丰速运",
+            carrierName: L("顺丰速运"),
             state: "5",
             isChecked: false,
             events: [
-                ParcelEvent(time: "2026-12-19 04:10:22", context: "快件已到达【广州天河体育中心营业点】，快递员张师傅正在派送，请保持电话畅通", location: "广东省广州市天河区"),
-                ParcelEvent(time: "2026-12-18 23:40:15", context: "快件离开【广州转运中心】，正发往【广州天河体育中心营业点】", location: "广东省广州市"),
-                ParcelEvent(time: "2026-12-18 19:20:30", context: "快件已到达【广州转运中心】", location: "广东省广州市"),
-                ParcelEvent(time: "2026-12-18 15:05:12", context: "快件离开【深圳宝安转运中心】，正发往【广州转运中心】", location: "广东省深圳市"),
-                ParcelEvent(time: "2026-12-18 11:32:08", context: "顺丰速运已收取快件，揽收员：陈师傅", location: "广东省深圳市南山区")
+                ParcelEvent(time: "2026-12-19 04:10:22", context: L("快件已到达【广州天河体育中心营业点】，快递员张师傅正在派送，请保持电话畅通"), location: L("广东省广州市天河区")),
+                ParcelEvent(time: "2026-12-18 23:40:15", context: L("快件离开【广州转运中心】，正发往【广州天河体育中心营业点】"), location: L("广东省广州市")),
+                ParcelEvent(time: "2026-12-18 19:20:30", context: L("快件已到达【广州转运中心】"), location: L("广东省广州市")),
+                ParcelEvent(time: "2026-12-18 15:05:12", context: L("快件离开【深圳宝安转运中心】，正发往【广州转运中心】"), location: L("广东省深圳市")),
+                ParcelEvent(time: "2026-12-18 11:32:08", context: L("顺丰速运已收取快件，揽收员：陈师傅"), location: L("广东省深圳市南山区"))
             ],
             fetchedAt: Date()
         )

@@ -45,7 +45,7 @@ struct MarkdownView: View {
         )) {
             Button("好", role: .cancel) { }
         } message: {
-            Text(store.errorMessage ?? "")
+            Text(LocalizedStringKey(store.errorMessage ?? ""))
         }
     }
 
@@ -62,7 +62,7 @@ struct MarkdownView: View {
                 if store.isDirty {
                     Circle().fill(Color(hex: 0xE8840B)).frame(width: 6, height: 6)
                 }
-                Text("· \(store.wordCount) 字 · \(store.lineCount) 行")
+                Text(LF("· %@ 字 · %@ 行", String(store.wordCount), String(store.lineCount)))
                     .font(.system(size: 12))
                     .foregroundColor(Color(hex: 0x9A9AA0))
             }
@@ -89,20 +89,20 @@ struct MarkdownView: View {
 
             Picker("", selection: $store.mode) {
                 ForEach(MarkdownStore.ViewMode.allCases) { m in
-                    Text(m.rawValue).tag(m)
+                    Text(LocalizedStringKey(m.rawValue)).tag(m)
                 }
             }
             .pickerStyle(.segmented)
             .labelsHidden()
             .frame(width: 170)
-            .help("切换 编辑 / 分栏 / 预览")
+            .help(L("切换 编辑 / 分栏 / 预览"))
 
             Spacer()
 
             if store.isExporting {
                 HStack(spacing: 6) {
                     ProgressView().controlSize(.small)
-                    Text(store.exportingLabel)
+                    Text(LocalizedStringKey(store.exportingLabel))
                         .font(.system(size: 11.5))
                         .foregroundColor(Theme.sub)
                 }
@@ -182,10 +182,10 @@ struct MarkdownView: View {
 
     private func paneHeader(title: String, detail: String) -> some View {
         HStack(spacing: 8) {
-            Text(title)
+            Text(LocalizedStringKey(title))
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundColor(Color(hex: 0x6E6E73))
-            Text(detail)
+            Text(LocalizedStringKey(detail))
                 .font(.system(size: 10.5))
                 .foregroundColor(Color(hex: 0xA0A0A6))
             Spacer()

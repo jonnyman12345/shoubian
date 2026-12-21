@@ -20,7 +20,7 @@ final class MarkdownStore: ObservableObject {
             schedulePreview()
         }
     }
-    @Published var fileName: String = "未命名.md"
+    @Published var fileName: String = isEnglishUI ? "Untitled.md" : "未命名.md"
     @Published var fileURL: URL?
     @Published var isDirty = false
     @Published var mode: ViewMode = .split
@@ -40,7 +40,7 @@ final class MarkdownStore: ObservableObject {
         suppressDirty = true
         text = MarkdownStore.sampleText
         suppressDirty = false
-        previewHTML = MarkdownHTML.document(from: text, title: "示例文档")
+        previewHTML = MarkdownHTML.document(from: text, title: L("示例文档"))
         previewText = text
     }
 
@@ -75,7 +75,7 @@ final class MarkdownStore: ObservableObject {
         suppressDirty = true
         text = MarkdownStore.sampleText
         suppressDirty = false
-        fileName = "示例文档.md"
+        fileName = isEnglishUI ? "Sample.md" : "示例文档.md"
         fileURL = nil
         isDirty = false
         mode = .split
@@ -88,7 +88,7 @@ final class MarkdownStore: ObservableObject {
         suppressDirty = true
         text = ""
         suppressDirty = false
-        fileName = "未命名.md"
+        fileName = isEnglishUI ? "Untitled.md" : "未命名.md"
         fileURL = nil
         isDirty = false
         mode = .split
@@ -109,7 +109,7 @@ final class MarkdownStore: ObservableObject {
                 content = s
             }
             guard let content else {
-                errorMessage = "无法读取文件：\(url.lastPathComponent)（不支持的文本编码）"
+                errorMessage = LF("无法读取文件：%@（不支持的文本编码）", url.lastPathComponent)
                 return
             }
             suppressDirty = true
@@ -122,7 +122,7 @@ final class MarkdownStore: ObservableObject {
             lastOutputURL = nil
             refreshPreview()
         } catch {
-            errorMessage = "无法打开文件：\(error.localizedDescription)"
+            errorMessage = LF("无法打开文件：%@", error.localizedDescription)
         }
     }
 
@@ -137,7 +137,7 @@ final class MarkdownStore: ObservableObject {
     @discardableResult
     func saveAs() -> Bool {
         let panel = NSSavePanel()
-        panel.title = "保存 Markdown 文档"
+        panel.title = L("保存 Markdown 文档")
         panel.allowedContentTypes = [UTType(filenameExtension: "md") ?? .plainText]
         panel.nameFieldStringValue = fileName.hasSuffix(".md") ? fileName : fileName + ".md"
         panel.directoryURL = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
@@ -154,11 +154,11 @@ final class MarkdownStore: ObservableObject {
             fileURL = url
             fileName = url.lastPathComponent
             isDirty = false
-            lastAction = "已保存"
+            lastAction = L("已保存")
             lastOutputURL = url
             return true
         } catch {
-            errorMessage = "保存失败：\(error.localizedDescription)"
+            errorMessage = LF("保存失败：%@", error.localizedDescription)
             return false
         }
     }
@@ -166,41 +166,41 @@ final class MarkdownStore: ObservableObject {
     func exportPDF() {
         guard !isExporting else { return }
         let panel = NSSavePanel()
-        panel.title = "导出 PDF"
+        panel.title = L("导出 PDF")
         panel.allowedContentTypes = [.pdf]
         panel.nameFieldStringValue = displayName + ".pdf"
         panel.directoryURL = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
         guard panel.runModal() == .OK, let url = panel.url else { return }
         isExporting = true
-        exportingLabel = "正在生成 PDF…"
+        exportingLabel = L("正在生成 PDF…")
         errorMessage = nil
         defer {
             isExporting = false
             exportingLabel = ""
         }
         guard let data = MarkdownPDFRenderer.render(markdown: text, title: displayName), !data.isEmpty else {
-            errorMessage = "PDF 导出失败：无法生成页面"
+            errorMessage = L("PDF 导出失败：无法生成页面")
             return
         }
         do {
             try data.write(to: url, options: .atomic)
-            lastAction = "已导出 PDF"
+            lastAction = L("已导出 PDF")
             lastOutputURL = url
         } catch {
-            errorMessage = "PDF 导出失败：\(error.localizedDescription)"
+            errorMessage = LF("PDF 导出失败：%@", error.localizedDescription)
         }
     }
 
     func exportWord() {
         guard !isExporting else { return }
         let panel = NSSavePanel()
-        panel.title = "导出 Word 文档"
+        panel.title = L("导出 Word 文档")
         panel.allowedContentTypes = [UTType(filenameExtension: "docx") ?? .data]
         panel.nameFieldStringValue = displayName + ".docx"
         panel.directoryURL = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
         guard panel.runModal() == .OK, let url = panel.url else { return }
         isExporting = true
-        exportingLabel = "正在生成 Word…"
+        exportingLabel = L("正在生成 Word…")
         errorMessage = nil
         defer {
             isExporting = false
@@ -209,10 +209,10 @@ final class MarkdownStore: ObservableObject {
         do {
             let data = try MarkdownDocx.build(markdown: text, title: displayName)
             try data.write(to: url, options: .atomic)
-            lastAction = "已导出 Word"
+            lastAction = L("已导出 Word")
             lastOutputURL = url
         } catch {
-            errorMessage = "Word 导出失败：\(error.localizedDescription)"
+            errorMessage = LF("Word 导出失败：%@", error.localizedDescription)
         }
     }
 

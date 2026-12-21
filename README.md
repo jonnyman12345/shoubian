@@ -18,7 +18,8 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 
 - 首次启动跟随系统语言（中文系统显示中文，其他系统显示英文）
 - 左下角「设置 / Settings」→ 语言选择「简体中文 / English」，切换后自动重新打开手边生效
-- 英文覆盖导航、首页卡片、设置、视频快剪全部静态界面与主要提示；语言包在 `Resources/en.lproj/Localizable.strings`
+- 英文覆盖全部工具界面（导航、首页、设置、压缩解压、快递查询、货币换算、视频下载、视频快剪各模块、图片转 PDF、证件照与排版、Markdown 编辑器、OFD 阅读）以及动态状态/错误提示；语言包在 `Resources/en.lproj/Localizable.strings`
+- 仍保留中文的只有外部数据与用户内容：快递100 返回的物流轨迹、文件名/最近打开记录、Markdown 示例文档正文
 - 切换语言机制：写入 `AppleLanguages` 并自动重启（SwiftUI 的 LocalizedStringKey 在启动时按 Bundle 本地化选定，运行时改 Bundle 不生效）
 - App 图标与英文界面 logo 重新设计为白色圆头 S 标志（蓝渐变圆角方底），中文界面仍用「手」字
 
@@ -203,7 +204,7 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 ./build.command
 ```
 
-产物：`build/手边.app` 和 `~/Downloads/手边-0.17.0-arm64.dmg`（约 120 MB）。
+产物：`build/手边.app` 和 `~/Downloads/手边-0.17.1-arm64.dmg`（约 120 MB）。
 
 > 若 Command Line Tools 被系统更新到 27.3 且缺少 `libSwiftUIMacros.dylib`（编译报 `plugin for module 'SwiftUIMacros' not found`），`build.command` 会自动回退使用 `MacOSX26.5.sdk`。
 

@@ -177,7 +177,7 @@ struct VideoCutView: View {
                                 .foregroundColor(Theme.faint)
                         }
                         Spacer()
-                        IconButton(systemName: "xmark", size: 10.5, tint: Color(hex: 0xA0A0A6), help: "移除") {
+                        IconButton(systemName: "xmark", size: 10.5, tint: Color(hex: 0xA0A0A6), help: L("移除")) {
                             store.removeItem(item.id)
                         }
                     }
@@ -244,7 +244,7 @@ struct VideoCutView: View {
                 }
                 .buttonStyle(GhostButtonStyle(height: 28, horizontal: 10, fontSize: 11.5))
                 .disabled(store.items.isEmpty || store.isWorking)
-                .help("读取当前加载的视频（只识别第一条），用本机语音识别转成 SRT，不是麦克风")
+                .help(L("读取当前加载的视频（只识别第一条），用本机语音识别转成 SRT，不是麦克风"))
 
                 Button("导入 SRT…") { chooseSRT() }
                     .buttonStyle(GhostButtonStyle(height: 28, horizontal: 10, fontSize: 11.5))
@@ -292,7 +292,7 @@ struct VideoCutView: View {
                 Button("翻译字幕") { store.startTranslate() }
                     .buttonStyle(GhostButtonStyle(height: 26, horizontal: 9, fontSize: 11.5))
                     .disabled(store.translateTarget == .none || store.subtitleEntriesCount == 0 || store.isWorking)
-                    .help("把上面编辑框里的字幕翻译成所选语言（需联网）")
+                    .help(L("把上面编辑框里的字幕翻译成所选语言（需联网）"))
             }
             TextEditor(text: $store.subtitleSRT)
                 .font(.system(size: 11, design: .monospaced))
@@ -352,7 +352,7 @@ struct VideoCutView: View {
                         .background(Color(hex: 0xF4F4F6), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
                         .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).stroke(Color(hex: 0xE2E2E6), lineWidth: 1))
                 } else {
-                    Button(store.wmImage == nil ? "选择图片…" : "更换图片…") { chooseWatermarkImage() }
+                    Button(LocalizedStringKey(store.wmImage == nil ? "选择图片…" : "更换图片…")) { chooseWatermarkImage() }
                         .buttonStyle(GhostButtonStyle(height: 28, horizontal: 10, fontSize: 11.5))
                     if let img = store.wmImage {
                         Text(img.lastPathComponent)
@@ -368,7 +368,7 @@ struct VideoCutView: View {
                 }
             }
             HStack(spacing: 8) {
-                Text(store.wmKind == .text ? "字号" : "大小").font(.system(size: 11.5)).foregroundColor(Theme.sub)
+                Text(LocalizedStringKey(store.wmKind == .text ? "字号" : "大小")).font(.system(size: 11.5)).foregroundColor(Theme.sub)
                 ForEach(CutWatermarkSize.allCases) { s in
                     smallPill(s.rawValue, active: store.wmSize == s) { store.wmSize = s }
                 }
@@ -457,7 +457,7 @@ struct VideoCutView: View {
                                 }
                                 Spacer()
                             }
-                            Text(m.noteText)
+                            Text(LocalizedStringKey(m.noteText))
                                 .font(.system(size: 10.5))
                                 .foregroundColor(Theme.sub)
                                 .lineLimit(2)
@@ -497,7 +497,7 @@ struct VideoCutView: View {
                 }
                 .padding(.top, 1)
             } else {
-                Text(a.note.isEmpty ? "无需处理" : a.note)
+                Text(LocalizedStringKey(a.note.isEmpty ? "无需处理" : a.note))
                     .font(.system(size: 10.5))
                     .foregroundColor(Color(hex: 0xB7791F))
                     .lineLimit(2)
@@ -565,7 +565,7 @@ struct VideoCutView: View {
             HStack(spacing: 8) {
                 Text("素材文件夹").font(.system(size: 12, weight: .semibold))
                 Spacer()
-                Button(store.montageFolder == nil ? "选择文件夹…" : "更换…") {
+                Button(LocalizedStringKey(store.montageFolder == nil ? "选择文件夹…" : "更换…")) {
                     chooseFolder()
                 }
                 .buttonStyle(GhostButtonStyle(height: 28, horizontal: 10, fontSize: 11.5))
@@ -602,7 +602,7 @@ struct VideoCutView: View {
                     .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).stroke(Color(hex: 0xE2E2E6), lineWidth: 1))
                 Text("秒").font(.system(size: 12)).foregroundColor(Theme.sub)
                 Spacer()
-                Text(store.montageRandom ? "随机取片段（乱序）" : "按文件名顺序取片段")
+                Text(LocalizedStringKey(store.montageRandom ? "随机取片段（乱序）" : "按文件名顺序取片段"))
                     .font(.system(size: 11))
                     .foregroundColor(Theme.faint)
             }
@@ -646,7 +646,7 @@ struct VideoCutView: View {
                                 }
                                 Spacer()
                             }
-                            Text(t.note)
+                            Text(LocalizedStringKey(t.note))
                                 .font(.system(size: 10.5))
                                 .foregroundColor(Theme.sub)
                                 .lineLimit(3)
@@ -715,7 +715,7 @@ struct VideoCutView: View {
                     HStack(spacing: 10) {
                         if r.duration > 0 { Text(storeTime(r.duration)) }
                         if r.width > 0 { Text("\(r.width)×\(r.height)") }
-                        if let l = r.loudness { Text(String(format: "响度 %.1f LUFS", l)) }
+                        if let l = r.loudness { Text(isEnglishUI ? String(format: "Loudness %.1f LUFS", l) : String(format: "响度 %.1f LUFS", l)) }
                     }
                     .font(.system(size: 10.5))
                     .foregroundColor(Theme.faint)
@@ -768,7 +768,7 @@ struct VideoCutView: View {
     private var outputList: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text(store.isWorking ? "已生成" : "成品").font(.system(size: 12, weight: .semibold))
+                Text(LocalizedStringKey(store.isWorking ? "已生成" : "成品")).font(.system(size: 12, weight: .semibold))
                 Text("\(store.results.count) 个").font(.system(size: 11)).foregroundColor(Theme.faint)
                 Spacer()
                 Button("在访达中显示") {
@@ -918,7 +918,7 @@ struct VideoCutView: View {
                     Text("组件状态").font(.system(size: 11.5, weight: .semibold)).foregroundColor(Color(hex: 0x6E6E73))
                     HStack(spacing: 6) {
                         Circle().fill(store.hasFFmpeg ? Theme.green : Color(hex: 0xC0392B)).frame(width: 6, height: 6)
-                        Text(store.hasFFmpeg ? "FFmpeg 已就绪（本机）" : "未检测到 ffmpeg").font(.system(size: 11)).foregroundColor(Color(hex: 0x3D3D42))
+                        Text(LocalizedStringKey(store.hasFFmpeg ? "FFmpeg 已就绪（本机）" : "未检测到 ffmpeg")).font(.system(size: 11)).foregroundColor(Color(hex: 0x3D3D42))
                     }
                     if !store.hasFFmpeg {
                         Text("终端执行 brew install ffmpeg 安装后重启手边。")
@@ -938,7 +938,7 @@ struct VideoCutView: View {
                     ForEach(["加壳（手机外框）", "运镜（3D 推镜）", "整理（素材归类改名）", "觅音（降噪 / 人声分离）", "机位（多机位对齐）", "补录 / 去口误"], id: \.self) { item in
                         HStack(spacing: 6) {
                             Text("·").foregroundColor(Color(hex: 0xC0C0C6))
-                            Text(item).font(.system(size: 11)).foregroundColor(Color(hex: 0x6E6E73))
+                            Text(LocalizedStringKey(item)).font(.system(size: 11)).foregroundColor(Color(hex: 0x6E6E73))
                         }
                     }
                 }
@@ -965,7 +965,7 @@ struct VideoCutView: View {
                 Circle().fill(ready ? Theme.green : Color(hex: 0xC08A00))
                     .frame(width: 6, height: 6)
                     .padding(.top, 4)
-                Text(ready ? VideoCutEngine.whisperStatusText() : "未安装 Whisper 环境（现在会用 Apple 语音识别）")
+                Text(LocalizedStringKey(ready ? VideoCutEngine.whisperStatusText() : "未安装 Whisper 环境（现在会用 Apple 语音识别）"))
                     .font(.system(size: 11))
                     .foregroundColor(Color(hex: 0x3D3D42))
                     .fixedSize(horizontal: false, vertical: true)
@@ -1025,7 +1025,7 @@ struct VideoCutView: View {
                     .labelsHidden()
                     .toggleStyle(.switch)
                     .controlSize(.mini)
-                    .help("开启后翻译字幕优先用大模型")
+                    .help(L("开启后翻译字幕优先用大模型"))
             }
             Text("兼容 OpenAI 接口（/v1/chat/completions）。默认指向本机 Strata；也可填 DeepSeek、Ollama、LM Studio 等。关闭或连不上时自动回退免费翻译。")
                 .font(.system(size: 10.5))
@@ -1098,8 +1098,8 @@ struct VideoCutView: View {
         p.allowsOtherFileTypes = true
         p.allowsMultipleSelection = true
         p.canChooseDirectories = false
-        p.title = "选择视频"
-        p.prompt = "添加"
+        p.title = L("选择视频")
+        p.prompt = L("添加")
         if p.runModal() == .OK, !p.urls.isEmpty {
             store.add(urls: p.urls)
         }
@@ -1110,8 +1110,8 @@ struct VideoCutView: View {
         p.canChooseFiles = false
         p.canChooseDirectories = true
         p.allowsMultipleSelection = false
-        p.title = "选择素材文件夹"
-        p.prompt = "选择"
+        p.title = L("选择素材文件夹")
+        p.prompt = L("选择")
         if p.runModal() == .OK, let u = p.url {
             store.setMontageFolder(u)
         }
@@ -1122,14 +1122,14 @@ struct VideoCutView: View {
         p.allowedContentTypes = [UTType(filenameExtension: "srt") ?? .plainText, .plainText]
         p.allowsOtherFileTypes = true
         p.allowsMultipleSelection = false
-        p.title = "选择 SRT 字幕文件"
-        p.prompt = "导入"
+        p.title = L("选择 SRT 字幕文件")
+        p.prompt = L("导入")
         let resp = p.runModal()
         if resp == .OK, let u = p.url {
             if let text = try? String(contentsOf: u, encoding: .utf8) {
                 store.subtitleSRT = text
             } else {
-                store.errorMessage = "读取字幕文件失败：\(u.lastPathComponent)（请确认是 UTF-8 文本）"
+                store.errorMessage = LF("读取字幕文件失败：%@（请确认是 UTF-8 文本）", u.lastPathComponent)
             }
         }
     }
@@ -1139,8 +1139,8 @@ struct VideoCutView: View {
         p.allowedContentTypes = [.image]
         p.allowsOtherFileTypes = true
         p.allowsMultipleSelection = false
-        p.title = "选择水印图片"
-        p.prompt = "选择"
+        p.title = L("选择水印图片")
+        p.prompt = L("选择")
         if p.runModal() == .OK, let u = p.url {
             store.wmImage = u
         }

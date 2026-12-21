@@ -20,10 +20,11 @@ struct IDPhotoSpec: Identifiable, Hashable {
     }
 
     var name: String {
+        let sn = L(shortName)
         if abs(widthMM - 50.8) < 0.01 && abs(heightMM - 50.8) < 0.01 {
-            return "\(shortName)　2×2 in"
+            return "\(sn)　2×2 in"
         }
-        return "\(shortName)　\(Int(widthMM.rounded()))×\(Int(heightMM.rounded()))mm"
+        return "\(sn)　\(Int(widthMM.rounded()))×\(Int(heightMM.rounded()))mm"
     }
 
     static let regions: [String] = ["中国证件", "亚洲", "欧洲", "美洲", "大洋洲", "中东与非洲"]
@@ -186,7 +187,7 @@ final class IDPhotoStore: ObservableObject {
     @Published var format: IDOutputFormat = .jpg {
         didSet { syncDefaultName() }
     }
-    @Published var outputName = "证件照_一寸.jpg"
+    @Published var outputName = isEnglishUI ? "ID_photo.jpg" : "证件照_一寸.jpg"
     @Published var outputDir: URL = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
         ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Downloads", isDirectory: true)
     @Published var revealAfter = true
@@ -209,7 +210,7 @@ final class IDPhotoStore: ObservableObject {
         lastOutput = nil
         errorMessage = nil
         isProcessing = true
-        infoText = "正在分析照片…"
+        infoText = L("正在分析照片…")
         let wantCutout = removeBackground
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let cg = IDPhotoProcessor.loadCGImage(url: url)
@@ -225,7 +226,7 @@ final class IDPhotoStore: ObservableObject {
                 guard let self, seq == self.loadSeq else { return }
                 self.isProcessing = false
                 guard let cg else {
-                    self.errorMessage = "无法读取这张图片，请换一张 JPG / PNG / HEIC 照片。"
+                    self.errorMessage = L("无法读取这张图片，请换一张 JPG / PNG / HEIC 照片。")
                     self.infoText = ""
                     return
                 }
@@ -234,9 +235,9 @@ final class IDPhotoStore: ObservableObject {
                 self.cutoutImage = cut
                 self.cutoutFailed = wantCutout && cut == nil
                 if face != nil {
-                    self.infoText = "已识别人脸，已自动构图"
+                    self.infoText = L("已识别人脸，已自动构图")
                 } else {
-                    self.infoText = "未识别人脸，可用下方滑块手动调整"
+                    self.infoText = L("未识别人脸，可用下方滑块手动调整")
                 }
             }
         }
@@ -263,14 +264,14 @@ final class IDPhotoStore: ObservableObject {
 
     func syncDefaultName() {
         let trimmed = outputName.trimmingCharacters(in: .whitespacesAndNewlines)
-        if trimmed.isEmpty || trimmed.hasPrefix("证件照") {
-            outputName = "证件照_\(spec.shortName).\(format.ext)"
+        if trimmed.isEmpty || trimmed.hasPrefix("证件照") || trimmed.hasPrefix("ID_photo") {
+            outputName = isEnglishUI ? "ID_photo_\(spec.id).\(format.ext)" : "证件照_\(spec.shortName).\(format.ext)"
         }
     }
 
     private func normalizedName() -> String {
         var n = outputName.trimmingCharacters(in: .whitespacesAndNewlines)
-        if n.isEmpty { n = "证件照_\(spec.shortName)" }
+        if n.isEmpty { n = isEnglishUI ? "ID_photo_\(spec.id)" : "证件照_\(spec.shortName)" }
         let suffix = "." + format.ext
         if !n.lowercased().hasSuffix(suffix) { n += suffix }
         return n
@@ -338,13 +339,13 @@ final class IDPhotoStore: ObservableObject {
     @discardableResult
     func export() -> Bool {
         guard let cg = renderPhoto() else {
-            errorMessage = "还没有可保存的照片。"
+            errorMessage = L("还没有可保存的照片。")
             return false
         }
         let url = uniqueURL(dir: outputDir, name: normalizedName())
         let fmt = format
         guard let dest = CGImageDestinationCreateWithURL(url as CFURL, fmt.utType.identifier as CFString, 1, nil) else {
-            errorMessage = "无法写入文件，请检查保存位置。"
+            errorMessage = L("无法写入文件，请检查保存位置。")
             return false
         }
         var props: [CFString: Any] = [
@@ -360,7 +361,7 @@ final class IDPhotoStore: ObservableObject {
             errorMessage = nil
             return true
         }
-        errorMessage = "保存失败，请重试。"
+        errorMessage = L("保存失败，请重试。")
         return false
     }
 
@@ -370,8 +371,8 @@ final class IDPhotoStore: ObservableObject {
         p.canChooseFiles = false
         p.canCreateDirectories = true
         p.directoryURL = outputDir
-        p.prompt = "选择"
-        p.title = "选择保存位置"
+        p.prompt = L("选择")
+        p.title = L("选择保存位置")
         if p.runModal() == .OK, let u = p.url {
             outputDir = u
         }
@@ -505,7 +506,7 @@ extension IDPhotoStore {
     func exportSheet(layout: IDPhotoSheetLayout, cutLines: Bool, format: IDPhotoSheetFormat,
                      dir: URL? = nil, baseName: String? = nil) -> URL? {
         guard let cg = renderSheet(layout: layout, cutLines: cutLines) else {
-            errorMessage = "还没有可排版的照片。"
+            errorMessage = L("还没有可排版的照片。")
             return nil
         }
         let targetDir = dir ?? outputDir
@@ -514,7 +515,7 @@ extension IDPhotoStore {
             ? uniqueSheetURL(dir: targetDir, name: name) : targetDir.appendingPathComponent(name)
         if format == .jpg {
             guard let dest = CGImageDestinationCreateWithURL(url as CFURL, UTType.jpeg.identifier as CFString, 1, nil) else {
-                errorMessage = "无法写入文件，请检查保存位置。"
+                errorMessage = L("无法写入文件，请检查保存位置。")
                 return nil
             }
             let props: [CFString: Any] = [
@@ -524,7 +525,7 @@ extension IDPhotoStore {
             ]
             CGImageDestinationAddImage(dest, cg, props as CFDictionary)
             guard CGImageDestinationFinalize(dest) else {
-                errorMessage = "保存失败，请重试。"
+                errorMessage = L("保存失败，请重试。")
                 return nil
             }
         } else {
@@ -533,7 +534,7 @@ extension IDPhotoStore {
                              height: IDPhotoStore.sheetPageMM.height / 25.4 * 72)
             guard let consumer = CGDataConsumer(url: url as CFURL),
                   let pdf = CGContext(consumer: consumer, mediaBox: &box, nil) else {
-                errorMessage = "无法写入 PDF，请检查保存位置。"
+                errorMessage = L("无法写入 PDF，请检查保存位置。")
                 return nil
             }
             pdf.beginPDFPage(nil)
@@ -548,6 +549,10 @@ extension IDPhotoStore {
 
     func sheetDefaultName(layout: IDPhotoSheetLayout, format: IDPhotoSheetFormat) -> String {
         let ext = format.ext
+        if isEnglishUI {
+            let p = layout.plan(for: spec)
+            return "ID_photo_sheet_\(p.spec.id)_\(p.count).\(ext)"
+        }
         switch layout {
         case .oneInch8: return "证件照排版_一寸8张.\(ext)"
         case .twoInch4: return "证件照排版_二寸4张.\(ext)"

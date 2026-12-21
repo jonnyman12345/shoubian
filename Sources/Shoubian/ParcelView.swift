@@ -31,7 +31,7 @@ struct ParcelView: View {
         HStack(spacing: 10) {
             Text("快递查询").font(.system(size: 19, weight: .semibold))
             if let r = store.result {
-                Text("\(r.carrierName) · \(r.number)")
+                Text(LF("%@ · %@", L(r.carrierName), r.number))
                     .font(.system(size: 12))
                     .foregroundColor(Theme.sub)
                     .lineLimit(1)
@@ -86,14 +86,14 @@ struct ParcelView: View {
                     .focused($searchFocused)
                     .onSubmit { store.query() }
                 if !store.number.isEmpty {
-                    IconButton(systemName: "xmark.circle.fill", size: 12, tint: Color(hex: 0xB4B4BA), help: "清空") {
+                    IconButton(systemName: "xmark.circle.fill", size: 12, tint: Color(hex: 0xB4B4BA), help: L("清空")) {
                         store.number = ""
                         store.clearResult()
                     }
                 }
                 Button("粘贴") { pasteFromClipboard() }
                     .buttonStyle(PlainLinkButtonStyle(fontSize: 11.5))
-                    .help("从剪贴板粘贴单号")
+                    .help(L("从剪贴板粘贴单号"))
             }
             .padding(.horizontal, 12)
             .frame(height: 40)
@@ -110,7 +110,7 @@ struct ParcelView: View {
             } label: {
                 HStack(spacing: 6) {
                     if store.isQuerying { ProgressView().controlSize(.small).tint(.white) }
-                    Text(store.isQuerying ? "查询中…" : "查询")
+                    Text(LocalizedStringKey(store.isQuerying ? "查询中…" : "查询"))
                 }
                 .frame(minWidth: 52)
             }
@@ -220,7 +220,7 @@ struct ParcelView: View {
                     Button("刷新查询") { store.query() }
                         .buttonStyle(PlainLinkButtonStyle(fontSize: 11.5))
                     Spacer()
-                    Text("共 \(r.events.count) 条轨迹")
+                    Text(LF("共 %@ 条轨迹", String(r.events.count)))
                         .font(.system(size: 11))
                         .foregroundColor(Color(hex: 0x9A9AA0))
                 }
@@ -245,10 +245,10 @@ struct ParcelView: View {
                 .shadow(color: Color(hex: 0xE8840B).opacity(0.25), radius: 6, x: 0, y: 3)
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 8) {
-                    Text(r.carrierName)
+                    Text(LocalizedStringKey(r.carrierName))
                         .font(.system(size: 15.5, weight: .semibold))
                         .foregroundColor(Theme.text)
-                    Text(r.statusText)
+                    Text(LocalizedStringKey(r.statusText))
                         .font(.system(size: 10.5, weight: .semibold))
                         .foregroundColor(r.statusColor)
                         .padding(.horizontal, 8)
@@ -268,7 +268,7 @@ struct ParcelView: View {
                             .font(.system(size: 10.5))
                     }
                     .buttonStyle(PlainLinkButtonStyle(fontSize: 11))
-                    .help("复制单号")
+                    .help(L("复制单号"))
                 }
             }
             Spacer(minLength: 8)
@@ -290,7 +290,7 @@ struct ParcelView: View {
     private func shortTime(_ d: Date) -> String {
         let f = DateFormatter()
         f.dateFormat = "MM-dd HH:mm"
-        return "更新于 " + f.string(from: d)
+        return L("更新于") + " " + f.string(from: d)
     }
 
     private func copyToPasteboard(_ s: String) {
@@ -318,15 +318,15 @@ struct ParcelView: View {
             field("快递公司") {
                 Picker("", selection: $store.carrier) {
                     ForEach(ParcelCarrier.all) { c in
-                        Text(c.name).tag(c)
+                        Text(LocalizedStringKey(c.name)).tag(c)
                     }
                 }
                 .labelsHidden()
                 .pickerStyle(.menu)
                 .frame(width: 242, alignment: .leading)
                 Text(store.carrier == .auto
-                     ? "自动识别：按单号前缀与规则匹配快递公司"
-                     : "手动指定：\(store.carrier.name)")
+                     ? L("自动识别：按单号前缀与规则匹配快递公司")
+                     : LF("手动指定：%@", L(store.carrier.name)))
                     .font(.system(size: 10))
                     .foregroundColor(Color(hex: 0x8C8C92))
                     .fixedSize(horizontal: false, vertical: true)
@@ -334,7 +334,7 @@ struct ParcelView: View {
             }
 
             field("备注名称（选填）") {
-                TextField("例如：给家人的包裹", text: $store.remark)
+                TextField(LocalizedStringKey("例如：给家人的包裹"), text: $store.remark)
                     .textFieldStyle(.plain)
                     .font(.system(size: 12))
                     .padding(.horizontal, 10)
@@ -435,7 +435,7 @@ struct ParcelView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help("重新查询 \(item.number)")
+        .help(LF("重新查询 %@", item.number))
     }
 
     private func historyStatusColor(_ s: String) -> Color {
@@ -447,7 +447,7 @@ struct ParcelView: View {
 
     private func field<Content: View>(_ label: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 5) {
-            Text(label)
+            Text(LocalizedStringKey(label))
                 .font(.system(size: 11))
                 .foregroundColor(Color(hex: 0x86868B))
                 .padding(.leading, 1)

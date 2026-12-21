@@ -91,7 +91,7 @@ enum ArchiveEngine {
         do {
             try p.run()
         } catch {
-            return RunResult(code: -1, output: "无法启动 \(executable.lastPathComponent)：\(error.localizedDescription)")
+            return RunResult(code: -1, output: LF("无法启动 %@：%@", executable.lastPathComponent, error.localizedDescription))
         }
         let data = pipe.fileHandleForReading.readDataToEndOfFile()
         p.waitUntilExit()
@@ -156,7 +156,7 @@ enum ArchiveEngine {
                 }
                 return (entries, false, nil)
             }
-            return ([], false, friendlyError(r.output, fallback: "无法读取压缩包内容"))
+            return ([], false, friendlyError(r.output, fallback: L("无法读取压缩包内容")))
         }
         if let z = bundled7zz {
             let r = run(z, ["l", "-ba", "-slt", archive.path])
@@ -166,7 +166,7 @@ enum ArchiveEngine {
                     return (parsed.entries, parsed.encrypted, nil)
                 }
             }
-            return ([], false, friendlyError(r.output, fallback: "无法读取压缩包内容"))
+            return ([], false, friendlyError(r.output, fallback: L("无法读取压缩包内容")))
         }
         let r = run(tarURL, ["-tf", archive.path])
         if r.code == 0 {
@@ -175,7 +175,7 @@ enum ArchiveEngine {
             }
             return (entries, false, nil)
         }
-        return ([], false, friendlyError(r.output, fallback: "无法读取压缩包内容"))
+        return ([], false, friendlyError(r.output, fallback: L("无法读取压缩包内容")))
     }
 
     static func summaryError(_ output: String, fallback: String) -> String {
@@ -189,15 +189,15 @@ enum ArchiveEngine {
     static func friendlyError(_ output: String, fallback: String) -> String {
         let lower = output.lowercased()
         if lower.contains("wrong password") || lower.contains("enter password") || (lower.contains("password") && lower.contains("error")) {
-            return "密码错误，或该压缩包需要密码"
+            return L("密码错误，或该压缩包需要密码")
         }
         if lower.contains("can not open the file as archive") || lower.contains("is not archive") || lower.contains("unexpected end") || lower.contains("can't open as archive") {
-            return "无法识别的压缩包格式，或文件已损坏"
+            return L("无法识别的压缩包格式，或文件已损坏")
         }
         if lower.contains("no such file") || lower.contains("cannot find the file") {
-            return "文件不存在或已被移动"
+            return L("文件不存在或已被移动")
         }
-        return fallback + "：" + summaryError(output, fallback: "未知错误")
+        return LF("%@：%@", fallback, summaryError(output, fallback: L("未知错误")))
     }
 }
 
@@ -212,7 +212,7 @@ final class ArchiveStore: ObservableObject {
     @Published var format: ArchiveCreateFormat = .zip {
         didSet { syncName() }
     }
-    @Published var outputName = "归档.zip"
+    @Published var outputName = isEnglishUI ? "Archive.zip" : "归档.zip"
     @Published var outputDir: URL = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
         ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Downloads", isDirectory: true)
 
@@ -291,14 +291,14 @@ final class ArchiveStore: ObservableObject {
 
     func normalizedOutputName() -> String {
         var n = outputName.trimmingCharacters(in: .whitespacesAndNewlines)
-        if n.isEmpty { n = "归档" }
+        if n.isEmpty { n = isEnglishUI ? "Archive" : "归档" }
         let suffix = "." + format.ext
         let lower = n.lowercased()
         if lower.hasSuffix(suffix) { return n }
         for known in ["tar.gz", "tar.bz2", "tar.xz", "zip", "7z", "tar", "rar", "gz", "bz2", "xz"] {
             if lower.hasSuffix("." + known) {
                 let base = String(n.dropLast(known.count + 1))
-                return (base.isEmpty ? "归档" : base) + suffix
+                return (base.isEmpty ? (isEnglishUI ? "Archive" : "归档") : base) + suffix
             }
         }
         return n + suffix
@@ -306,7 +306,7 @@ final class ArchiveStore: ObservableObject {
 
     func compress() {
         guard !items.isEmpty else {
-            errorMessage = "请先添加要压缩的文件或文件夹"
+            errorMessage = L("请先添加要压缩的文件或文件夹")
             return
         }
         guard !isWorking else { return }
@@ -320,7 +320,7 @@ final class ArchiveStore: ObservableObject {
             }
         }
         guard rels.count == urls.count, !rels.isEmpty else {
-            errorMessage = "无法计算相对路径，请把文件放在同一目录下再试"
+            errorMessage = L("无法计算相对路径，请把文件放在同一目录下再试")
             return
         }
         let name = normalizedOutputName()
@@ -328,13 +328,13 @@ final class ArchiveStore: ObservableObject {
         do {
             try FileManager.default.createDirectory(at: outputDir, withIntermediateDirectories: true)
         } catch {
-            errorMessage = "无法创建保存目录：\(error.localizedDescription)"
+            errorMessage = LF("无法创建保存目录：%@", error.localizedDescription)
             return
         }
         let count = items.count
         isWorking = true
         isInspecting = false
-        progressText = "正在压缩（\(count) 项）…"
+        progressText = LF("正在压缩（%@ 项）…", String(count))
         errorMessage = nil
         lastOutputURL = nil
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
@@ -344,7 +344,7 @@ final class ArchiveStore: ObservableObject {
                 guard let z = ArchiveEngine.bundled7zz else {
                     DispatchQueue.main.async {
                         self?.isWorking = false
-                        self?.errorMessage = "缺少 7-Zip 组件（应用资源不完整）"
+                        self?.errorMessage = L("缺少 7-Zip 组件（应用资源不完整）")
                     }
                     return
                 }
@@ -365,11 +365,11 @@ final class ArchiveStore: ObservableObject {
                 self.isWorking = false
                 if res.code == 0 || res.code == 1 {
                     self.lastOutputURL = out
-                    self.lastOutputLabel = "压缩完成"
-                    self.lastOutputDetail = "\(fmt.rawValue) · \(count) 项"
+                    self.lastOutputLabel = L("压缩完成")
+                    self.lastOutputDetail = LF("%@ · %@ 项", fmt.rawValue, String(count))
                 } else {
                     try? FileManager.default.removeItem(at: out)
-                    self.errorMessage = ArchiveEngine.friendlyError(res.output, fallback: "压缩失败")
+                    self.errorMessage = ArchiveEngine.friendlyError(res.output, fallback: L("压缩失败"))
                 }
             }
         }
@@ -415,23 +415,23 @@ final class ArchiveStore: ObservableObject {
 
     func extract() {
         guard let archive = archiveURL, !isWorking else {
-            errorMessage = "请先选择一个压缩包"
+            errorMessage = L("请先选择一个压缩包")
             return
         }
         if archiveEncrypted && password.isEmpty {
-            errorMessage = "该压缩包有密码保护，请在右侧输入密码"
+            errorMessage = L("该压缩包有密码保护，请在右侧输入密码")
             return
         }
         let dest = resolvedDestination()
         do {
             try FileManager.default.createDirectory(at: dest, withIntermediateDirectories: true)
         } catch {
-            errorMessage = "无法创建解压目录：\(error.localizedDescription)"
+            errorMessage = LF("无法创建解压目录：%@", error.localizedDescription)
             return
         }
         let pw = password
         isWorking = true
-        progressText = "正在解压…"
+        progressText = L("正在解压…")
         errorMessage = nil
         lastOutputURL = nil
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
@@ -451,10 +451,10 @@ final class ArchiveStore: ObservableObject {
                 self.isWorking = false
                 if res.code == 0 || res.code == 1 {
                     self.lastOutputURL = dest
-                    self.lastOutputLabel = "解压完成"
+                    self.lastOutputLabel = L("解压完成")
                     self.lastOutputDetail = archive.lastPathComponent
                 } else {
-                    self.errorMessage = ArchiveEngine.friendlyError(res.output, fallback: "解压失败")
+                    self.errorMessage = ArchiveEngine.friendlyError(res.output, fallback: L("解压失败"))
                 }
             }
         }
@@ -483,10 +483,10 @@ final class ArchiveStore: ObservableObject {
     static func autoDestination(for archive: URL) -> URL {
         let base = stripArchiveExtension(archive.lastPathComponent)
         let parent = archive.deletingLastPathComponent()
-        var cand = parent.appendingPathComponent(base.isEmpty ? "解压文件" : base, isDirectory: true)
+        var cand = parent.appendingPathComponent(base.isEmpty ? (isEnglishUI ? "Extracted" : "解压文件") : base, isDirectory: true)
         var i = 2
         while FileManager.default.fileExists(atPath: cand.path) {
-            cand = parent.appendingPathComponent("\(base.isEmpty ? "解压文件" : base) (\(i))", isDirectory: true)
+            cand = parent.appendingPathComponent("\(base.isEmpty ? (isEnglishUI ? "Extracted" : "解压文件") : base) (\(i))", isDirectory: true)
             i += 1
         }
         return cand
@@ -528,7 +528,22 @@ final class ArchiveStore: ObservableObject {
     }
 
     /// Local demo data for UI previews (`--archive-demo`).
+    private func loadDemoEnglish() {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent("shoubian-archive-demo-\(UUID().uuidString)")
+        try? fm.createDirectory(at: root, withIntermediateDirectories: true)
+        let folder = root.appendingPathComponent("Project Files", isDirectory: true)
+        try? fm.createDirectory(at: folder.appendingPathComponent("Drawings"), withIntermediateDirectories: true)
+        try? "Shoubian archive demo file\n".write(to: folder.appendingPathComponent("Readme.txt"), atomically: true, encoding: .utf8)
+        try? String(repeating: "demo drawing data\n", count: 60).write(to: folder.appendingPathComponent("Drawings/Floor Plan.txt"), atomically: true, encoding: .utf8)
+        try? "Meeting notes demo content\n".write(to: root.appendingPathComponent("Meeting Notes.txt"), atomically: true, encoding: .utf8)
+        mode = .compress
+        addItems([folder, root.appendingPathComponent("Meeting Notes.txt")])
+        outputName = "Archive.zip"
+    }
+
     func loadDemo() {
+        if isEnglishUI { loadDemoEnglish(); return }
         mode = .compress
         errorMessage = nil
         lastOutputURL = nil
@@ -586,7 +601,7 @@ final class ArchiveStore: ObservableObject {
         case "CAB": return "CAB"
         case "WIM": return "WIM"
         case "XAR": return "XAR"
-        default: return ext.isEmpty ? "归档" : ext
+        default: return ext.isEmpty ? (isEnglishUI ? "Archive" : "归档") : ext
         }
     }
 }

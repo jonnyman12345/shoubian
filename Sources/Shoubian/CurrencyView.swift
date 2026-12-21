@@ -35,7 +35,7 @@ struct CurrencyView: View {
             Button("重试") { store.refresh() }
             Button("好", role: .cancel) { }
         } message: {
-            Text(store.errorMessage ?? "")
+            Text(LocalizedStringKey(store.errorMessage ?? ""))
         }
     }
 
@@ -45,7 +45,7 @@ struct CurrencyView: View {
         HStack(spacing: 10) {
             Text("全球货币换算").font(.system(size: 19, weight: .semibold))
             if store.updatedAt != nil {
-                Text("实时外汇牌价 · 更新于 \(store.updatedText) · \(store.rates.count) 种货币")
+                Text(LF("实时外汇牌价 · 更新于 %@ · %@ 种货币", store.updatedText, String(store.rates.count)))
                     .font(.system(size: 12))
                     .foregroundColor(Theme.sub)
             } else {
@@ -86,7 +86,7 @@ struct CurrencyView: View {
                 }
                 Spacer()
                 if store.isStale && !store.isRefreshing {
-                    Text(store.updatedAt == nil ? "尚未获取牌价" : "牌价可能已过期")
+                    Text(LocalizedStringKey(store.updatedAt == nil ? "尚未获取牌价" : "牌价可能已过期"))
                         .font(.system(size: 11))
                         .foregroundColor(Color(hex: 0xC27C0A))
                 }
@@ -163,7 +163,7 @@ struct CurrencyView: View {
                         .minimumScaleFactor(0.6)
                         .textSelection(.enabled)
                 } else {
-                    Text(store.rates.isEmpty ? "正在获取牌价…" : "请输入有效金额")
+                    Text(LocalizedStringKey(store.rates.isEmpty ? "正在获取牌价…" : "请输入有效金额"))
                         .font(.system(size: 22, weight: .medium))
                         .foregroundColor(store.rates.isEmpty ? Color(hex: 0x9A9AA0) : Color(hex: 0xC0392B))
                 }
@@ -336,8 +336,8 @@ struct CurrencyView: View {
                     .font(.system(size: 11.5, weight: .semibold))
                     .foregroundColor(Color(hex: 0x6E6E73))
                 infoRow("数据来源", "ExchangeRate-API")
-                infoRow("更新时间", store.updatedAt == nil ? "尚未获取" : store.updatedText)
-                infoRow("覆盖货币", store.rates.isEmpty ? "—" : "\(store.rates.count) 种")
+                infoRow("更新时间", store.updatedAt == nil ? L("尚未获取") : store.updatedText)
+                infoRow("覆盖货币", store.rates.isEmpty ? "—" : LF("%@ 种", String(store.rates.count)))
                 infoRow("下次更新", nextUpdateText)
             }
 
@@ -350,7 +350,7 @@ struct CurrencyView: View {
                     } else {
                         Image(systemName: "arrow.clockwise").font(.system(size: 11.5, weight: .semibold))
                     }
-                    Text(store.isRefreshing ? "正在刷新…" : "刷新汇率")
+                    Text(LocalizedStringKey(store.isRefreshing ? "正在刷新…" : "刷新汇率"))
                 }
                 .frame(maxWidth: .infinity)
             }
@@ -374,18 +374,23 @@ struct CurrencyView: View {
     private var nextUpdateText: String {
         guard let next = store.nextUpdateAt else { return "—" }
         let f = DateFormatter()
-        f.locale = Locale(identifier: "zh_CN")
-        f.dateFormat = "M月d日 HH:mm"
+        if isEnglishUI {
+            f.locale = Locale(identifier: "en_US")
+            f.dateFormat = "MMM d, HH:mm"
+        } else {
+            f.locale = Locale(identifier: "zh_CN")
+            f.dateFormat = "M月d日 HH:mm"
+        }
         return f.string(from: next)
     }
 
     private func infoRow(_ label: String, _ value: String) -> some View {
         HStack(spacing: 8) {
-            Text(label)
+            Text(LocalizedStringKey(label))
                 .font(.system(size: 11.5))
                 .foregroundColor(Color(hex: 0x8A8A90))
             Spacer()
-            Text(value)
+            Text(LocalizedStringKey(value))
                 .font(.system(size: 11.5, weight: .medium))
                 .foregroundColor(Color(hex: 0x3D3D42))
         }
@@ -435,6 +440,10 @@ struct CurrencyView: View {
     private func shortAmount(_ v: Double) -> String {
         if v >= 10000 {
             let w = v / 10000
+            if isEnglishUI {
+                let k = w * 10
+                return k == floor(k) ? String(format: "%.0fK", k) : String(format: "%.1fK", k)
+            }
             return w == floor(w) ? String(format: "%.0f 万", w) : String(format: "%.1f 万", w)
         }
         return String(format: "%.0f", v)

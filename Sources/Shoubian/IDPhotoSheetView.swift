@@ -58,7 +58,7 @@ struct IDPhotoSheetView: View {
         )) {
             Button("好", role: .cancel) { }
         } message: {
-            Text(store.errorMessage ?? "")
+            Text(LocalizedStringKey(store.errorMessage ?? ""))
         }
     }
 
@@ -72,7 +72,7 @@ struct IDPhotoSheetView: View {
                 .font(.system(size: 12))
                 .foregroundColor(Theme.sub)
             Spacer()
-            IconButton(systemName: "xmark", size: 13, help: "关闭") { dismiss() }
+            IconButton(systemName: "xmark", size: 13, help: L("关闭")) { dismiss() }
         }
         .padding(.horizontal, 26)
         .frame(height: 58)
@@ -138,13 +138,13 @@ struct IDPhotoSheetView: View {
             field("排版方案") {
                 Picker("", selection: $layout) {
                     ForEach(IDPhotoSheetLayout.allCases) { l in
-                        Text(l.title(for: store.spec)).tag(l)
+                        Text(LocalizedStringKey(l.title(for: store.spec))).tag(l)
                     }
                 }
                 .labelsHidden()
                 .pickerStyle(.menu)
                 .frame(width: 242, alignment: .leading)
-                Text("6 寸相纸（4R）\(Int(plan.pageWidthMM)) × \(Int(plan.pageHeightMM)) mm（\(plan.landscape ? "横向" : "纵向")）\n共 \(plan.count) 张 · 每张 \(sizeLabel(plan.spec)) · 300 DPI")
+                Text(LF("6 寸相纸（4R）%@ × %@ mm（%@）\n共 %@ 张 · 每张 %@ · 300 DPI", String(Int(plan.pageWidthMM)), String(Int(plan.pageHeightMM)), L(plan.landscape ? "横向" : "纵向"), String(plan.count), sizeLabel(plan.spec)))
                     .font(.system(size: 10))
                     .foregroundColor(Color(hex: 0x8C8C92))
                     .fixedSize(horizontal: false, vertical: true)
@@ -169,7 +169,7 @@ struct IDPhotoSheetView: View {
             field("输出格式") {
                 Picker("", selection: $format) {
                     ForEach(IDPhotoSheetFormat.allCases) { f in
-                        Text(f.rawValue).tag(f)
+                        Text(LocalizedStringKey(f.rawValue)).tag(f)
                     }
                 }
                 .labelsHidden()
@@ -213,7 +213,7 @@ struct IDPhotoSheetView: View {
             Button {
                 save()
             } label: {
-                Text("保存排版（\(format.rawValue)）")
+                Text(LF("保存排版（%@）", format.rawValue))
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(PrimaryButtonStyle(height: 38, horizontal: 12, fontSize: 13))
@@ -257,7 +257,7 @@ struct IDPhotoSheetView: View {
 
     private func syncName() {
         let t = fileName.trimmingCharacters(in: .whitespacesAndNewlines)
-        if t.isEmpty || t.hasPrefix("证件照排版") {
+        if t.isEmpty || t.hasPrefix("证件照排版") || t.hasPrefix("ID_photo_sheet") {
             fileName = store.sheetDefaultName(layout: layout, format: format)
         }
     }
@@ -273,7 +273,7 @@ struct IDPhotoSheetView: View {
             showSaved = true
             let p = plan
             app.addRecent(path: u.path, name: u.lastPathComponent, tool: "idphoto",
-                          detail: "排版 · \(p.spec.shortName) \(p.cols)×\(p.rows)")
+                          detail: LF("排版 · %@ %@×%@", L(p.spec.shortName), String(p.cols), String(p.rows)))
             if revealAfter {
                 NSWorkspace.shared.activateFileViewerSelecting([u])
             }
@@ -307,7 +307,7 @@ struct IDPhotoSheetView: View {
 
     private func field<Content: View>(_ label: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 5) {
-            Text(label)
+            Text(LocalizedStringKey(label))
                 .font(.system(size: 11))
                 .foregroundColor(Color(hex: 0x86868B))
                 .padding(.leading, 1)

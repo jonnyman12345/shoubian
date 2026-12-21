@@ -48,7 +48,7 @@ enum CurrencyCatalog {
         "PHP": "₱", "IDR": "Rp", "AED": "د.إ", "SAR": "﷼"
     ]
 
-    static func name(_ code: String) -> String { names[code] ?? code }
+    static func name(_ code: String) -> String { L(names[code] ?? code) }
 
     static func symbol(_ code: String) -> String { symbols[code] ?? "" }
 
@@ -274,7 +274,7 @@ final class CurrencyStore: ObservableObject {
                         secondError = error
                     }
                 }
-                self.errorMessage = "获取实时汇率失败：\(secondError.localizedDescription)"
+                self.errorMessage = LF("获取实时汇率失败：%@", secondError.localizedDescription)
             }
             self.isRefreshing = false
         }
@@ -340,10 +340,15 @@ final class CurrencyStore: ObservableObject {
     }
 
     var updatedText: String {
-        guard let updatedAt else { return "尚未更新" }
+        guard let updatedAt else { return L("尚未更新") }
         let f = DateFormatter()
-        f.locale = Locale(identifier: "zh_CN")
-        f.dateFormat = "M月d日 HH:mm"
+        if isEnglishUI {
+            f.locale = Locale(identifier: "en_US")
+            f.dateFormat = "MMM d, HH:mm"
+        } else {
+            f.locale = Locale(identifier: "zh_CN")
+            f.dateFormat = "M月d日 HH:mm"
+        }
         return f.string(from: updatedAt)
     }
 

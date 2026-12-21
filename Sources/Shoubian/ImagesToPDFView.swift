@@ -24,7 +24,7 @@ struct ImagesToPDFView: View {
             guard let url else { return }
             successURL = url
             showSuccess = true
-            app.addRecent(path: url.path, name: url.lastPathComponent, tool: "pdf", detail: "\(store.pageCount) 页")
+            app.addRecent(path: url.path, name: url.lastPathComponent, tool: "pdf", detail: LF("%@ 页", String(store.pageCount)))
             if store.revealAfter {
                 NSWorkspace.shared.activateFileViewerSelecting([url])
             }
@@ -43,7 +43,7 @@ struct ImagesToPDFView: View {
         )) {
             Button("好", role: .cancel) { }
         } message: {
-            Text(store.errorMessage ?? "")
+            Text(LocalizedStringKey(store.errorMessage ?? ""))
         }
     }
 
@@ -53,7 +53,7 @@ struct ImagesToPDFView: View {
         HStack(spacing: 10) {
             Text("图片转 PDF").font(.system(size: 19, weight: .semibold))
             if !store.items.isEmpty {
-                Text("\(store.items.count) 张图片 · \(formatBytes(store.totalBytes()))")
+                Text(LF("%@ images · %@", String(store.items.count), formatBytes(store.totalBytes())))
                     .font(.system(size: 12))
                     .foregroundColor(Theme.sub)
             }
@@ -192,8 +192,8 @@ struct ImagesToPDFView: View {
     }
 
     private var summaryText: String {
-        if store.items.isEmpty { return "还没有添加图片" }
-        return "共 \(store.items.count) 张 · 约 \(formatBytes(store.totalBytes()))"
+        if store.items.isEmpty { return L("还没有添加图片") }
+        return LF("共 %@ 张 · 约 %@", String(store.items.count), formatBytes(store.totalBytes()))
     }
 
     // MARK: right rail
@@ -208,7 +208,7 @@ struct ImagesToPDFView: View {
             field("页面尺寸") {
                 Picker("", selection: $store.pageSize) {
                     ForEach(PageSizeMode.allCases) { mode in
-                        Text(mode.rawValue).tag(mode)
+                        Text(LocalizedStringKey(mode.rawValue)).tag(mode)
                     }
                 }
                 .labelsHidden()
@@ -219,7 +219,7 @@ struct ImagesToPDFView: View {
             field("方向") {
                 Picker("", selection: $store.orientation) {
                     ForEach(PageOrientation.allCases) { o in
-                        Text(o.rawValue).tag(o)
+                        Text(LocalizedStringKey(o.rawValue)).tag(o)
                     }
                 }
                 .labelsHidden()
@@ -230,7 +230,7 @@ struct ImagesToPDFView: View {
             field("图片适配") {
                 Picker("", selection: $store.fitMode) {
                     ForEach(ImageFitMode.allCases) { m in
-                        Text(m.rawValue).tag(m)
+                        Text(LocalizedStringKey(m.rawValue)).tag(m)
                     }
                 }
                 .labelsHidden()
@@ -241,7 +241,7 @@ struct ImagesToPDFView: View {
             field("页边距") {
                 Picker("", selection: $store.margin) {
                     ForEach(PageMargin.allCases) { m in
-                        Text(m.rawValue).tag(m)
+                        Text(LocalizedStringKey(m.rawValue)).tag(m)
                     }
                 }
                 .labelsHidden()
@@ -251,9 +251,9 @@ struct ImagesToPDFView: View {
 
             field("每页图片") {
                 Picker("", selection: $store.perPage) {
-                    Text("1 张 / 页").tag(1)
-                    Text("2 张 / 页").tag(2)
-                    Text("3 张 / 页").tag(3)
+                    Text(LocalizedStringKey("1 张 / 页")).tag(1)
+                    Text(LocalizedStringKey("2 张 / 页")).tag(2)
+                    Text(LocalizedStringKey("3 张 / 页")).tag(3)
                 }
                 .labelsHidden()
                 .pickerStyle(.menu)
@@ -309,7 +309,7 @@ struct ImagesToPDFView: View {
                     if store.isGenerating {
                         ProgressView().controlSize(.small).tint(.white)
                     }
-                    Text(store.isGenerating ? "正在生成…" : "生成 PDF（\(store.pageCount) 页）")
+                    Text(store.isGenerating ? L("正在生成…") : LF("生成 PDF（%@ 页）", String(store.pageCount)))
                 }
                 .frame(maxWidth: .infinity)
             }
@@ -335,7 +335,7 @@ struct ImagesToPDFView: View {
 
     private func field<Content: View>(_ label: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 5) {
-            Text(label)
+            Text(LocalizedStringKey(label))
                 .font(.system(size: 11))
                 .foregroundColor(Color(hex: 0x86868B))
                 .padding(.leading, 1)

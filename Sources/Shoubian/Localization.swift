@@ -41,6 +41,11 @@ enum Localization {
     }
 }
 
+/// 当前界面是否英文（用于日期/数量格式等）
+var isEnglishUI: Bool {
+    (Bundle.main.preferredLocalizations.first ?? "zh").hasPrefix("en")
+}
+
 /// 动态字符串（拼出来的状态、错误、提示）也要走 Localizable：用 L("中文") 或 Text(LocalizedStringKey(str))。
 func L(_ key: String) -> String {
     Bundle.main.localizedString(forKey: key, value: key, table: nil)

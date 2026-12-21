@@ -99,6 +99,9 @@ struct ContentView: View {
 
     private func demoRoutes<V: View>(_ view: V) -> some View {
         view
+            .onReceive(NotificationCenter.default.publisher(for: .shoubianSelectTool)) { note in
+                if let raw = note.object as? String, let t = Tool(rawValue: raw) { app.tool = t }
+            }
             .onReceive(NotificationCenter.default.publisher(for: .shoubianAbout)) { _ in
                 app.showAbout = true
             }

@@ -28,7 +28,7 @@ struct IDPhotoView: View {
             showSuccess = true
             let ps = store.spec.pixelSize
             app.addRecent(path: url.path, name: url.lastPathComponent, tool: "idphoto",
-                          detail: "\(store.spec.shortName) · \(Int(ps.width))×\(Int(ps.height))")
+                          detail: "\(L(store.spec.shortName)) · \(Int(ps.width))×\(Int(ps.height))")
             if store.revealAfter {
                 NSWorkspace.shared.activateFileViewerSelecting([url])
             }
@@ -57,7 +57,7 @@ struct IDPhotoView: View {
         )) {
             Button("好", role: .cancel) { }
         } message: {
-            Text(store.errorMessage ?? "")
+            Text(LocalizedStringKey(store.errorMessage ?? ""))
         }
     }
 
@@ -68,7 +68,7 @@ struct IDPhotoView: View {
             Text("证件照").font(.system(size: 19, weight: .semibold))
             if store.sourceImage != nil {
                 let ps = store.spec.pixelSize
-                Text("\(store.spec.shortName) · \(Int(ps.width)) × \(Int(ps.height)) px · 300 DPI")
+                Text("\(L(store.spec.shortName)) · \(Int(ps.width)) × \(Int(ps.height)) px · 300 DPI")
                     .font(.system(size: 12))
                     .foregroundColor(Theme.sub)
                     .monospacedDigit()
@@ -190,7 +190,7 @@ struct IDPhotoView: View {
                         .frame(width: w, height: h)
                 }
                 .overlay(alignment: .bottom) {
-                    Text("\(store.spec.shortName)　\(store.spec.name.components(separatedBy: "　").last ?? "")")
+                    Text("\(L(store.spec.shortName))　\(store.spec.name.components(separatedBy: "　").last ?? "")")
                         .font(.system(size: 10.5))
                         .foregroundColor(Color(hex: 0x77777E))
                         .padding(.horizontal, 8)
@@ -204,7 +204,7 @@ struct IDPhotoView: View {
                 Image(systemName: store.faceBox != nil ? "checkmark.circle.fill" : "info.circle.fill")
                     .font(.system(size: 11.5))
                     .foregroundColor(store.faceBox != nil ? Color(hex: 0x1E9E62) : Color(hex: 0xC58B1A))
-                Text(store.infoText)
+                Text(LocalizedStringKey(store.infoText))
                     .font(.system(size: 11.5))
                     .foregroundColor(Color(hex: 0x6E6E73))
                 if store.removeBackground && store.cutoutFailed {
@@ -236,7 +236,7 @@ struct IDPhotoView: View {
             field("照片规格") {
                 Picker("", selection: $store.spec) {
                     ForEach(IDPhotoSpec.regions, id: \.self) { region in
-                        Section(header: Text(region)) {
+                        Section(header: Text(LocalizedStringKey(region))) {
                             ForEach(IDPhotoSpec.all.filter { $0.region == region }) { s in
                                 Text(s.name).tag(s)
                             }
@@ -247,7 +247,7 @@ struct IDPhotoView: View {
                 .pickerStyle(.menu)
                 .frame(width: 242, alignment: .leading)
                 let ps = store.spec.pixelSize
-                Text(store.spec.note + "\n" + "\(Int(ps.width)) × \(Int(ps.height)) px · 300 DPI")
+                Text(L(store.spec.note) + "\n" + "\(Int(ps.width)) × \(Int(ps.height)) px · 300 DPI")
                     .font(.system(size: 10))
                     .foregroundColor(Color(hex: 0x8C8C92))
                     .fixedSize(horizontal: false, vertical: true)
@@ -297,7 +297,7 @@ struct IDPhotoView: View {
             field("输出格式") {
                 Picker("", selection: $store.format) {
                     ForEach(IDOutputFormat.allCases) { f in
-                        Text(f.rawValue).tag(f)
+                        Text(LocalizedStringKey(f.rawValue)).tag(f)
                     }
                 }
                 .labelsHidden()
@@ -342,7 +342,7 @@ struct IDPhotoView: View {
             Button {
                 store.export()
             } label: {
-                Text("保存证件照（\(Int(ps.width)) × \(Int(ps.height))）")
+                Text(LF("保存证件照（%@ × %@）", String(Int(ps.width)), String(Int(ps.height))))
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(PrimaryButtonStyle(height: 38, horizontal: 12, fontSize: 13))
@@ -376,7 +376,7 @@ struct IDPhotoView: View {
                     .frame(width: 22, height: 22)
                     .overlay(Circle().stroke(Color(hex: 0xD5D5DA), lineWidth: 0.5))
                     .overlay(Circle().stroke(selected ? Color(hex: 0x7C5CFF) : Color.clear, lineWidth: 2).padding(-3))
-                Text(bg.rawValue)
+                Text(LocalizedStringKey(bg.rawValue))
                     .font(.system(size: 10.5, weight: selected ? .semibold : .regular))
                     .foregroundColor(selected ? Color(hex: 0x6B4CE6) : Theme.sub)
             }
@@ -397,7 +397,7 @@ struct IDPhotoView: View {
 
     private func sliderRow(_ label: String, value: Binding<CGFloat>, range: ClosedRange<CGFloat>, display: String) -> some View {
         HStack(spacing: 8) {
-            Text(label)
+            Text(LocalizedStringKey(label))
                 .font(.system(size: 10.5))
                 .foregroundColor(Color(hex: 0x86868B))
                 .frame(width: 26, alignment: .leading)
@@ -414,7 +414,7 @@ struct IDPhotoView: View {
 
     private func field<Content: View>(_ label: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 5) {
-            Text(label)
+            Text(LocalizedStringKey(label))
                 .font(.system(size: 11))
                 .foregroundColor(Color(hex: 0x86868B))
                 .padding(.leading, 1)

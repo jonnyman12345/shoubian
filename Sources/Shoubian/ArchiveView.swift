@@ -47,7 +47,7 @@ struct ArchiveView: View {
         )) {
             Button("好", role: .cancel) { }
         } message: {
-            Text(store.errorMessage ?? "")
+            Text(LocalizedStringKey(store.errorMessage ?? ""))
         }
     }
 
@@ -109,7 +109,7 @@ struct ArchiveView: View {
         } label: {
             HStack(spacing: 6) {
                 Image(systemName: icon).font(.system(size: 12, weight: .medium))
-                Text(title).font(.system(size: 12.5, weight: active ? .semibold : .regular))
+                Text(LocalizedStringKey(title)).font(.system(size: 12.5, weight: active ? .semibold : .regular))
             }
             .foregroundColor(active ? .white : Color(hex: 0x3A3A3E))
             .padding(.horizontal, 14)
@@ -193,7 +193,7 @@ struct ArchiveView: View {
                 .font(.system(size: 11))
                 .foregroundColor(Color(hex: 0x86868B))
             Spacer()
-            Text("共 \(store.items.count) 项 · \(formatBytes(store.totalBytes()))")
+            Text(LF("共 %@ 项 · %@", String(store.items.count), formatBytes(store.totalBytes())))
                 .font(.system(size: 11))
                 .foregroundColor(Color(hex: 0x86868B))
                 .monospacedDigit()
@@ -329,7 +329,7 @@ struct ArchiveView: View {
                             .background(Color(hex: 0xC58B1A).opacity(0.12), in: Capsule())
                         }
                     }
-                    Text("\(store.formatLabel()) · \(formatBytes(store.archiveSize))" + (store.isInspecting ? " · 正在读取内容…" : " · 共 \(store.archiveEntries.count) 个条目"))
+                    Text(store.formatLabel() + " · " + formatBytes(store.archiveSize) + (store.isInspecting ? L(" · 正在读取内容…") : LF(" · 共 %@ 个条目", String(store.archiveEntries.count))))
                         .font(.system(size: 11.5))
                         .foregroundColor(Color(hex: 0x8C8C92))
                         .monospacedDigit()
@@ -378,7 +378,7 @@ struct ArchiveView: View {
                         }
                     }
                     if store.archiveEntries.count > shown.count {
-                        Text("仅预览前 \(shown.count) 项，共 \(store.archiveEntries.count) 个条目")
+                        Text(LF("仅预览前 %@ 项，共 %@ 个条目", String(shown.count), String(store.archiveEntries.count)))
                             .font(.system(size: 10.5))
                             .foregroundColor(Color(hex: 0x9A9AA0))
                             .padding(.vertical, 8)
@@ -395,7 +395,7 @@ struct ArchiveView: View {
 
     private var rightRail: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(store.mode == .compress ? "压缩设置" : "解压设置")
+            Text(LocalizedStringKey(store.mode == .compress ? "压缩设置" : "解压设置"))
                 .font(.system(size: 11.5, weight: .semibold))
                 .foregroundColor(Color(hex: 0x86868B))
                 .padding(.bottom, 12)
@@ -418,13 +418,13 @@ struct ArchiveView: View {
         field("压缩格式") {
             Picker("", selection: $store.format) {
                 ForEach(ArchiveCreateFormat.allCases) { f in
-                    Text(f.rawValue).tag(f)
+                    Text(LocalizedStringKey(f.rawValue)).tag(f)
                 }
             }
             .labelsHidden()
             .pickerStyle(.menu)
             .frame(width: 242, alignment: .leading)
-            Text(store.format.note)
+            Text(LocalizedStringKey(store.format.note))
                 .font(.system(size: 10))
                 .foregroundColor(Color(hex: 0x8C8C92))
                 .fixedSize(horizontal: false, vertical: true)
@@ -467,7 +467,7 @@ struct ArchiveView: View {
         if store.isWorking {
             HStack(spacing: 8) {
                 ProgressView().controlSize(.small)
-                Text(store.progressText)
+                Text(LocalizedStringKey(store.progressText))
                     .font(.system(size: 11.5))
                     .foregroundColor(Theme.sub)
             }
@@ -478,7 +478,7 @@ struct ArchiveView: View {
         Button {
             store.compress()
         } label: {
-            Text(store.isWorking ? "正在压缩…" : "压缩（\(store.items.count) 项）")
+            Text(store.isWorking ? L("正在压缩…") : LF("压缩（%@ 项）", String(store.items.count)))
                 .frame(maxWidth: .infinity)
         }
         .buttonStyle(PrimaryButtonStyle(height: 38, horizontal: 12, fontSize: 13))
@@ -558,7 +558,7 @@ struct ArchiveView: View {
         if store.isWorking {
             HStack(spacing: 8) {
                 ProgressView().controlSize(.small)
-                Text(store.progressText)
+                Text(LocalizedStringKey(store.progressText))
                     .font(.system(size: 11.5))
                     .foregroundColor(Theme.sub)
             }
@@ -569,7 +569,7 @@ struct ArchiveView: View {
         Button {
             store.extract()
         } label: {
-            Text(store.isWorking ? "正在解压…" : (store.archiveEntries.isEmpty ? "解压" : "解压（\(store.archiveEntries.count) 个条目）"))
+            Text(store.isWorking ? L("正在解压…") : (store.archiveEntries.isEmpty ? L("解压") : LF("解压（%@ 个条目）", String(store.archiveEntries.count))))
                 .frame(maxWidth: .infinity)
         }
         .buttonStyle(PrimaryButtonStyle(height: 38, horizontal: 12, fontSize: 13))
@@ -602,8 +602,8 @@ struct ArchiveView: View {
         p.canChooseDirectories = true
         p.allowsMultipleSelection = true
         p.allowsOtherFileTypes = true
-        p.title = "选择要压缩的文件或文件夹"
-        p.prompt = "添加"
+        p.title = L("选择要压缩的文件或文件夹")
+        p.prompt = L("添加")
         if p.runModal() == .OK, !p.urls.isEmpty {
             store.mode = .compress
             store.addItems(p.urls)
@@ -616,8 +616,8 @@ struct ArchiveView: View {
         p.canChooseDirectories = true
         p.allowsMultipleSelection = true
         p.canCreateDirectories = true
-        p.title = "选择文件夹"
-        p.prompt = "添加"
+        p.title = L("选择文件夹")
+        p.prompt = L("添加")
         if p.runModal() == .OK, !p.urls.isEmpty {
             store.mode = .compress
             store.addItems(p.urls)
@@ -630,8 +630,8 @@ struct ArchiveView: View {
         p.canChooseDirectories = false
         p.allowsMultipleSelection = false
         p.allowsOtherFileTypes = true
-        p.title = "选择压缩包"
-        p.prompt = "打开"
+        p.title = L("选择压缩包")
+        p.prompt = L("打开")
         if p.runModal() == .OK, let u = p.url {
             store.mode = .extract
             store.selectArchive(u)
@@ -644,8 +644,8 @@ struct ArchiveView: View {
         p.canChooseDirectories = true
         p.canCreateDirectories = true
         p.allowsMultipleSelection = false
-        p.title = "选择解压位置"
-        p.prompt = "选择"
+        p.title = L("选择解压位置")
+        p.prompt = L("选择")
         p.directoryURL = store.resolvedDestination().deletingLastPathComponent()
         if p.runModal() == .OK, let u = p.url {
             store.destination = u
@@ -658,8 +658,8 @@ struct ArchiveView: View {
         p.canChooseDirectories = true
         p.canCreateDirectories = true
         p.allowsMultipleSelection = false
-        p.title = "选择保存位置"
-        p.prompt = "选择"
+        p.title = L("选择保存位置")
+        p.prompt = L("选择")
         p.directoryURL = store.outputDir
         if p.runModal() == .OK, let u = p.url {
             store.outputDir = u
@@ -668,7 +668,7 @@ struct ArchiveView: View {
 
     private func field<Content: View>(_ label: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 5) {
-            Text(label)
+            Text(LocalizedStringKey(label))
                 .font(.system(size: 11))
                 .foregroundColor(Color(hex: 0x86868B))
                 .padding(.leading, 1)
@@ -697,13 +697,13 @@ struct ArchiveItemRow: View {
                     .foregroundColor(Color(hex: 0x2C2C2E))
                     .lineLimit(1)
                     .truncationMode(.middle)
-                Text((item.isDirectory ? "文件夹 · " : "") + archiveSizeText(item.size))
+                Text((item.isDirectory ? L("文件夹") + " · " : "") + archiveSizeText(item.size))
                     .font(.system(size: 10.5))
                     .foregroundColor(Color(hex: 0x8C8C92))
                     .monospacedDigit()
             }
             Spacer(minLength: 6)
-            IconButton(systemName: "trash", tint: Color(hex: 0x7C7C84), help: "移除") { onRemove() }
+            IconButton(systemName: "trash", tint: Color(hex: 0x7C7C84), help: L("移除")) { onRemove() }
         }
         .padding(.leading, 12)
         .padding(.trailing, 10)

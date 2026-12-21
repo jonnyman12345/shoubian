@@ -36,7 +36,7 @@ struct OFDReaderView: View {
                     .lineLimit(1)
                     .truncationMode(.middle)
                 if store.pageCount > 0 {
-                    ChipView(icon: "doc.fill", text: "\(store.pageCount) 页 · \(formatBytes(store.fileSize))")
+                    ChipView(icon: "doc.fill", text: LF("%@ 页 · %@", String(store.pageCount), formatBytes(store.fileSize)))
                 }
             }
             Spacer()
@@ -173,7 +173,7 @@ struct OFDReaderView: View {
                         .foregroundColor(Color(hex: 0x86868B))
                         .tracking(0.3)
                     Spacer()
-                    Text("\(store.pageCount) 页")
+                    Text(LF("%@ 页", String(store.pageCount)))
                         .font(.system(size: 11))
                         .foregroundColor(Color(hex: 0xA0A0A6))
                 }

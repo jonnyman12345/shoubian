@@ -70,6 +70,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let code = MainActor.assumeIsolated { SelfTest.videoTestCLI(url: args[i + 1], outDir: outDir) }
             exit(code)
         }
+        if let i = args.firstIndex(of: "--tool"), i + 1 < args.count {
+            let raw = args[i + 1]
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) {
+                NotificationCenter.default.post(name: .shoubianSelectTool, object: raw)
+            }
+        }
+        if let i = args.firstIndex(of: "--open-file"), i + 1 < args.count {
+            let u = URL(fileURLWithPath: args[i + 1])
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
+                NotificationCenter.default.post(name: .shoubianOpenURLs, object: [u])
+            }
+        }
         if args.contains("--about") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
                 NotificationCenter.default.post(name: .shoubianAbout, object: nil)
@@ -257,6 +269,7 @@ extension Notification.Name {
     static let shoubianVideoURL = Notification.Name("shoubian.videoURL")
     static let shoubianMarkdownDemo = Notification.Name("shoubian.markdownDemo")
     static let shoubianAbout = Notification.Name("shoubian.about")
+    static let shoubianSelectTool = Notification.Name("shoubian.selectTool")
     static let shoubianCurrencyDemo = Notification.Name("shoubian.currencyDemo")
     static let shoubianCurrencyOpen = Notification.Name("shoubian.currencyOpen")
     static let shoubianCutDemo = Notification.Name("shoubian.cutDemo")

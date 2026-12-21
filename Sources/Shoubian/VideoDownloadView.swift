@@ -285,7 +285,7 @@ struct VideoDownloadView: View {
                     if store.isDownloading {
                         ProgressView().controlSize(.small)
                     }
-                    Text(store.statusText.isEmpty ? (store.progress >= 1 ? "下载完成" : "准备下载…") : store.statusText)
+                    Text(LocalizedStringKey(store.statusText.isEmpty ? (store.progress >= 1 ? "下载完成" : "准备下载…") : store.statusText))
                         .font(.system(size: 12, weight: .medium))
                         .foregroundColor(Color(hex: 0x3C3C40))
                     Spacer()
@@ -297,7 +297,7 @@ struct VideoDownloadView: View {
                 ProgressView(value: min(1, max(0, store.progress)))
                     .progressViewStyle(.linear)
                     .tint(Color(hex: 0xE13A55))
-                Text("清晰度：\(store.quality.rawValue)" + (store.quality.note.isEmpty ? "" : " · \(store.quality.note)"))
+                Text(LF("清晰度：%@", L(store.quality.rawValue)) + (store.quality.note.isEmpty ? "" : " · " + L(store.quality.note)))
                     .font(.system(size: 10.5))
                     .foregroundColor(Color(hex: 0x9A9AA0))
                     .lineLimit(2)
@@ -320,13 +320,13 @@ struct VideoDownloadView: View {
             field("清晰度") {
                 Picker("", selection: $store.quality) {
                     ForEach(VideoDownloadQuality.allCases) { q in
-                        Text(q.rawValue).tag(q)
+                        Text(LocalizedStringKey(q.rawValue)).tag(q)
                     }
                 }
                 .labelsHidden()
                 .pickerStyle(.menu)
                 .frame(width: 242, alignment: .leading)
-                Text(store.quality.note)
+                Text(LocalizedStringKey(store.quality.note))
                     .font(.system(size: 10))
                     .foregroundColor(Color(hex: 0x8C8C92))
                     .fixedSize(horizontal: false, vertical: true)
@@ -372,7 +372,7 @@ struct VideoDownloadView: View {
             field("Cookie（需登录的视频）") {
                 Picker("", selection: $store.cookieSource) {
                     ForEach(VideoCookieSource.allCases) { c in
-                        Text(c.rawValue).tag(c)
+                        Text(LocalizedStringKey(c.rawValue)).tag(c)
                     }
                 }
                 .labelsHidden()
@@ -438,7 +438,7 @@ struct VideoDownloadView: View {
 
     private func field<Content: View>(_ label: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 5) {
-            Text(label)
+            Text(LocalizedStringKey(label))
                 .font(.system(size: 11))
                 .foregroundColor(Color(hex: 0x86868B))
                 .padding(.leading, 1)
@@ -453,8 +453,8 @@ struct VideoDownloadView: View {
         p.canChooseDirectories = true
         p.canCreateDirectories = true
         p.allowsMultipleSelection = false
-        p.title = "选择保存位置"
-        p.prompt = "选择"
+        p.title = L("选择保存位置")
+        p.prompt = L("选择")
         p.directoryURL = store.outputDir
         if p.runModal() == .OK, let u = p.url {
             store.outputDir = u
