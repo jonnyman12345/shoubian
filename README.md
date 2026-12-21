@@ -1,6 +1,6 @@
 # 手边
 
-macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包含工具：**OFD 阅读 / 打印**、**图片转 PDF**、**证件照**、**快递查询**、**压缩解压**、**视频下载**、**视频快剪**、**MD文档编辑器**、**全球货币换算**。文件只在本机处理；快递查询仅将单号发送至快递100；货币换算会联网获取实时汇率；视频快剪调用本机 ffmpeg。
+macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包含工具：**OFD 阅读 / 打印**、**图片转 PDF**、**证件照**、**快递查询**、**压缩解压**、**视频下载**、**视频快剪**、**会议纪要**、**MD文档编辑器**、**全球货币换算**。文件只在本机处理；快递查询仅将单号发送至快递100；货币换算会联网获取实时汇率；视频快剪调用本机 ffmpeg；会议纪要本地用 Whisper 转写，翻译时联网。
 
 ![首页](docs/screenshots/home.png)
 
@@ -18,7 +18,7 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 
 - 首次启动跟随系统语言（中文系统显示中文，其他系统显示英文）
 - 左下角「设置 / Settings」→ 语言选择「简体中文 / English」，切换后自动重新打开手边生效
-- 英文覆盖全部工具界面（导航、首页、设置、压缩解压、快递查询、货币换算、视频下载、视频快剪各模块、图片转 PDF、证件照与排版、Markdown 编辑器、OFD 阅读）以及动态状态/错误提示；语言包在 `Resources/en.lproj/Localizable.strings`
+- 英文覆盖全部工具界面（导航、首页、设置、压缩解压、快递查询、货币换算、视频下载、视频快剪各模块、会议纪要、图片转 PDF、证件照与排版、Markdown 编辑器、OFD 阅读）以及动态状态/错误提示；语言包在 `Resources/en.lproj/Localizable.strings`
 - 仍保留中文的只有外部数据与用户内容：快递100 返回的物流轨迹、文件名/最近打开记录、Markdown 示例文档正文
 - 切换语言机制：写入 `AppleLanguages` 并自动重启（SwiftUI 的 LocalizedStringKey 在启动时按 Bundle 本地化选定，运行时改 Bundle 不生效）
 - App 图标与英文界面 logo 重新设计为白色圆头 S 标志（蓝渐变圆角方底），中文界面仍用「手」字
@@ -174,8 +174,25 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 ![视频快剪 · Whisper 环境一键安装](docs/screenshots/video-cut-whisper-setup.png)
 ![视频快剪 · 水印](docs/screenshots/video-cut-watermark.png)
 
+### 会议纪要（录音转文字 · 多语言翻译 · 导出 Word）
+侧栏「会议纪要」进入，面向会议录音整理：**录音文件转文字、话筒直录转文字、全球语言识别、翻译成任意语言、导出 Word**。
+
+- **导入录音文件**：点「导入录音…」或把音频拖进窗口（MP3 / M4A / WAV / AAC / FLAC / OGG / OPUS / MP4 等），自动开始转写
+- **话筒直录**：点蓝色话筒（或「开始录音」）开始录音，实时显示时长和音量条；点「停止录音」后自动转写。首次使用会请求麦克风权限（`NSMicrophoneUsageDescription`），录音保存在 `~/Downloads/手边会议纪要/`
+- **全球语言识别**：识别语言支持「自动检测」+ 约 100 种语言（Whisper large-v3-turbo：中、英、日、韩、法、德、西、葡、俄、阿、印地、泰、越、印尼、土耳其、荷兰、乌克兰、波兰、捷克、北欧、希腊、希伯来、波斯、印地语系、东南亚等）；自动检测可处理中英混说、多语言会议
+- **本地 Whisper 转写**：与视频快剪共用 Whisper 环境（`~/.whisper_venv/bin/mlx_whisper` + `whisper-large-v3-turbo`），长录音每 5 分钟切段识别再合并为段落；没装好时右栏有「一键安装 Whisper 环境」；转写全部在本机完成，录音不上传
+- **翻译成任意语言**：右侧「翻译为」可选 90+ 种目标语言（简/繁中文、English、日本語、한국어、Français、Deutsch、Español、Português、Русский、العربية、हिन्दी、ไทย、Tiếng Việt、Bahasa Indonesia 等），点「翻译全文」；也可勾选「转写完成后自动翻译」
+  - 优先用大模型翻译（与「视频快剪 → 大模型翻译」共用 `shoubian.llm.*` 接口设置：OpenAI 兼容 `/v1/chat/completions`），失败/关闭时自动回退 Google → MyMemory 免费翻译（需要联网）
+  - 转写/译文都可在文本框里直接编辑，可复制；原文/译文标签切换
+- **导出 Word 文档**：点「导出 Word 文档…」或底栏按钮，生成 `.docx`（`MarkdownDocx` OOXML 生成，可用 Microsoft Word / Pages / WPS 打开）；有译文时文档同时包含「转写原文」和「译文」两节，并带生成时间、来源文件、识别语言、译文语言；默认保存到 `~/Downloads/手边会议纪要/`
+- **界面**：浅色三栏；左侧录音卡片 + 原文/译文编辑区，右侧识别语言 / Whisper 状态 / 翻译 / 导出 / 说明；底部状态栏显示进度和「停止」
+- 说明：录音和转写只在本机；翻译需要联网（大模型接口或免费接口）；转写 1 小时录音约几分钟
+
+![会议纪要](docs/screenshots/meeting-minutes.png)
+![会议纪要 · 英文界面](docs/screenshots/meeting-minutes-en.png)
+
 ### 其他
-- **首页**：2 列工具卡片网格（OFD 阅读、图片转 PDF、证件照、快递查询、压缩解压、视频下载、视频快剪、MD文档编辑器、全球货币换算）、最近使用（本地最多 12 条）、即将推出占位、隐私说明
+- **首页**：2 列工具卡片网格（OFD 阅读、图片转 PDF、证件照、快递查询、压缩解压、视频下载、视频快剪、会议纪要、MD文档编辑器、全球货币换算）、最近使用（本地最多 12 条）、即将推出占位、隐私说明
 - 把 `.ofd` / 图片 / 视频 / 文件夹拖进窗口自动切换到对应工具
 - Finder 中双击 `.ofd` 可用手边打开（已注册 UTI `local.shoubian.ofd`）
 - 命令行：`手边.app/Contents/MacOS/Shoubian <文件…>` 或用 `open -a 手边.app xxx.ofd`
@@ -189,6 +206,7 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 - **OFD → PDF**：`ofdconverter/` 为独立 Java 21 工程，使用 [ofdrw-converter](https://github.com/ofdrw/ofdrw) 2.3.7（默认 iText 引擎）将 OFD 转成 PDF；打包时用 `jlink` 生成精简 JRE 与依赖一起内嵌进 `.app`
 - **MD文档编辑器**：自研 Markdown 解析器（`MDParser` 块级 + `MDInline` 行内，支持标题、列表、任务列表、引用、围栏代码、表格、分隔线、强调、链接、行内代码）；PDF 用 CoreGraphics + CoreText 逐行排版分页（A4 595×841 pt，页边距 52 pt，54 行左右自动换页），Word 由 `MarkdownDocx` 直接拼 OOXML（`[Content_Types].xml` / `word/document.xml` / `word/styles.xml`）再用系统 `/usr/bin/zip` 打包，无第三方依赖。
 - **全球货币换算**：`CurrencyAPI` 通过 URLSession 请求 `https://open.er-api.com/v6/latest/USD`（ExchangeRate-API 免费接口，无需 Key；结果为 1 USD 兑各币种），默认强制直连，失败时读取 `CFNetworkCopySystemProxySettings` 系统代理重试；`CurrencyStore` 计算交叉汇率（金额 × 目标汇率 / 来源汇率），把 `{base, rates, updatedAt, nextUpdateAt}` 缓存到 UserDefaults（`shoubian.currency.cache.v1`），供离线使用；注意 ISO 4217 是 3 位代码，国旗 emoji 需要单独维护「货币代码 → 2 位国家代码」映射。
+- **会议纪要**：`MeetingView` + `MeetingStore` + `MeetingEngine`；音频先用 `ffprobe` 读时长/音轨，再用 ffmpeg 按 5 分钟切 16 kHz 单声道 wav，调 `mlx_whisper`（不传 `--language` 即自动检测语言，或传 100 种 Whisper 语言代码）输出 SRT，合并为段落；录音用 `AVAudioRecorder` 写 AAC `.m4a`（44.1 kHz 单声道，`isMeteringEnabled` 取电平画音量条），停止后直接复用转写；翻译先调大模型（`llmTranslateText` 分段 ≤2600 字、保留段落），失败回退 `translateLines`（把段落切成 ≤360 字的句子块以适配免费接口限制）；Word 用 `MarkdownDocx.build` 生成（同一份脚本文档可直接导出）。`Info.plist` 需 `NSMicrophoneUsageDescription`。
 - **视频快剪**：调用本机 ffmpeg / ffprobe（优先 `Contents/Resources/bin/`，其次 `/opt/homebrew/bin`、`/usr/local/bin`、`/usr/bin`）。去停顿把音频解成 16 kHz 单声道，每 20 ms 算 RMS dB，取第 95 / 第 5 百分位当说话 / 空白音量，相差 ≥ 15 dB 才剪（否则提示分不出停顿）；静音线 = 说话音量 − 18 dB，切点前后留保护时长，`filter_complex_script` 里用 trim/atrim + concat 一次完成；分割用 `select='gt(scene,0.35)',showinfo` 读 `pts_time`；混剪统一 scale/pad/fps + 缺音频时用 `anullsrc`，再 concat；字幕用自写 SRT 解析 + 生成 ASS（`PlayResX/Y` 取视频尺寸、字号 = 高度 × 0.045/0.06/0.078）再 `ass=...:fontsdir=...`；语音识别优先走本机 Whisper 模型（`~/.whisper_venv/bin/mlx_whisper`，模型直接传 HF 缓存快照目录，`HF_HUB_OFFLINE=1`；每段 300 秒先转 16 kHz 单声道 wav 再 `--output-format srt`，`parseSRT` 后加时间偏移合并，模型文件是符号链接要 `resolvingSymlinksInPath()` 再判断大小），不可用时退回 Apple `SFSpeechRecognizer`（zh-CN / en-US / ja-JP / ko-KR；有离线听写资源的中文、English 用 `requiresOnDeviceRecognition = true`，日/韩自动走 Apple 服务器识别；音频按 40 秒切块识别后把 `segment.timestamp` 加偏移合并成行；Apple 对静音段报 `No speech detected` 时跳过该段而不是判整条失败）；字幕翻译优先用大模型（OpenAI 兼容 `POST /v1/chat/completions`，`baseURL` 去掉末尾 `/`；模型留空时 `GET /v1/models` 取第一个；请求 `temperature 0.2`、`max_tokens 4096`、`stream false`；推理模型的 `content` 若含 `</think>` 只取标签之后；本机地址强制直连，远程走系统代理）；每 24 条 / 1400 字一批，要求逐行输出 `编号|译文`，用 `parseLLMNumberedLines` 校验编号 1…n 齐全、`map.count == n` 才算成功，否则追加提示重试一次，再不行整轮放弃、回退 Google → MyMemory（Google 429/403 整轮切 MyMemory）。字幕翻译用 Google `translate_a/single`（`sl=auto`、整批按换行拼接、行数不匹配时逐行回退），HTTP 429/403 时整轮切换 MyMemory（`api.mymemory.translated.net`，直连，按字符类型猜源语言 zh-CN/ja/ko/en），两者都失败保留原字幕；水印文字用 `drawtext`（`textfile=` 避免转义、字体指向复制的 Arial Unicode），图片用 `scale + colorchannelmixer=aa + overlay`；审片用 `ebur128=peak=true,silencedetect`、`blackdetect,freezedetect`、ffprobe 标签检查；进度通过 `-progress pipe:1` 的 `out_time_us` 换算；所有成品先写临时名再由 `uniqueURL` 确保不覆盖。
 - **打包**：`build.command`（Swift 构建 → Gradle 拉取/构建转换器 → jlink → 组装 .app → ad-hoc 签名 → DMG）
 
@@ -204,7 +222,7 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 ./build.command
 ```
 
-产物：`build/手边.app` 和 `~/Downloads/手边-0.17.1-arm64.dmg`（约 120 MB）。
+产物：`build/手边.app` 和 `~/Downloads/手边-0.18.0-arm64.dmg`（约 120 MB）。
 
 > 若 Command Line Tools 被系统更新到 27.3 且缺少 `libSwiftUIMacros.dylib`（编译报 `plugin for module 'SwiftUIMacros' not found`），`build.command` 会自动回退使用 `MacOSX26.5.sdk`。
 
@@ -227,6 +245,7 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 10. MD文档编辑器：离线校验块级/行内解析与 HTML 输出（标题、表格、粗体、行内代码）；生成 `.docx` 并解包校验 `word/document.xml` 含标题、粗体与表格；渲染 A4 PDF 校验页数与可提取文字
 11. 全球货币换算：离线校验汇率 JSON 解析、100 USD → CNY 换算、交换方向后的反向汇率与汇率行格式
 12. 视频快剪：离线校验停顿检测规则（合成 20 ms 音量帧，含 2 秒 / 1 秒 / 0.3 秒三段空白），确认精炼档保留约 7.0 秒、稳健档不剪 0.3 秒短停顿、切口落在空白范围内；同时校验 SRT 解析 / 往返生成 / ASS 字幕样式与对白行、Google 翻译响应解析、源语言判断（中/英/日/韩）、翻译目标映射，以及大模型译文编号解析（多行齐全、缺行判失败）
+13. 会议纪要：离线校验 Markdown/DOCX 导出（会议标题、原文段、译文段都写入 `word/document.xml`）、语言目录数量（识别 100+ / 翻译 90+）与长文本分块
 
 > 仓库**不包含真实电子发票**（`samples/invoice.ofd` 已加入 `.gitignore`，因为发票含真实公司与个人信息）。运行自测前请把你自己的任意 `.ofd` 放到 `samples/invoice.ofd`。
 
@@ -287,6 +306,20 @@ Markdown 导出命令行验证：
 "build/手边.app/Contents/MacOS/Shoubian" --cut-translate 字幕.srt /tmp/译.srt English   # 字幕翻译（中文 / English / 日本語 / 한국어，联网）
 ```
 
+会议纪要命令行验证：
+
+```bash
+"build/手边.app/Contents/MacOS/Shoubian" --meeting-transcribe 录音.m4a auto /tmp/会议文字.txt   # Whisper 转写（auto 或指定语言代码如 zh/en/ja/fr）
+"build/手边.app/Contents/MacOS/Shoubian" --meeting-translate /tmp/会议文字.txt /tmp/译文.txt en llm   # 大模型翻译（en/fr/de/ja/zh-CN…；最后一个参数 free 表示强制用免费接口）
+"build/手边.app/Contents/MacOS/Shoubian" --meeting-docx /tmp/会议文字.txt /tmp/会议纪要.docx /tmp/译文.txt   # 导出 Word（含原文+译文）
+"build/手边.app/Contents/MacOS/Shoubian" --meeting-mic-status       # 查看麦克风授权状态
+"build/手边.app/Contents/MacOS/Shoubian" --meeting-record-test 4    # 实测话筒录音 4 秒并校验文件
+"build/手边.app/Contents/MacOS/Shoubian" --meeting-demo             # 打开示例（不联网）
+"build/手边.app/Contents/MacOS/Shoubian" --meeting-open 录音.m4a --meeting-run [--meeting-target en]   # 打开 GUI 并自动转写
+```
+
+> 大模型翻译默认读 `shoubian.llm.*`（视频快剪右栏配置），CLI 也可用 `SHOUBIAN_LLM_URL` / `SHOUBIAN_LLM_MODEL` / `SHOUBIAN_LLM_KEY` 覆盖。
+
 ## 目录结构
 
 ```
@@ -316,6 +349,9 @@ Sources/Shoubian/
   MarkdownView.swift    MD文档编辑器页面与原生预览
   CurrencyStore.swift   全球货币换算：牌价接口、缓存、交叉汇率与格式化
   CurrencyView.swift    全球货币换算页（换算卡片 / 牌价表 / 设置栏）
+  MeetingEngine.swift   会议纪要：语言目录（识别/翻译）、段落整理、翻译（大模型/免费回退）、Word 文档
+  MeetingStore.swift    会议纪要状态：录音（AVAudioRecorder）、Whisper 转写、翻译、导出 Word
+  MeetingView.swift     会议纪要页（录音卡片 / 原文译文编辑 / 侧栏设置）
   VideoCutEngine.swift  视频快剪：ffmpeg 调用、停顿分析、分割/混剪/转换/审片
   VideoCutStore.swift   视频快剪状态、批量任务、进度与取消
   VideoCutView.swift    视频快剪页（标签 / 文件列表 / 三档卡片 / 审片结果）

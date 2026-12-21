@@ -33,6 +33,8 @@ struct ContentView: View {
                     MarkdownView(store: app.markdown)
                 case .currency:
                     CurrencyView(store: app.currency)
+                case .meeting:
+                    MeetingView(store: app.meeting)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -135,6 +137,31 @@ struct ContentView: View {
             .onReceive(NotificationCenter.default.publisher(for: .shoubianCutDemo)) { _ in
                 app.tool = .videoCut
                 app.videoCut.loadDemo()
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .shoubianMeetingDemo)) { _ in
+                app.tool = .meeting
+                app.meeting.loadDemo()
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .shoubianMeetingRecordingDemo)) { _ in
+                app.tool = .meeting
+                app.meeting.loadRecordingDemo()
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .shoubianMeetingOpen)) { note in
+                guard let info = note.object as? [String: String], let path = info["path"] else { return }
+                app.tool = .meeting
+                if let lang = info["lang"], MeetingLanguage.all.contains(where: { $0.id == lang }) {
+                    app.meeting.languageID = lang
+                }
+                if let t = info["target"], MeetingTarget.all.contains(where: { $0.id == t }) {
+                    app.meeting.targetID = t
+                }
+                let u = URL(fileURLWithPath: path)
+                app.meeting.load(url: u, autoTranscribe: info["run"] == "1")
+                if info["translate"] == "1" {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 10) {
+                        app.meeting.startTranslate()
+                    }
+                }
             }
             .onReceive(NotificationCenter.default.publisher(for: .shoubianCutModule)) { note in
                 guard let info = note.object as? [String: String], let path = info["path"] else { return }

@@ -1,6 +1,7 @@
 import Foundation
 import AppKit
 import PDFKit
+import AVFoundation
 
 enum SelfTest {
     /// CLI: --idphoto-preview <input image> <output jpg> — renders the ID-photo pipeline for visual checks.
@@ -321,6 +322,151 @@ enum SelfTest {
             print("CUT ASR FAIL \(err.message)")
             return 1
         }
+    }
+
+
+    // MARK: - 会议纪要 CLI
+
+    static func meetingTranscribeCLI(input: String, languageCode: String, output: String) -> Int32 {
+        let url = URL(fileURLWithPath: input)
+        guard VideoCutEngine.probe(url) != nil else { print("MEETING ASR FAIL probe"); return 1 }
+        let code: String? = (languageCode == "auto" || languageCode.isEmpty) ? nil : languageCode
+        let sem = DispatchSemaphore(value: 0)
+        final class Box { var result: Result<[CutSubtitleEntry], CutMessageError>? }
+        let box = Box()
+        let t0 = Date()
+        Task.detached {
+            box.result = await VideoCutEngine.transcribeAudio(url: url, languageCode: code, job: SpeechJob()) { p in
+                FileHandle.standardError.write("MEETING ASR \(Int(p * 100))%\n".data(using: .utf8)!)
+            }
+            sem.signal()
+        }
+        _ = sem.wait(timeout: .now() + 1800)
+        guard let result = box.result else { print("MEETING ASR FAIL timeout"); return 1 }
+        switch result {
+        case .success(let entries):
+            let paras = MeetingEngine.paragraphs(from: entries)
+            let text = paras.joined(separator: "\n\n")
+            if !output.isEmpty {
+                let outURL = URL(fileURLWithPath: output)
+                try? FileManager.default.createDirectory(at: outURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try? text.write(to: outURL, atomically: true, encoding: .utf8)
+            }
+            let first = String((paras.first ?? "").prefix(80))
+            print("MEETING ASR OK lang=\(languageCode) entries=\(entries.count) paragraphs=\(paras.count) chars=\(text.filter { !$0.isWhitespace }.count) sec=\(Int(Date().timeIntervalSince(t0))) first=\(first)")
+            return 0
+        case .failure(let err):
+            print("MEETING ASR FAIL \(err.message)")
+            return 1
+        }
+    }
+
+    static func meetingTranslateCLI(input: String, output: String, targetID: String, mode: String) -> Int32 {
+        guard let text = try? String(contentsOfFile: input, encoding: .utf8) else { print("MEETING TRANSLATE FAIL read"); return 1 }
+        guard let target = MeetingTarget.all.first(where: { $0.id == targetID }), !target.isNone else {
+            print("MEETING TRANSLATE FAIL target=\(targetID)")
+            return 1
+        }
+        let env = ProcessInfo.processInfo.environment
+        let cfg = VideoCutEngine.CutLLMConfig(enabled: mode != "free",
+                                              baseURL: env["SHOUBIAN_LLM_URL"] ?? "http://127.0.0.1:18500/v1",
+                                              model: env["SHOUBIAN_LLM_MODEL"] ?? "",
+                                              apiKey: env["SHOUBIAN_LLM_KEY"] ?? VideoCutStore.defaultLLMKey())
+        let sem = DispatchSemaphore(value: 0)
+        final class Box { var result: Result<String, CutMessageError>? }
+        let box = Box()
+        let t0 = Date()
+        Task.detached {
+            box.result = await MeetingEngine.translate(text: text, target: target, llm: cfg, job: SpeechJob()) { p in
+                if Int(p * 100) % 25 == 0 {
+                    FileHandle.standardError.write("MEETING TRANSLATE \(Int(p * 100))%\n".data(using: .utf8)!)
+                }
+            }
+            sem.signal()
+        }
+        _ = sem.wait(timeout: .now() + 900)
+        guard let result = box.result else { print("MEETING TRANSLATE FAIL timeout"); return 1 }
+        switch result {
+        case .success(let out):
+            let outURL = URL(fileURLWithPath: output)
+            try? FileManager.default.createDirectory(at: outURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+            do { try out.write(to: outURL, atomically: true, encoding: .utf8) } catch {
+                print("MEETING TRANSLATE FAIL write \(error.localizedDescription)")
+                return 1
+            }
+            let first = String(out.prefix(60)).replacingOccurrences(of: "\n", with: " ")
+            print("MEETING TRANSLATE OK mode=\(mode) target=\(target.id) chars=\(out.count) sec=\(Int(Date().timeIntervalSince(t0))) first=\(first)")
+            return 0
+        case .failure(let err):
+            print("MEETING TRANSLATE FAIL \(err.message)")
+            return 1
+        }
+    }
+
+    static func meetingDocxCLI(input: String, output: String, translationPath: String) -> Int32 {
+        guard let transcript = try? String(contentsOfFile: input, encoding: .utf8) else { print("MEETING DOCX FAIL read"); return 1 }
+        let trans = translationPath.isEmpty ? "" : ((try? String(contentsOfFile: translationPath, encoding: .utf8)) ?? "")
+        do {
+            let data = try MeetingEngine.docxData(sourceName: URL(fileURLWithPath: input).lastPathComponent,
+                                                  languageName: MeetingLanguage.auto.displayName,
+                                                  transcript: transcript.trimmingCharacters(in: .whitespacesAndNewlines),
+                                                  translation: trans.trimmingCharacters(in: .whitespacesAndNewlines),
+                                                  targetName: MeetingTarget.all.first(where: { $0.code == "en" })?.displayName ?? "English")
+            let outURL = output.isEmpty ? URL(fileURLWithPath: "/tmp/meeting-test.docx") : URL(fileURLWithPath: output)
+            try FileManager.default.createDirectory(at: outURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try data.write(to: outURL, options: .atomic)
+            print("MEETING DOCX OK bytes=\(data.count) path=\(outURL.path)")
+            return 0
+        } catch {
+            print("MEETING DOCX FAIL \(error.localizedDescription)")
+            return 1
+        }
+    }
+
+
+    static func meetingMicStatusCLI() -> Int32 {
+        let s = AVCaptureDevice.authorizationStatus(for: .audio)
+        let name: String
+        switch s {
+        case .authorized: name = "authorized"
+        case .denied: name = "denied"
+        case .restricted: name = "restricted"
+        case .notDetermined: name = "notDetermined"
+        @unknown default: name = "unknown"
+        }
+        print("MEETING MIC status=\(name)")
+        return 0
+    }
+
+
+    @MainActor
+    static func meetingRecordCLI(seconds: Double) -> Int32 {
+        let store = MeetingStore()
+        store.startRecording()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.6))
+        if !store.isRecording {
+            print("MEETING RECORD FAIL start err=\(store.errorMessage ?? "-")")
+            return 1
+        }
+        let t0 = Date()
+        while Date().timeIntervalSince(t0) < seconds {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+        }
+        store.stopRecording(transcribe: false)
+        guard let url = store.sourceURL else { print("MEETING RECORD FAIL no url"); return 1 }
+        let info = VideoCutEngine.probe(url)
+        let exists = FileManager.default.fileExists(atPath: url.path)
+        let size = (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int) ?? 0
+        print("MEETING RECORD path=\(url.path) exists=\(exists) bytes=\(size) duration=\(String(format: "%.1f", info?.duration ?? 0)) hasAudio=\(info?.hasAudio ?? false)")
+        store.startTranscribe()
+        let t1 = Date()
+        while Date().timeIntervalSince(t1) < 120 && (store.isTranscribing || (store.transcript.isEmpty && store.errorMessage == nil)) {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        }
+        print("MEETING RECORD TRANSCRIBE status=\(store.statusText) chars=\(store.transcript.count) err=\(store.errorMessage ?? "-")")
+        let ok = exists && (info?.hasAudio ?? false) && (info?.duration ?? 0) > seconds * 0.7
+        print(ok ? "MEETING RECORD OK" : "MEETING RECORD FAIL")
+        return ok ? 0 : 1
     }
 
     static func updateInstallCLI(feed: String) -> Int32 {
@@ -955,6 +1101,39 @@ enum SelfTest {
         if !VideoCutEngine.selftest() {
             ok = false
             print("SELFTEST FAIL videoCut")
+        }
+
+
+        // 13. 会议纪要：Markdown / DOCX 导出与语言目录（离线）
+        do {
+            let mdSample = MeetingEngine.buildMarkdown(sourceName: "demo.m4a", languageName: "中文", transcript: "第一段会议内容。\n\n第二段会议内容。", translation: "First paragraph.\n\nSecond paragraph.", targetName: "English")
+            let data = try MarkdownDocx.build(markdown: mdSample, title: L("会议纪要"))
+            let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("shoubian-meeting-selftest-\(UUID().uuidString).docx")
+            try data.write(to: tmp, options: .atomic)
+            let p = Process()
+            p.executableURL = URL(fileURLWithPath: "/usr/bin/unzip")
+            p.arguments = ["-p", tmp.path, "word/document.xml"]
+            let pipe = Pipe()
+            p.standardOutput = pipe
+            p.standardError = pipe
+            try p.run()
+            let xmlData = pipe.fileHandleForReading.readDataToEndOfFile()
+            p.waitUntilExit()
+            let xml = String(data: xmlData, encoding: .utf8) ?? ""
+            let titleOK = xml.contains("会议纪要") || xml.contains("Meeting Minutes")
+            let docOK = p.terminationStatus == 0 && titleOK && xml.contains("第一段会议内容") && xml.contains("First paragraph")
+            let langs = MeetingLanguage.all.count
+            let targets = MeetingTarget.all.count
+            let chunkCount = MeetingEngine.chunkForFree("Hello world. This is a test sentence.").chunks.count
+            print("SELFTEST meeting docx=\(docOK) langs=\(langs) targets=\(targets) chunks=\(chunkCount)")
+            try? FileManager.default.removeItem(at: tmp)
+            if !docOK || langs < 80 || targets < 60 || chunkCount < 1 {
+                ok = false
+                print("SELFTEST FAIL meeting")
+            }
+        } catch {
+            ok = false
+            print("SELFTEST FAIL meeting: \(error.localizedDescription)")
         }
 
         print(ok ? "SELFTEST PASS" : "SELFTEST FAIL")

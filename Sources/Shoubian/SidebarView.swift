@@ -17,6 +17,7 @@ struct SidebarView: View {
                 navItem(.archive, title: "压缩解压", icon: "archivebox")
                 navItem(.video, title: "视频下载", icon: "arrow.down.circle")
                 navItem(.videoCut, title: "视频快剪", icon: "scissors")
+                navItem(.meeting, title: "会议纪要", icon: "mic.fill")
                 navItem(.markdown, title: "MD文档编辑器", icon: "doc.richtext")
                 navItem(.currency, title: "货币换算", icon: "dollarsign.circle")
 
@@ -108,7 +109,7 @@ struct SidebarView: View {
             }
             .foregroundColor(active ? Color.white : Color(hex: 0x2C2C2E))
             .padding(.horizontal, 10)
-            .frame(height: 36)
+            .frame(height: 34)
             .background(
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
                     .fill(
@@ -123,7 +124,7 @@ struct SidebarView: View {
         }
         .buttonStyle(.plain)
         .padding(.horizontal, 8)
-        .padding(.bottom, 2)
+        .padding(.bottom, 1)
     }
 
     private func recentDotColor(_ tool: String) -> Color {
@@ -136,6 +137,7 @@ struct SidebarView: View {
         case "videoCut": return Color(hex: 0x7C3AED)
         case "markdown": return Color(hex: 0x3B5BDB)
         case "currency": return Color(hex: 0xC08A00)
+        case "meeting": return Color(hex: 0xBE185D)
         default: return Color(hex: 0x34A853)
         }
     }

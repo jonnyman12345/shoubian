@@ -131,6 +131,50 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 NotificationCenter.default.post(name: .shoubianMarkdownDemo, object: nil)
             }
         }
+        if args.contains("--meeting-demo") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+                NotificationCenter.default.post(name: .shoubianMeetingDemo, object: nil)
+            }
+        }
+        if let i = args.firstIndex(of: "--meeting-record-test"), i + 1 < args.count {
+            let secs = Double(args[i + 1]) ?? 3.0
+            exit(MainActor.assumeIsolated { SelfTest.meetingRecordCLI(seconds: secs) })
+        }
+        if args.contains("--meeting-mic-status") {
+            exit(MainActor.assumeIsolated { SelfTest.meetingMicStatusCLI() })
+        }
+        if args.contains("--meeting-recording-demo") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+                NotificationCenter.default.post(name: .shoubianMeetingRecordingDemo, object: nil)
+            }
+        }
+        if let i = args.firstIndex(of: "--meeting-open"), i + 1 < args.count {
+            var info: [String: String] = ["path": args[i + 1]]
+            if args.contains("--meeting-run") { info["run"] = "1" }
+            if let li = args.firstIndex(of: "--meeting-lang"), li + 1 < args.count { info["lang"] = args[li + 1] }
+            if let ti = args.firstIndex(of: "--meeting-target"), ti + 1 < args.count { info["target"] = args[ti + 1] }
+            if args.contains("--meeting-translate-run") { info["translate"] = "1" }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) {
+                NotificationCenter.default.post(name: .shoubianMeetingOpen, object: info)
+            }
+        }
+        if let i = args.firstIndex(of: "--meeting-transcribe"), i + 1 < args.count {
+            let lang = (i + 2 < args.count && !args[i + 2].hasPrefix("-")) ? args[i + 2] : "auto"
+            let out = (i + 3 < args.count && !args[i + 3].hasPrefix("-")) ? args[i + 3] : ""
+            let code = MainActor.assumeIsolated { SelfTest.meetingTranscribeCLI(input: args[i + 1], languageCode: lang, output: out) }
+            exit(code)
+        }
+        if let i = args.firstIndex(of: "--meeting-translate"), i + 3 < args.count {
+            let mode = (i + 4 < args.count && !args[i + 4].hasPrefix("-")) ? args[i + 4] : "llm"
+            let code = MainActor.assumeIsolated { SelfTest.meetingTranslateCLI(input: args[i + 1], output: args[i + 2], targetID: args[i + 3], mode: mode) }
+            exit(code)
+        }
+        if let i = args.firstIndex(of: "--meeting-docx"), i + 1 < args.count {
+            let out = (i + 2 < args.count && !args[i + 2].hasPrefix("-")) ? args[i + 2] : ""
+            let trans = (i + 3 < args.count && !args[i + 3].hasPrefix("-")) ? args[i + 3] : ""
+            let code = MainActor.assumeIsolated { SelfTest.meetingDocxCLI(input: args[i + 1], output: out, translationPath: trans) }
+            exit(code)
+        }
         if let i = args.firstIndex(of: "--cut-filter"), i + 2 < args.count {
             let mode = (i + 3 < args.count && !args[i + 3].hasPrefix("-")) ? args[i + 3] : "精炼"
             let code = SelfTest.cutFilterCLI(input: args[i + 1], output: args[i + 2], modeName: mode)
@@ -268,6 +312,9 @@ extension Notification.Name {
     static let shoubianVideoDemo = Notification.Name("shoubian.videoDemo")
     static let shoubianVideoURL = Notification.Name("shoubian.videoURL")
     static let shoubianMarkdownDemo = Notification.Name("shoubian.markdownDemo")
+    static let shoubianMeetingDemo = Notification.Name("shoubian.meetingDemo")
+    static let shoubianMeetingRecordingDemo = Notification.Name("shoubian.meetingRecordingDemo")
+    static let shoubianMeetingOpen = Notification.Name("shoubian.meetingOpen")
     static let shoubianAbout = Notification.Name("shoubian.about")
     static let shoubianSelectTool = Notification.Name("shoubian.selectTool")
     static let shoubianCurrencyDemo = Notification.Name("shoubian.currencyDemo")

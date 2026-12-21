@@ -18,6 +18,7 @@ struct HomeView: View {
                         videoCard
                         videoCutCard
                         markdownCard
+                        meetingCard
                         currencyCard
                     }
                     recentSection
@@ -193,6 +194,19 @@ struct HomeView: View {
         )
     }
 
+    private var meetingCard: some View {
+        ToolCard(
+            title: "会议纪要",
+            desc: "导入会议录音或用话筒直录，自动转写成文字，支持多语言翻译并导出 Word 文档。",
+            icon: "mic.fill",
+            iconColors: [Color(hex: 0xF472B6), Color(hex: 0xBE185D)],
+            glow: Color(hex: 0xBE185D).opacity(0.10),
+            dropHint: "拖入录音文件",
+            buttonTitle: "打开会议纪要",
+            action: { app.tool = .meeting }
+        )
+    }
+
     private var markdownCard: some View {
         ToolCard(
             title: "MD文档编辑器",
@@ -242,6 +256,7 @@ struct HomeView: View {
         case "videoCut": return "scissors"
         case "markdown": return "doc.richtext"
         case "currency": return "dollarsign.circle"
+        case "meeting": return "mic.fill"
         default: return "photo.on.rectangle"
         }
     }
@@ -256,6 +271,7 @@ struct HomeView: View {
         case "videoCut": return Color(hex: 0x7C3AED)
         case "markdown": return Color(hex: 0x3B5BDB)
         case "currency": return Color(hex: 0xC08A00)
+        case "meeting": return Color(hex: 0xBE185D)
         default: return Color(hex: 0x159957)
         }
     }
@@ -270,6 +286,7 @@ struct HomeView: View {
         case "videoCut": return Color(hex: 0xF1EBFF)
         case "markdown": return Color(hex: 0xEDF0FF)
         case "currency": return Color(hex: 0xFFF6E0)
+        case "meeting": return Color(hex: 0xFDEFF6)
         default: return Color(hex: 0xE9F7EF)
         }
     }
@@ -284,6 +301,7 @@ struct HomeView: View {
         case "videoCut": return "视频快剪"
         case "markdown": return "MD文档编辑器"
         case "currency": return "货币换算"
+        case "meeting": return "会议纪要"
         default: return "图片转 PDF"
         }
     }

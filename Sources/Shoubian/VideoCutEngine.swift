@@ -1592,6 +1592,94 @@ enum VideoCutEngine {
         return .success(fixed)
     }
 
+    /// 会议纪要：用 Whisper 转写任意音频/视频文件；languageCode 传 nil 或 "auto" 时自动检测语言。
+    static func transcribeAudio(url: URL, languageCode: String?, job: SpeechJob, onProgress: @escaping (Double) -> Void) async -> Result<[CutSubtitleEntry], CutMessageError> {
+        guard let cli = whisperCLI, let model = whisperModelDir else {
+            return .failure(CutMessageError(message: L("Whisper 模型还没准备好：需要 ~/.whisper_venv/bin/mlx_whisper 和 whisper-large-v3-turbo 模型")))
+        }
+        guard let ff = ffmpegPath else { return .failure(CutMessageError(message: L("找不到 ffmpeg"))) }
+        guard let info = probe(url) else {
+            return .failure(CutMessageError(message: L("读不出音频文件信息（格式不支持或文件已损坏）")))
+        }
+        guard info.hasAudio else {
+            return .failure(CutMessageError(message: L("这个文件里没有声音")))
+        }
+        let total = max(info.duration, 0)
+        let chunkLen = 300.0
+        let chunkCount = total > 0 ? max(1, Int(ceil(total / chunkLen))) : 1
+        var entries: [CutSubtitleEntry] = []
+        let tmpDir = FileManager.default.temporaryDirectory.appendingPathComponent("shouban-meeting-\(UUID().uuidString)")
+        try? FileManager.default.createDirectory(at: tmpDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tmpDir) }
+        let code = (languageCode == nil || languageCode == "auto") ? nil : languageCode
+        var cutFailed = 0
+        var procFailed = 0
+        var emptySRT = 0
+        var lastError = ""
+        whisperLog("MEETING START url=\(url.path) duration=\(String(format: "%.1f", total)) lang=\(code ?? "auto") chunks=\(chunkCount)")
+        for i in 0..<chunkCount {
+            if job.cancelled { return .failure(CutMessageError(message: "已停止")) }
+            let start = Double(i) * chunkLen
+            let len = total > 0 ? min(chunkLen, total - start) : 0
+            if total > 0 && len < 0.3 { break }
+            let wav = tmpDir.appendingPathComponent("chunk-\(i).wav")
+            var cutArgs = ["-v", "error", "-nostdin", "-y"]
+            if total > 0 { cutArgs += ["-ss", fmt2(start), "-t", fmt2(len)] }
+            cutArgs += ["-i", url.path, "-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", wav.path]
+            let cut = runTool(ff, cutArgs, timeout: 300)
+            if cut.code != 0 || !FileManager.default.fileExists(atPath: wav.path) {
+                cutFailed += 1
+                lastError = "ffmpeg 切音频失败(code=\(cut.code)) \(cut.err.suffix(200))"
+                whisperLog("MEETING chunk \(i) CUT FAIL code=\(cut.code) err=\(cut.err.suffix(300))")
+                continue
+            }
+            let name = "part-\(i)"
+            var whArgs = [wav.path, "--model", model]
+            if let code, !code.isEmpty {
+                whArgs += ["--language", code]
+            }
+            whArgs += ["--task", "transcribe", "--output-format", "srt", "--output-dir", tmpDir.path, "--output-name", name]
+            let r = await runWhisperProcess(cli, whArgs, job: job)
+            if job.cancelled { return .failure(CutMessageError(message: "已停止")) }
+            let srtURL = tmpDir.appendingPathComponent("\(name).srt")
+            let exists = FileManager.default.fileExists(atPath: srtURL.path)
+            var chunkEntries = 0
+            if let text = try? String(contentsOf: srtURL, encoding: .utf8) {
+                let parsed = parseSRT(text)
+                for e in parsed {
+                    entries.append(CutSubtitleEntry(start: e.start + start, end: e.end + start, text: e.text))
+                }
+                chunkEntries = parsed.count
+                try? FileManager.default.removeItem(at: srtURL)
+            }
+            if chunkEntries == 0 { emptySRT += 1 }
+            if r.code != 0 {
+                procFailed += 1
+                lastError = "Whisper 退出码 \(r.code)：\(r.err.suffix(200))"
+            }
+            whisperLog("MEETING chunk \(i) start=\(Int(start)) whisperCode=\(r.code) srt=\(exists) entries=\(chunkEntries) err=\(r.err.suffix(250))")
+            if r.code != 0 && entries.isEmpty && procFailed == i + 1 {
+                return .failure(CutMessageError(message: "Whisper 识别失败：\(r.err.split(separator: "\n").suffix(2).joined(separator: " "))"))
+            }
+            onProgress(Double(i + 1) / Double(chunkCount))
+        }
+        if job.cancelled { return .failure(CutMessageError(message: "已停止")) }
+        if entries.isEmpty {
+            whisperLog("MEETING EMPTY chunks=\(chunkCount) cutFailed=\(cutFailed) procFailed=\(procFailed) emptySRT=\(emptySRT) lastError=\(lastError)")
+            let detail = "（\(chunkCount) 段：无音轨/切音频失败 \(cutFailed) 段，Whisper 出错 \(procFailed) 段，空字幕 \(emptySRT) 段）"
+            return .failure(CutMessageError(message: "Whisper 没有识别到语音内容：录音可能没有人声，或「识别语言」和说话语言不一致 \(detail)\(lastError.isEmpty ? "" : "；最后错误：\(lastError)")"))
+        }
+        var fixed: [CutSubtitleEntry] = []
+        for var e in entries {
+            e.start = max(0, e.start)
+            if let prev = fixed.last, e.start < prev.end { e.start = prev.end + 0.02 }
+            if total > 0 { e.end = min(e.end, total) }
+            if e.end <= e.start { e.end = e.start + 0.4 }
+            fixed.append(e)
+        }
+        return .success(fixed)
+    }
+
     static func transcribe(url: URL, duration: Double, locale: String, job: SpeechJob, onProgress: @escaping (Double) -> Void) async -> Result<[CutSubtitleEntry], CutMessageError> {
         if whisperReady, let lang = CutSpeechLanguage.allCases.first(where: { $0.locale == locale }) {
             return await transcribeWhisper(url: url, duration: duration, language: lang, job: job, onProgress: onProgress)
@@ -2247,6 +2335,53 @@ enum VideoCutEngine {
         case .failure(let err):
             return .failure(err)
         }
+    }
+
+    /// 会议纪要：把整段文本翻译成目标语言（保留段落），LLM 输出纯译文。
+    static func llmTranslateText(_ text: String, targetLanguage: String, config: CutLLMConfig, job: SpeechJob? = nil, onProgress: ((Double) -> Void)? = nil) async -> Result<String, CutMessageError> {
+        let base = llmNormalizedBase(config.baseURL)
+        guard !base.isEmpty else { return .failure(CutMessageError(message: L("大模型接口地址是空的"))) }
+        guard let model = await llmResolveModel(config: config, base: base) else {
+            return .failure(CutMessageError(message: L("拿不到模型名称：请填「模型」或确认接口的 /models 可用")))
+        }
+        let paras = text.components(separatedBy: "\n")
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+        guard !paras.isEmpty else { return .failure(CutMessageError(message: L("没有可翻译的文字"))) }
+        var chunks: [String] = []
+        var cur = ""
+        for p in paras {
+            if cur.isEmpty {
+                cur = p
+            } else if cur.count + p.count > 2600 {
+                chunks.append(cur)
+                cur = p
+            } else {
+                cur += "\n" + p
+            }
+        }
+        if !cur.isEmpty { chunks.append(cur) }
+        var outputs: [String] = []
+        for (i, chunk) in chunks.enumerated() {
+            if job?.cancelled == true { return .failure(CutMessageError(message: "已停止")) }
+            let system = "You are a professional translator. Translate the user's text into \(targetLanguage). Preserve paragraph breaks, names, numbers and formatting. Output only the translation, with no explanations or notes."
+            let messages: [[String: String]] = [
+                ["role": "system", "content": system],
+                ["role": "user", "content": chunk]
+            ]
+            let r = await llmChat(base: base, apiKey: config.apiKey, model: model, messages: messages, maxTokens: 4096, timeout: 180)
+            switch r {
+            case .success(let content):
+                outputs.append(content.trimmingCharacters(in: .whitespacesAndNewlines))
+            case .failure(let err):
+                if err.message == "已停止" { return .failure(err) }
+                return .failure(err)
+            }
+            onProgress?(Double(i + 1) / Double(chunks.count))
+        }
+        let joined = outputs.joined(separator: "\n\n").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !joined.isEmpty else { return .failure(CutMessageError(message: L("大模型没有返回译文"))) }
+        return .success(joined)
     }
 
     static func translate(entries: [CutSubtitleEntry], to target: CutTranslateTarget, job: SpeechJob? = nil, llm: CutLLMConfig? = nil, onProgress: ((Double) -> Void)? = nil) async -> Result<[CutSubtitleEntry], CutMessageError> {

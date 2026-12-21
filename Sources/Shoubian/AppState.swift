@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 import PDFKit
 
 enum Tool: String, CaseIterable, Identifiable {
-    case home, ofd, images, idphoto, parcel, archive, video, videoCut, markdown, currency
+    case home, ofd, images, idphoto, parcel, archive, video, videoCut, markdown, currency, meeting
     var id: String { rawValue }
 }
 
@@ -214,10 +214,11 @@ final class AppState: ObservableObject {
     let videoCut = VideoCutStore()
     let markdown = MarkdownStore()
     let currency = CurrencyStore()
+    let meeting = MeetingStore()
     let update = UpdateStore()
 
     var version: String {
-        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.17.1"
+        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.18.0"
     }
 
     func addRecent(path: String, name: String, tool: String, detail: String) {
@@ -368,6 +369,11 @@ final class AppState: ObservableObject {
             videoCut.add(urls: urls)
             return
         }
+        // 录音文件：任意页面拖入 → 会议纪要
+        if let audio = urls.first(where: { isAudioURL($0) }) {
+            openMeeting(audio)
+            return
+        }
         let imgs = urls.filter { isImageURL($0) || isDirectory($0) }
         if !imgs.isEmpty { openImages(imgs) }
     }
@@ -392,6 +398,20 @@ final class AppState: ObservableObject {
             self?.handleDroppedURLs(urls)
         }
         return true
+    }
+
+    func openMeeting(_ url: URL) {
+        tool = .meeting
+        meeting.load(url: url)
+    }
+
+    func chooseMeetingAudio() {
+        tool = .meeting
+        meeting.chooseAudio()
+    }
+
+    func isAudioURL(_ u: URL) -> Bool {
+        MeetingEngine.isAudioURL(u)
     }
 
     func isImageURL(_ u: URL) -> Bool {
