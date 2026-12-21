@@ -35,8 +35,8 @@ struct AboutView: View {
 
     var body: some View {
         VStack(spacing: 14) {
-            Text("手")
-                .font(.system(size: 26, weight: .bold))
+            Text(app.language == .en ? "S" : "手")
+                .font(.system(size: 26, weight: .bold, design: .rounded))
                 .foregroundColor(.white)
                 .frame(width: 54, height: 54)
                 .background(

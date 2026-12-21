@@ -59,8 +59,8 @@ struct SidebarView: View {
 
     private var brand: some View {
         HStack(spacing: 10) {
-            Text("手")
-                .font(.system(size: 16, weight: .bold))
+            Text(app.language == .en ? "S" : "手")
+                .font(.system(size: 16, weight: .bold, design: .rounded))
                 .foregroundColor(.white)
                 .frame(width: 30, height: 30)
                 .background(
