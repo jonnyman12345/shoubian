@@ -218,7 +218,7 @@ final class AppState: ObservableObject {
     let update = UpdateStore()
 
     var version: String {
-        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.19.1"
+        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.19.2"
     }
 
     func addRecent(path: String, name: String, tool: String, detail: String) {

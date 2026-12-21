@@ -121,9 +121,7 @@ struct ParcelView: View {
 
     private func pasteFromClipboard() {
         guard let raw = NSPasteboard.general.string(forType: .string) else { return }
-        let cleaned = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-            .replacingOccurrences(of: " ", with: "")
-            .replacingOccurrences(of: "\n", with: "")
+        let cleaned = ParcelStore.normalize(raw)
         guard !cleaned.isEmpty else { return }
         store.number = cleaned
         store.clearResult()
@@ -333,6 +331,17 @@ struct ParcelView: View {
                     .padding(.top, 3)
             }
 
+            field("手机号后四位（选填）") {
+                TextField(LocalizedStringKey("顺丰 / 圆通等隐私面单需要收件人或寄件人手机尾号"), text: $store.phoneSuffix)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 12))
+                    .padding(.horizontal, 10)
+                    .frame(height: 32)
+                    .background(Color.white, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(Color(hex: 0xE1E1E6), lineWidth: 1))
+                    .frame(width: 242)
+            }
+
             field("备注名称（选填）") {
                 TextField(LocalizedStringKey("例如：给家人的包裹"), text: $store.remark)
                     .textFieldStyle(.plain)
@@ -374,7 +383,7 @@ struct ParcelView: View {
                         }
                     }
                 }
-                .frame(maxHeight: 236)
+                .frame(maxHeight: 196)
             }
 
             Spacer(minLength: 8)
@@ -382,7 +391,7 @@ struct ParcelView: View {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 5) {
                     Image(systemName: "globe").font(.system(size: 9.5))
-                    Text("查询需联网 · 仅发送单号至快递100")
+                    Text(LocalizedStringKey("查询需联网 · 单号发送至快递100 / 极数本源"))
                         .font(.system(size: 10.5))
                 }
                 HStack(spacing: 5) {

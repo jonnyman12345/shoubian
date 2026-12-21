@@ -1210,3 +1210,9 @@
 "发现新版本" = "Update Available";
 "手边 %@ 已发布" = "Shoubian %@ is available";
 "稍后" = "Later";
+"查询无结果：请检查单号是否正确；刚寄出的单号请稍后再试；顺丰 / 圆通等隐私面单需要填写手机号后四位（右侧选填）。" = "No results: check the tracking number; if it was just shipped, try again later; SF / YTO privacy waybills may need the phone last 4 digits (optional field on the right).";
+"查询太频繁或被拦截，请稍后再试" = "Too many requests or blocked. Please try again later.";
+"手机号后四位（选填）" = "Phone last 4 digits (optional)";
+"顺丰 / 圆通等隐私面单需要收件人或寄件人手机尾号" = "Needed by SF / YTO privacy waybills (recipient/sender phone last 4)";
+"备用查询源不支持这家快递" = "The backup lookup source does not support this carrier";
+"查询需联网 · 单号发送至快递100 / 极数本源" = "Online lookup · the tracking number is sent to Kuaidi100 / ApiZero";
