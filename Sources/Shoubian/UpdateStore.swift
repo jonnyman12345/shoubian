@@ -357,6 +357,7 @@ final class UpdateStore: ObservableObject {
     @Published var available: UpdateInfo?
     @Published var statusMessage = ""
     @Published var errorMessage = ""
+    @Published var promptVisible = false
     @Published var downloading = false
     @Published var progress: Double = 0
     @Published var autoCheck: Bool {
@@ -379,7 +380,8 @@ final class UpdateStore: ObservableObject {
         if ProcessInfo.processInfo.environment["SHOUBIAN_NO_UPDATE_CHECK"] == "1" { return }
         let last = UserDefaults.standard.double(forKey: Self.lastCheckKey)
         let now = Date().timeIntervalSince1970
-        if last > 0 && now - last < 24 * 3600 { return }
+        // 每次启动都检查（只防 30 秒内的重复检查）；有新版本会弹窗提示
+        if last > 0 && now - last < 30 { return }
         check(manual: false)
     }
 
@@ -390,6 +392,7 @@ final class UpdateStore: ObservableObject {
         if manual { statusMessage = "" }
         let feed = UpdateEngine.feedURL
         let cur = currentVersion
+        let isManual = manual
         Task.detached(priority: .utility) { [weak self] in
             do {
                 let info = try await UpdateEngine.fetchLatest(feed: feed)
@@ -400,8 +403,10 @@ final class UpdateStore: ObservableObject {
                     if UpdateEngine.isNewer(info.version, than: cur) {
                         self.available = info
                         self.statusMessage = ""
+                        if !isManual { self.promptVisible = true }
                     } else {
                         self.available = nil
+                        self.promptVisible = false
                         self.statusMessage = LF("已是最新版本（v%@）", cur)
                     }
                 }

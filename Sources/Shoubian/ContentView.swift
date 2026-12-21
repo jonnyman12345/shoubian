@@ -215,6 +215,9 @@ struct ContentView: View {
             .sheet(isPresented: $app.showAbout) {
                 AboutView().environmentObject(app)
             }
+            .sheet(isPresented: Binding(get: { app.update.promptVisible }, set: { app.update.promptVisible = $0 })) {
+                UpdatePromptView().environmentObject(app)
+            }
     }
 }
 

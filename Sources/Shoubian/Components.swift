@@ -146,3 +146,67 @@ struct AboutView: View {
         .padding(.top, 2)
     }
 }
+
+
+struct UpdatePromptView: View {
+    @EnvironmentObject var app: AppState
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 10) {
+                Image(systemName: "arrow.down.circle.fill")
+                    .font(.system(size: 26))
+                    .foregroundColor(Theme.accent)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("发现新版本").font(.system(size: 15, weight: .semibold))
+                    if let info = app.update.available {
+                        Text(LF("手边 %@ 已发布", "v\(info.version)"))
+                            .font(.system(size: 11.5))
+                            .foregroundColor(Theme.sub)
+                    }
+                }
+                Spacer()
+            }
+            if let info = app.update.available, !info.notes.isEmpty {
+                ScrollView {
+                    Text(info.notes)
+                        .font(.system(size: 11.5))
+                        .foregroundColor(Theme.sub)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .textSelection(.enabled)
+                }
+                .frame(maxHeight: 180)
+                .padding(10)
+                .background(Color(hex: 0xFAFAFB), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(Color(hex: 0xECECEF), lineWidth: 1))
+            }
+            if app.update.downloading {
+                ProgressView(value: app.update.progress, total: 1)
+                    .progressViewStyle(.linear)
+                Text(LF("正在下载 %@", "\(Int(app.update.progress * 100))%"))
+                    .font(.system(size: 11))
+                    .foregroundColor(Theme.sub)
+            }
+            if !app.update.errorMessage.isEmpty {
+                Text(app.update.errorMessage)
+                    .font(.system(size: 11))
+                    .foregroundColor(Color(hex: 0xC0392B))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            HStack {
+                Button("稍后") { dismiss() }
+                    .buttonStyle(GhostButtonStyle(height: 32, horizontal: 14, fontSize: 12.5))
+                    .disabled(app.update.downloading)
+                Spacer()
+                Button("下载并安装") { app.update.installAvailable() }
+                    .buttonStyle(PrimaryButtonStyle(height: 32, horizontal: 14, fontSize: 12.5))
+                    .disabled(app.update.downloading)
+            }
+        }
+        .padding(24)
+        .frame(width: 430)
+        .background(Color.white)
+    }
+}

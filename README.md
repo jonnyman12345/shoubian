@@ -6,7 +6,7 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 
 ## 自动更新
 
-- 启动后自动检查（24 小时一次，默认开启），也可在「设置」里点「检查更新」或菜单栏「手边 → 检查更新…」
+- **每次启动自动检查更新**（默认开启；发现新版本会直接弹窗提示「发现新版本 vX.Y.Z」+ 更新说明 + 稍后 / 下载并安装），也可在「设置」里点「检查更新」或菜单栏「手边 → 检查更新…」
 - 更新源是 GitHub Releases 最新版本（`jonnyman12345/shoubian`）：比较 tag 版本号，下载最近 asset 里的 `arm64.dmg`
 - 下载后校验 GitHub 提供的 SHA-256，再用 `hdiutil` 挂载、拷贝新 app、退出并自动替换重启
 - 有新版本时左下角「设置」旁会出现橙色小点；设置弹窗里显示版本号、更新说明和「下载并安装」
@@ -224,7 +224,7 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 ./build.command
 ```
 
-产物：`build/手边.app` 和 `~/Downloads/手边-0.19.0-arm64.dmg`（约 120 MB）。
+产物：`build/手边.app` 和 `~/Downloads/手边-0.19.1-arm64.dmg`（约 120 MB）。
 
 > 若 Command Line Tools 被系统更新到 27.3 且缺少 `libSwiftUIMacros.dylib`（编译报 `plugin for module 'SwiftUIMacros' not found`），`build.command` 会自动回退使用 `MacOSX26.5.sdk`。
 
