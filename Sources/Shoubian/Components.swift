@@ -135,6 +135,12 @@ struct AboutView: View {
                 .font(.system(size: 11.5))
                 .toggleStyle(.switch)
                 .controlSize(.mini)
+            Button("在浏览器打开下载页") {
+                if let u = URL(string: "https://github.com/jonnyman12345/shoubian/releases/latest") {
+                    NSWorkspace.shared.open(u)
+                }
+            }
+            .buttonStyle(PlainLinkButtonStyle(fontSize: 11))
         }
         .padding(.horizontal, 6)
         .padding(.top, 2)

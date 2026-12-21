@@ -74,8 +74,73 @@ enum UpdateEngine {
     }
 
     static func fetchLatest(feed: URL) async throws -> UpdateInfo {
+        // GitHub API 匿名调用每小时只有 60 次（共享出口 IP 很容易 403）。
+        // API 失败时回退到公开的 releases 页面（不经过 API，无速率限制）。
+        if feed.host?.lowercased() == "api.github.com" {
+            let forceWeb = ProcessInfo.processInfo.environment["SHOUBIAN_UPDATE_FORCE_WEB"] == "1"
+            if forceWeb {
+                return try await fetchLatestFromWeb()
+            }
+            do {
+                return try await fetchLatestJSON(feed: feed)
+            } catch {
+                if let web = try? await fetchLatestFromWeb() { return web }
+                throw error
+            }
+        }
+        return try await fetchLatestJSON(feed: feed)
+    }
+
+    /// 从公开网页获取最新版本（releases/latest 重定向拿到 tag，再读 expanded_assets 拿 DMG 文件名）。
+    static func fetchLatestFromWeb() async throws -> UpdateInfo {
+        let ua = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15"
+        let latest = URL(string: "https://github.com/jonnyman12345/shoubian/releases/latest")!
+        var req = URLRequest(url: latest)
+        req.timeoutInterval = 15
+        req.setValue(ua, forHTTPHeaderField: "User-Agent")
+        let (_, resp) = try await URLSession.shared.data(for: req)
+        guard let finalURL = resp.url else { throw UpdateError.badFeed }
+        let comps = finalURL.pathComponents
+        guard let tagIdx = comps.firstIndex(of: "tag"), tagIdx + 1 < comps.count else { throw UpdateError.badFeed }
+        let tag = comps[tagIdx + 1]
+        let version = tag.hasPrefix("v") ? String(tag.dropFirst()) : tag
+        var assetName = "Shoubian-\(version)-arm64.dmg"
+        var assetURL = URL(string: "https://github.com/jonnyman12345/shoubian/releases/download/\(tag)/\(assetName)")!
+        if let expURL = URL(string: "https://github.com/jonnyman12345/shoubian/releases/expanded_assets/\(tag)") {
+            var er = URLRequest(url: expURL)
+            er.timeoutInterval = 15
+            er.setValue(ua, forHTTPHeaderField: "User-Agent")
+            if let (data, _) = try? await URLSession.shared.data(for: er),
+               let html = String(data: data, encoding: .utf8) {
+                let ns = html as NSString
+                let regex = try? NSRegularExpression(pattern: "href=\"([^\"]*\\.dmg)\"", options: [])
+                var cands: [String] = []
+                regex?.enumerateMatches(in: html, range: NSRange(location: 0, length: ns.length)) { m, _, _ in
+                    if let m, m.numberOfRanges > 1 { cands.append(ns.substring(with: m.range(at: 1))) }
+                }
+                if let pick = cands.first(where: { $0.lowercased().contains("arm64") }) ?? cands.first {
+                    let abs = pick.hasPrefix("http") ? pick : "https://github.com" + (pick.hasPrefix("/") ? pick : "/" + pick)
+                    if let u = URL(string: abs.removingPercentEncoding ?? abs), u.pathExtension.lowercased() == "dmg" {
+                        assetURL = u
+                        assetName = u.lastPathComponent
+                    }
+                }
+            }
+        }
+        let notes = LF("更新说明：%@", "https://github.com/jonnyman12345/shoubian/releases/tag/\(tag)")
+        return UpdateInfo(version: version,
+                          tag: tag,
+                          notes: notes,
+                          assetName: assetName,
+                          assetURL: assetURL,
+                          size: 0,
+                          digest: nil,
+                          isPrerelease: false)
+    }
+
+    static func fetchLatestJSON(feed: URL) async throws -> UpdateInfo {
         var req = URLRequest(url: feed)
-        req.timeoutInterval = 20
+        req.timeoutInterval = 10
         req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         req.setValue("Shoubian-\(currentVersion)", forHTTPHeaderField: "User-Agent")
         let (data, resp) = try await URLSession.shared.data(for: req)

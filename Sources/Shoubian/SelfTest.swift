@@ -469,6 +469,24 @@ enum SelfTest {
         return ok ? 0 : 1
     }
 
+    static func updateLatestCLI() -> Int32 {
+        let sem = DispatchSemaphore(value: 0)
+        final class Box { var code: Int32 = 1 }
+        let box = Box()
+        Task.detached {
+            do {
+                let info = try await UpdateEngine.fetchLatest(feed: UpdateEngine.feedURL)
+                print("UPDATE LATEST OK version=\(info.version) asset=\(info.assetName) url=\(info.assetURL.absoluteString) size=\(info.size) digest=\(info.digest ?? "nil")")
+                box.code = 0
+            } catch {
+                print("UPDATE LATEST FAIL \(error.localizedDescription)")
+            }
+            sem.signal()
+        }
+        _ = sem.wait(timeout: .now() + 60)
+        return box.code
+    }
+
     static func updateInstallCLI(feed: String) -> Int32 {
         guard let url = URL(string: feed) else { print("UPDATE TEST FAIL bad feed"); return 1 }
         let sem = DispatchSemaphore(value: 0)

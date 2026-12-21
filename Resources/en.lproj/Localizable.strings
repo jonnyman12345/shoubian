@@ -1193,3 +1193,5 @@
 "拖入录音文件" = "Drop an audio recording";
 "打开会议纪要" = "Open Meeting Minutes";
 "停止后自动转写，支持 90+ 种语言" = "Transcribes when stopped · 90+ languages";
+"更新说明：%@" = "Release notes: %@";
+"在浏览器打开下载页" = "Open download page in browser";

@@ -257,6 +257,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let i = args.firstIndex(of: "--update-test"), i + 1 < args.count {
             exit(SelfTest.updateInstallCLI(feed: args[i + 1]))
         }
+        if args.contains("--update-latest") {
+            exit(SelfTest.updateLatestCLI())
+        }
         if args.contains("--whisper-install") {
             exit(SelfTest.whisperInstallCLI())
         }
