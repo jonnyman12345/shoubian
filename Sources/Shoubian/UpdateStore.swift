@@ -1,0 +1,384 @@
+import Foundation
+import SwiftUI
+import AppKit
+import CryptoKit
+
+/// 新版本信息（来自 GitHub Releases 或测试用 feed JSON）
+struct UpdateInfo: Identifiable, Equatable {
+    let id = UUID()
+    var version: String
+    var tag: String
+    var notes: String
+    var assetName: String
+    var assetURL: URL
+    var size: Int64
+    var digest: String?
+    var isPrerelease: Bool = false
+}
+
+enum UpdateError: LocalizedError {
+    case network(String)
+    case noAsset
+    case badFeed
+    case download(String)
+    case checksumMismatch
+    case mountFailed(String)
+    case badApp
+    case notWritable
+
+    var errorDescription: String? {
+        switch self {
+        case .network(let m): return m
+        case .noAsset: return "发布里没有找到可下载的 DMG"
+        case .badFeed: return "更新源格式不对"
+        case .download(let m): return m
+        case .checksumMismatch: return "安装包校验失败（SHA-256 不一致）"
+        case .mountFailed(let m): return "挂载 DMG 失败：\(m)"
+        case .badApp: return "安装包里没有找到手边 app"
+        case .notWritable: return "手边所在文件夹没有写入权限，请把 app 拖到「应用程序」后再更新"
+        }
+    }
+}
+
+enum UpdateEngine {
+    /// 默认查 GitHub Releases 最新版；测试时可用环境变量 SHOUBIAN_UPDATE_FEED 指向本地 JSON。
+    static var feedURL: URL {
+        if let s = ProcessInfo.processInfo.environment["SHOUBIAN_UPDATE_FEED"], let u = URL(string: s) {
+            return u
+        }
+        return URL(string: "https://api.github.com/repos/jonnyman12345/shoubian/releases/latest")!
+    }
+
+    static var currentVersion: String {
+        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.0.0"
+    }
+
+    static func compareVersions(_ a: String, _ b: String) -> Int {
+        func parts(_ s: String) -> [Int] {
+            s.trimmingCharacters(in: CharacterSet(charactersIn: "vV "))
+                .split(whereSeparator: { $0 == "." || $0 == "-" || $0 == "_" })
+                .map { Int($0.prefix(while: { $0.isNumber })) ?? 0 }
+        }
+        let pa = parts(a), pb = parts(b)
+        let n = max(pa.count, pb.count)
+        for i in 0..<n {
+            let x = i < pa.count ? pa[i] : 0
+            let y = i < pb.count ? pb[i] : 0
+            if x != y { return x < y ? -1 : 1 }
+        }
+        return 0
+    }
+
+    static func isNewer(_ remote: String, than local: String) -> Bool {
+        compareVersions(remote, local) > 0
+    }
+
+    static func fetchLatest(feed: URL) async throws -> UpdateInfo {
+        var req = URLRequest(url: feed)
+        req.timeoutInterval = 20
+        req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+        req.setValue("Shoubian-\(currentVersion)", forHTTPHeaderField: "User-Agent")
+        let (data, resp) = try await URLSession.shared.data(for: req)
+        if let http = resp as? HTTPURLResponse, http.statusCode >= 400 {
+            throw UpdateError.network("HTTP \(http.statusCode)")
+        }
+        guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            throw UpdateError.badFeed
+        }
+        if let message = obj["message"] as? String, obj["tag_name"] == nil {
+            throw UpdateError.network(message)
+        }
+        let tag = (obj["tag_name"] as? String) ?? (obj["version"] as? String) ?? ""
+        if tag.isEmpty { throw UpdateError.badFeed }
+        let version = tag.hasPrefix("v") ? String(tag.dropFirst()) : tag
+        let notes = (obj["body"] as? String) ?? ""
+        let assets = (obj["assets"] as? [[String: Any]]) ?? []
+        var best: [String: Any]?
+        for a in assets {
+            let name = (a["name"] as? String) ?? ""
+            guard name.lowercased().hasSuffix(".dmg") else { continue }
+            if name.lowercased().contains("arm64") { best = a; break }
+            if best == nil { best = a }
+        }
+        guard let asset = best,
+              let name = asset["name"] as? String,
+              let urlStr = asset["browser_download_url"] as? String,
+              let url = URL(string: urlStr) else {
+            throw UpdateError.noAsset
+        }
+        return UpdateInfo(version: version,
+                          tag: tag,
+                          notes: notes,
+                          assetName: name,
+                          assetURL: url,
+                          size: (asset["size"] as? NSNumber)?.int64Value ?? 0,
+                          digest: asset["digest"] as? String,
+                          isPrerelease: (obj["prerelease"] as? Bool) ?? false)
+    }
+
+    static func sha256(of url: URL) throws -> String {
+        let handle = try FileHandle(forReadingFrom: url)
+        defer { try? handle.close() }
+        var hasher = SHA256()
+        while true {
+            let data = try handle.read(upToCount: 1 << 20) ?? Data()
+            if data.isEmpty { break }
+            hasher.update(data: data)
+        }
+        return hasher.finalize().map { String(format: "%02x", $0) }.joined()
+    }
+
+    static func verifySHA256(_ url: URL, digest: String?) throws {
+        guard let d = digest, d.hasPrefix("sha256:") else { return }
+        let expected = String(d.dropFirst("sha256:".count)).lowercased()
+        let actual = try sha256(of: url)
+        if actual != expected { throw UpdateError.checksumMismatch }
+    }
+
+    static func download(_ info: UpdateInfo, to dest: URL, onProgress: @escaping (Double) -> Void) async throws {
+        try? FileManager.default.removeItem(at: dest)
+        let downloader = UpdateDownloader(destination: dest, onProgress: onProgress)
+        try await downloader.start(url: info.assetURL)
+    }
+
+    private static func run(_ exe: String, _ args: [String]) async -> (Int32, String) {
+        await withCheckedContinuation { cont in
+            let p = Process()
+            p.executableURL = URL(fileURLWithPath: exe)
+            p.arguments = args
+            let pipe = Pipe()
+            p.standardOutput = pipe
+            p.standardError = pipe
+            do {
+                try p.run()
+                let data = pipe.fileHandleForReading.readDataToEndOfFile()
+                p.waitUntilExit()
+                cont.resume(returning: (p.terminationStatus, String(decoding: data, as: UTF8.self)))
+            } catch {
+                cont.resume(returning: (-1, error.localizedDescription))
+            }
+        }
+    }
+
+    /// 挂载 DMG，把里面的 .app 拷到工作目录，返回拷贝后的 app 路径。
+    static func stageApp(fromDMG dmg: URL, workDir: URL) async throws -> URL {
+        let fm = FileManager.default
+        let mp = workDir.appendingPathComponent("mnt")
+        try? fm.createDirectory(at: mp, withIntermediateDirectories: true)
+        let (code, out) = await run("/usr/bin/hdiutil", ["attach", "-nobrowse", "-readonly", "-noautoopen", "-mountpoint", mp.path, dmg.path])
+        guard code == 0 else { throw UpdateError.mountFailed(out.suffix(200).description) }
+        defer {
+            Task { _ = await run("/usr/bin/hdiutil", ["detach", mp.path, "-quiet"]) }
+        }
+        guard let items = try? fm.contentsOfDirectory(at: mp, includingPropertiesForKeys: nil),
+              let app = items.first(where: { $0.pathExtension == "app" }) else {
+            throw UpdateError.badApp
+        }
+        let dstDir = workDir.appendingPathComponent("staged")
+        try? fm.createDirectory(at: dstDir, withIntermediateDirectories: true)
+        let dst = dstDir.appendingPathComponent(app.lastPathComponent)
+        try? fm.removeItem(at: dst)
+        try fm.copyItem(at: app, to: dst)
+        let plist = dst.appendingPathComponent("Contents/Info.plist")
+        let dict = NSDictionary(contentsOf: plist) as? [String: Any]
+        if (dict?["CFBundleIdentifier"] as? String) != "local.shoubian.app" {
+            throw UpdateError.badApp
+        }
+        // 真正卸载前等一小会儿，避免文件还占着挂载卷
+        _ = await run("/usr/bin/hdiutil", ["detach", mp.path, "-quiet"])
+        return dst
+    }
+
+    /// 把暂存的新 app 放到同目录，然后退出当前进程，由 shell 等退出后替换并重新打开。
+    static func installAndRelaunch(stagedApp: URL, targetApp: String) throws {
+        let fm = FileManager.default
+        let target = URL(fileURLWithPath: targetApp)
+        let parent = target.deletingLastPathComponent()
+        guard fm.isWritableFile(atPath: parent.path) else { throw UpdateError.notWritable }
+        let stageDir = parent.appendingPathComponent(".shoubian-update-\(UUID().uuidString.prefix(8))")
+        try fm.createDirectory(at: stageDir, withIntermediateDirectories: true)
+        let stagedNew = stageDir.appendingPathComponent(target.lastPathComponent)
+        try fm.moveItem(at: stagedApp, to: stagedNew)
+        let script = """
+        sleep 1
+        rm -rf "$TARGET"
+        mv "$STAGED" "$TARGET"
+        xattr -dr com.apple.quarantine "$TARGET" 2>/dev/null || true
+        rmdir "$(dirname "$STAGED")" 2>/dev/null || true
+        /usr/bin/open -n "$TARGET"
+        """
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/bin/sh")
+        p.arguments = ["-c", script]
+        var env = ProcessInfo.processInfo.environment
+        env["TARGET"] = target.path
+        env["STAGED"] = stagedNew.path
+        p.environment = env
+        p.standardInput = FileHandle.nullDevice
+        p.standardOutput = FileHandle.nullDevice
+        p.standardError = FileHandle.nullDevice
+        try p.run()
+    }
+}
+
+final class UpdateDownloader: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
+    private let destination: URL
+    private let onProgress: (Double) -> Void
+    private var continuation: CheckedContinuation<Void, Error>?
+    private var session: URLSession?
+
+    init(destination: URL, onProgress: @escaping (Double) -> Void) {
+        self.destination = destination
+        self.onProgress = onProgress
+        super.init()
+    }
+
+    func start(url: URL) async throws {
+        try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Void, Error>) in
+            self.continuation = cont
+            let cfg = URLSessionConfiguration.ephemeral
+            cfg.timeoutIntervalForResource = 1800
+            let s = URLSession(configuration: cfg, delegate: self, delegateQueue: nil)
+            self.session = s
+            var req = URLRequest(url: url)
+            req.setValue("Shoubian-\(UpdateEngine.currentVersion)", forHTTPHeaderField: "User-Agent")
+            s.downloadTask(with: req).resume()
+        }
+    }
+
+    func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didWriteData bytesWritten: Int64, totalBytesWritten: Int64, totalBytesExpectedToWrite: Int64) {
+        if totalBytesExpectedToWrite > 0 {
+            let p = min(1.0, Double(totalBytesWritten) / Double(totalBytesExpectedToWrite))
+            onProgress(p)
+        }
+    }
+
+    func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
+        if let http = downloadTask.response as? HTTPURLResponse, http.statusCode >= 400 {
+            finish(.failure(UpdateError.download("HTTP \(http.statusCode)")))
+            return
+        }
+        do {
+            let fm = FileManager.default
+            try? fm.removeItem(at: destination)
+            try fm.moveItem(at: location, to: destination)
+            finish(.success(()))
+        } catch {
+            finish(.failure(UpdateError.download(error.localizedDescription)))
+        }
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        if let error {
+            finish(.failure(UpdateError.network(error.localizedDescription)))
+        }
+    }
+
+    private func finish(_ result: Result<Void, Error>) {
+        guard let cont = continuation else { return }
+        continuation = nil
+        session?.finishTasksAndInvalidate()
+        session = nil
+        cont.resume(with: result)
+    }
+}
+
+@MainActor
+final class UpdateStore: ObservableObject {
+    static let autoKey = "shoubian.autoUpdate"
+    static let lastCheckKey = "shoubian.update.lastCheck"
+
+    @Published var checking = false
+    @Published var available: UpdateInfo?
+    @Published var statusMessage = ""
+    @Published var errorMessage = ""
+    @Published var downloading = false
+    @Published var progress: Double = 0
+    @Published var autoCheck: Bool {
+        didSet { UserDefaults.standard.set(autoCheck, forKey: Self.autoKey) }
+    }
+
+    init() {
+        if UserDefaults.standard.object(forKey: Self.autoKey) == nil {
+            autoCheck = true
+        } else {
+            autoCheck = UserDefaults.standard.bool(forKey: Self.autoKey)
+        }
+    }
+
+    var currentVersion: String { UpdateEngine.currentVersion }
+
+    /// 启动后自动检查：24 小时内只查一次。
+    func autoCheckIfNeeded() {
+        guard autoCheck, available == nil, !checking, !downloading else { return }
+        if ProcessInfo.processInfo.environment["SHOUBIAN_NO_UPDATE_CHECK"] == "1" { return }
+        let last = UserDefaults.standard.double(forKey: Self.lastCheckKey)
+        let now = Date().timeIntervalSince1970
+        if last > 0 && now - last < 24 * 3600 { return }
+        check(manual: false)
+    }
+
+    func check(manual: Bool = true) {
+        guard !checking, !downloading else { return }
+        checking = true
+        errorMessage = ""
+        if manual { statusMessage = "" }
+        let feed = UpdateEngine.feedURL
+        let cur = currentVersion
+        Task.detached(priority: .utility) { [weak self] in
+            do {
+                let info = try await UpdateEngine.fetchLatest(feed: feed)
+                await MainActor.run {
+                    guard let self else { return }
+                    self.checking = false
+                    UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: Self.lastCheckKey)
+                    if UpdateEngine.isNewer(info.version, than: cur) {
+                        self.available = info
+                        self.statusMessage = ""
+                    } else {
+                        self.available = nil
+                        self.statusMessage = LF("已是最新版本（v%@）", cur)
+                    }
+                }
+            } catch {
+                await MainActor.run {
+                    guard let self else { return }
+                    self.checking = false
+                    self.errorMessage = LF("检查更新失败：%@", error.localizedDescription)
+                }
+            }
+        }
+    }
+
+    func installAvailable() {
+        guard let info = available, !downloading else { return }
+        downloading = true
+        progress = 0
+        errorMessage = ""
+        let workDir = FileManager.default.temporaryDirectory.appendingPathComponent("shoubian-update-\(UUID().uuidString)")
+        try? FileManager.default.createDirectory(at: workDir, withIntermediateDirectories: true)
+        Task.detached(priority: .userInitiated) { [weak self] in
+            do {
+                let dmg = workDir.appendingPathComponent(info.assetName)
+                try await UpdateEngine.download(info, to: dmg) { p in
+                    Task { @MainActor in self?.progress = p * 0.9 }
+                }
+                try UpdateEngine.verifySHA256(dmg, digest: info.digest)
+                await MainActor.run { self?.progress = 0.92; self?.statusMessage = L("正在准备安装…") }
+                let staged = try await UpdateEngine.stageApp(fromDMG: dmg, workDir: workDir)
+                try UpdateEngine.installAndRelaunch(stagedApp: staged, targetApp: Bundle.main.bundlePath)
+                await MainActor.run {
+                    self?.progress = 1
+                    self?.statusMessage = L("正在安装并重新打开手边…")
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { NSApp.terminate(nil) }
+                }
+            } catch {
+                await MainActor.run {
+                    self?.downloading = false
+                    self?.progress = 0
+                    self?.errorMessage = LF("更新失败：%@", error.localizedDescription)
+                }
+            }
+        }
+    }
+}

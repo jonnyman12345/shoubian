@@ -18,6 +18,7 @@ struct ShoubianApp: App {
             CommandGroup(replacing: .newItem) { }
             CommandGroup(replacing: .appInfo) {
                 Button("关于手边") { app.showAbout = true }
+                Button("检查更新…") { app.showAbout = true; app.update.check() }
             }
         }
     }
@@ -196,6 +197,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let lang = (i + 2 < args.count && !args[i + 2].hasPrefix("-")) ? args[i + 2] : "中文"
             let code = SelfTest.cutASRCLI(input: args[i + 1], language: lang)
             exit(code)
+        }
+        if let i = args.firstIndex(of: "--update-test"), i + 1 < args.count {
+            exit(SelfTest.updateInstallCLI(feed: args[i + 1]))
         }
         if args.contains("--whisper-install") {
             exit(SelfTest.whisperInstallCLI())

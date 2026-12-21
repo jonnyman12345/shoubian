@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import Combine
 import UniformTypeIdentifiers
 import PDFKit
 
@@ -191,8 +192,17 @@ final class AppState: ObservableObject {
         "'" + s.replacingOccurrences(of: "'", with: "'\\''") + "'"
     }
 
+    private var cancellables = Set<AnyCancellable>()
+
     init() {
         Localization.apply(Localization.current)
+        // 让观察 AppState 的视图也能随更新状态刷新（update 是 let 常量）
+        update.objectWillChange.sink { [weak self] _ in
+            self?.objectWillChange.send()
+        }.store(in: &cancellables)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak self] in
+            self?.update.autoCheckIfNeeded()
+        }
     }
 
     let ofd = OFDStore()
@@ -204,9 +214,10 @@ final class AppState: ObservableObject {
     let videoCut = VideoCutStore()
     let markdown = MarkdownStore()
     let currency = CurrencyStore()
+    let update = UpdateStore()
 
     var version: String {
-        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.16.1"
+        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.17.0"
     }
 
     func addRecent(path: String, name: String, tool: String, detail: String) {

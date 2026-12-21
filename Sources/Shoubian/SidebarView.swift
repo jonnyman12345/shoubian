@@ -42,6 +42,10 @@ struct SidebarView: View {
                     HStack(spacing: 8) {
                         Image(systemName: "gearshape").font(.system(size: 12.5))
                         Text("设置").font(.system(size: 11.5))
+                        if app.update.available != nil {
+                            Circle().fill(Color(hex: 0xFF9500)).frame(width: 6, height: 6)
+                                .help("有新版本可用")
+                        }
                         Spacer()
                         Text("v\(app.version)").font(.system(size: 11))
                     }

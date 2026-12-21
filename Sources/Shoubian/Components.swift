@@ -67,12 +67,76 @@ struct AboutView: View {
                 .multilineTextAlignment(.center)
                 .lineSpacing(3)
                 .padding(.top, 4)
+            Rectangle().fill(Color(hex: 0xEDEDF0)).frame(height: 1).padding(.horizontal, 12)
+            updateSection
             Button("好") { dismiss() }
                 .buttonStyle(PrimaryButtonStyle())
                 .padding(.top, 8)
         }
         .padding(30)
-        .frame(width: 340)
+        .frame(width: 380)
         .background(Color.white)
+    }
+
+    private var updateSection: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            HStack {
+                Text("更新").font(.system(size: 12.5, weight: .medium)).foregroundColor(Color(hex: 0x3D3D42))
+                Spacer()
+                Text("v\(app.version)").font(.system(size: 11)).foregroundColor(Theme.faint)
+            }
+            if let info = app.update.available {
+                Text(LF("发现新版本 %@", "v\(info.version)"))
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .foregroundColor(Theme.accent)
+                if !info.notes.isEmpty {
+                    ScrollView {
+                        Text(info.notes)
+                            .font(.system(size: 10.5))
+                            .foregroundColor(Theme.sub)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .textSelection(.enabled)
+                    }
+                    .frame(height: 64)
+                    .padding(6)
+                    .background(Color(hex: 0xFAFAFB), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                }
+                if app.update.downloading {
+                    ProgressView(value: app.update.progress, total: 1)
+                        .progressViewStyle(.linear)
+                        .frame(maxWidth: .infinity)
+                    Text(LF("正在下载 %@", "\(Int(app.update.progress * 100))%"))
+                        .font(.system(size: 10.5))
+                        .foregroundColor(Theme.sub)
+                } else {
+                    Button("下载并安装") { app.update.installAvailable() }
+                        .buttonStyle(PrimaryButtonStyle(height: 28, horizontal: 12, fontSize: 12))
+                }
+            } else if app.update.checking {
+                HStack(spacing: 6) {
+                    ProgressView().controlSize(.mini).scaleEffect(0.7)
+                    Text("正在检查更新…").font(.system(size: 11.5)).foregroundColor(Theme.sub)
+                }
+            } else {
+                Button("检查更新") { app.update.check() }
+                    .buttonStyle(GhostButtonStyle(height: 26, horizontal: 10, fontSize: 11.5))
+            }
+            if !app.update.statusMessage.isEmpty {
+                Text(app.update.statusMessage).font(.system(size: 10.5)).foregroundColor(Theme.sub)
+            }
+            if !app.update.errorMessage.isEmpty {
+                Text(app.update.errorMessage)
+                    .font(.system(size: 10.5))
+                    .foregroundColor(Color(hex: 0xC0392B))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Toggle("启动时自动检查更新", isOn: Binding(get: { app.update.autoCheck }, set: { app.update.autoCheck = $0 }))
+                .font(.system(size: 11.5))
+                .toggleStyle(.switch)
+                .controlSize(.mini)
+        }
+        .padding(.horizontal, 6)
+        .padding(.top, 2)
     }
 }

@@ -323,6 +323,39 @@ enum SelfTest {
         }
     }
 
+    static func updateInstallCLI(feed: String) -> Int32 {
+        guard let url = URL(string: feed) else { print("UPDATE TEST FAIL bad feed"); return 1 }
+        let sem = DispatchSemaphore(value: 0)
+        final class Box { var code: Int32 = 1 }
+        let box = Box()
+        print("UPDATE TEST START current=\(UpdateEngine.currentVersion) target=\(Bundle.main.bundlePath)")
+        Task.detached {
+            do {
+                let info = try await UpdateEngine.fetchLatest(feed: url)
+                print("UPDATE TEST info version=\(info.version) asset=\(info.assetName) size=\(info.size) digest=\(info.digest ?? "nil")")
+                let work = FileManager.default.temporaryDirectory.appendingPathComponent("shoubian-update-selftest-\(UUID().uuidString)")
+                try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
+                let dmg = work.appendingPathComponent(info.assetName)
+                try await UpdateEngine.download(info, to: dmg) { p in
+                    if Int(p * 100) % 25 == 0 { print("UPDATE TEST download \(Int(p * 100))%") }
+                }
+                try UpdateEngine.verifySHA256(dmg, digest: info.digest)
+                print("UPDATE TEST checksum ok")
+                let staged = try await UpdateEngine.stageApp(fromDMG: dmg, workDir: work)
+                print("UPDATE TEST staged=\(staged.path)")
+                try UpdateEngine.installAndRelaunch(stagedApp: staged, targetApp: Bundle.main.bundlePath)
+                print("UPDATE TEST relaunch scheduled")
+                box.code = 0
+            } catch {
+                print("UPDATE TEST FAIL \(error.localizedDescription)")
+                box.code = 1
+            }
+            sem.signal()
+        }
+        _ = sem.wait(timeout: .now() + 600)
+        return box.code
+    }
+
     static func whisperInstallCLI() -> Int32 {
         let sem = DispatchSemaphore(value: 0)
         final class Box { var result: Result<Void, CutMessageError>? }
