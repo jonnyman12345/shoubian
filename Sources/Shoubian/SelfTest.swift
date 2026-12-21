@@ -442,6 +442,8 @@ enum SelfTest {
     @MainActor
     static func meetingRecordCLI(seconds: Double) -> Int32 {
         let store = MeetingStore()
+        if let t = ProcessInfo.processInfo.environment["SHOUBIAN_LIVE_TARGET"], !t.isEmpty { store.targetID = t }
+        if let l = ProcessInfo.processInfo.environment["SHOUBIAN_LIVE_LANG"], !l.isEmpty { store.languageID = l }
         store.startRecording()
         RunLoop.main.run(until: Date().addingTimeInterval(0.6))
         if !store.isRecording {
@@ -485,6 +487,49 @@ enum SelfTest {
         }
         _ = sem.wait(timeout: .now() + 60)
         return box.code
+    }
+
+    @MainActor
+    static func meetingLLMTestCLI() -> Int32 {
+        let store = MeetingStore()
+        print("MEETING LLM CONFIG enabled=\(store.llmEnabled) base=\(store.llmBaseURL) model=\(store.llmModel) keylen=\(store.llmAPIKey.count)")
+        store.testLLM()
+        let t0 = Date()
+        while (store.isTestingLLM || store.llmTestMessage == L("正在测试连接…")) && Date().timeIntervalSince(t0) < 30 {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        }
+        print("MEETING LLM TEST \(store.llmTestMessage)")
+        return store.llmTestMessage.hasPrefix("✓") ? 0 : 1
+    }
+
+    @MainActor
+    static func meetingLiveTestCLI(seconds: Double) -> Int32 {
+        let store = MeetingStore()
+        if let t = ProcessInfo.processInfo.environment["SHOUBIAN_LIVE_TARGET"], !t.isEmpty { store.targetID = t }
+        if let l = ProcessInfo.processInfo.environment["SHOUBIAN_LIVE_LANG"], !l.isEmpty { store.languageID = l }
+        store.startRecording()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.6))
+        if !store.isRecording {
+            print("MEETING LIVE FAIL start err=\(store.errorMessage ?? "-")")
+            return 1
+        }
+        let t0 = Date()
+        while Date().timeIntervalSince(t0) < seconds {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+        }
+        print("MEETING LIVE MID chars=\(store.transcript.count) status=\(store.statusText)")
+        store.stopRecording(transcribe: true)
+        let t1 = Date()
+        while Date().timeIntervalSince(t1) < 90 && store.isTranscribing {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        }
+        let path = store.sourceURL?.path ?? ""
+        let exists = FileManager.default.fileExists(atPath: path)
+        let size = (try? FileManager.default.attributesOfItem(atPath: path)[.size] as? Int) ?? 0
+        print("MEETING LIVE DONE chars=\(store.transcript.count) trans=\(store.translation.count) status=\(store.statusText) file=\(path) bytes=\(size) exists=\(exists) err=\(store.errorMessage ?? "-") text=\(store.transcript.prefix(60).replacingOccurrences(of: "\n", with: " "))")
+        let ok = exists && size > 10000 && !store.isTranscribing
+        print(ok ? "MEETING LIVE OK" : "MEETING LIVE FAIL")
+        return ok ? 0 : 1
     }
 
     static func updateInstallCLI(feed: String) -> Int32 {

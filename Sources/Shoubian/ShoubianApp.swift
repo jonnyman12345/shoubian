@@ -136,6 +136,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 NotificationCenter.default.post(name: .shoubianMeetingDemo, object: nil)
             }
         }
+        if args.contains("--meeting-llm-test") {
+            exit(MainActor.assumeIsolated { SelfTest.meetingLLMTestCLI() })
+        }
+        if let i = args.firstIndex(of: "--meeting-live-test"), i + 1 < args.count {
+            let secs = Double(args[i + 1]) ?? 10.0
+            exit(MainActor.assumeIsolated { SelfTest.meetingLiveTestCLI(seconds: secs) })
+        }
         if let i = args.firstIndex(of: "--meeting-record-test"), i + 1 < args.count {
             let secs = Double(args[i + 1]) ?? 3.0
             exit(MainActor.assumeIsolated { SelfTest.meetingRecordCLI(seconds: secs) })

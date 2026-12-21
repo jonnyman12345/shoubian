@@ -179,11 +179,12 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 侧栏「会议纪要」进入，面向会议录音整理：**录音文件转文字、话筒直录转文字、全球语言识别、翻译成任意语言、导出 Word**。
 
 - **导入录音文件**：点「导入录音…」或把音频拖进窗口（MP3 / M4A / WAV / AAC / FLAC / OGG / OPUS / MP4 等），自动开始转写
-- **话筒直录**：点蓝色话筒（或「开始录音」）开始录音，实时显示时长和音量条；点「停止录音」后自动转写。首次使用会请求麦克风权限（`NSMicrophoneUsageDescription`），录音保存在 `~/Downloads/手边会议纪要/`
+- **话筒直录（边说边转）**：点蓝色话筒（或「开始录音」）开始录音，**每 5 秒识别一段，一边说一边出文字**（AVAudioEngine 采集 → 16 kHz PCM → 本机 Whisper，首段约 3-4 秒出字）；选好「翻译为」后每段转写完同步实时翻译，原文/译文都随说话增长。实时显示时长和音量条；点「停止录音」自动完成最后一段。首次使用会请求麦克风权限（`NSMicrophoneUsageDescription`），录音保存为 `~/Downloads/手边会议纪要/录音-*.wav`
 - **全球语言识别**：识别语言支持「自动检测」+ 约 100 种语言（Whisper large-v3-turbo：中、英、日、韩、法、德、西、葡、俄、阿、印地、泰、越、印尼、土耳其、荷兰、乌克兰、波兰、捷克、北欧、希腊、希伯来、波斯、印地语系、东南亚等）；自动检测可处理中英混说、多语言会议
 - **本地 Whisper 转写**：与视频快剪共用 Whisper 环境（`~/.whisper_venv/bin/mlx_whisper` + `whisper-large-v3-turbo`），长录音每 5 分钟切段识别再合并为段落；没装好时右栏有「一键安装 Whisper 环境」；转写全部在本机完成，录音不上传
 - **翻译成任意语言**：右侧「翻译为」可选 90+ 种目标语言（简/繁中文、English、日本語、한국어、Français、Deutsch、Español、Português、Русский、العربية、हिन्दी、ไทย、Tiếng Việt、Bahasa Indonesia 等），点「翻译全文」；也可勾选「转写完成后自动翻译」
-  - 优先用大模型翻译（与「视频快剪 → 大模型翻译」共用 `shoubian.llm.*` 接口设置：OpenAI 兼容 `/v1/chat/completions`），失败/关闭时自动回退 Google → MyMemory 免费翻译（需要联网）
+  - **独立的大模型接口设置**：会议纪要有自己的「大模型接口」区（接口地址 / 模型 / API Key / 测试连接，保存在 `shoubian.meeting.llm.*`），与视频快剪互不影响；首次使用会沿用原来的视频快剪配置作为默认值
+  - 优先用大模型翻译（OpenAI 兼容 `/v1/chat/completions`），失败/关闭时自动回退 Google → MyMemory 免费翻译（需要联网）；实时录音时若已选目标语言，每段转写后会自动翻译
   - 转写/译文都可在文本框里直接编辑，可复制；原文/译文标签切换
 - **导出 Word 文档**：点「导出 Word 文档…」或底栏按钮，生成 `.docx`（`MarkdownDocx` OOXML 生成，可用 Microsoft Word / Pages / WPS 打开）；有译文时文档同时包含「转写原文」和「译文」两节，并带生成时间、来源文件、识别语言、译文语言；默认保存到 `~/Downloads/手边会议纪要/`
 - **界面**：浅色三栏；左侧录音卡片 + 原文/译文编辑区，右侧识别语言 / Whisper 状态 / 翻译 / 导出 / 说明；底部状态栏显示进度和「停止」
@@ -223,7 +224,7 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 ./build.command
 ```
 
-产物：`build/手边.app` 和 `~/Downloads/手边-0.18.1-arm64.dmg`（约 120 MB）。
+产物：`build/手边.app` 和 `~/Downloads/手边-0.19.0-arm64.dmg`（约 120 MB）。
 
 > 若 Command Line Tools 被系统更新到 27.3 且缺少 `libSwiftUIMacros.dylib`（编译报 `plugin for module 'SwiftUIMacros' not found`），`build.command` 会自动回退使用 `MacOSX26.5.sdk`。
 
@@ -317,6 +318,8 @@ Markdown 导出命令行验证：
 "build/手边.app/Contents/MacOS/Shoubian" --meeting-record-test 4    # 实测话筒录音 4 秒并校验文件
 "build/手边.app/Contents/MacOS/Shoubian" --meeting-demo             # 打开示例（不联网）
 "build/手边.app/Contents/MacOS/Shoubian" --meeting-open 录音.m4a --meeting-run [--meeting-target en]   # 打开 GUI 并自动转写
+"build/手边.app/Contents/MacOS/Shoubian" --meeting-live-test 10     # 实测话筒边说边转 10 秒（实时分片识别）
+"build/手边.app/Contents/MacOS/Shoubian" --meeting-llm-test         # 校验会议纪要独立的大模型接口配置并测试连接
 ```
 
 > 大模型翻译默认读 `shoubian.llm.*`（视频快剪右栏配置），CLI 也可用 `SHOUBIAN_LLM_URL` / `SHOUBIAN_LLM_MODEL` / `SHOUBIAN_LLM_KEY` 覆盖。
@@ -351,7 +354,7 @@ Sources/Shoubian/
   CurrencyStore.swift   全球货币换算：牌价接口、缓存、交叉汇率与格式化
   CurrencyView.swift    全球货币换算页（换算卡片 / 牌价表 / 设置栏）
   MeetingEngine.swift   会议纪要：语言目录（识别/翻译）、段落整理、翻译（大模型/免费回退）、Word 文档
-  MeetingStore.swift    会议纪要状态：录音（AVAudioRecorder）、Whisper 转写、翻译、导出 Word
+  MeetingStore.swift    会议纪要状态：实时录音（AVAudioEngine 5 秒分片）、Whisper 实时/整段转写、独立大模型配置、翻译、导出 Word
   MeetingView.swift     会议纪要页（录音卡片 / 原文译文编辑 / 侧栏设置）
   VideoCutEngine.swift  视频快剪：ffmpeg 调用、停顿分析、分割/混剪/转换/审片
   VideoCutStore.swift   视频快剪状态、批量任务、进度与取消

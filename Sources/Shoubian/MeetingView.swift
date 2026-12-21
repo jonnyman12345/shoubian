@@ -144,7 +144,7 @@ struct MeetingView: View {
     }
 
     private var recorderSubtitle: String {
-        if store.isRecording { return L("停止后自动转写，支持 90+ 种语言") }
+        if store.isRecording { return L("边说边转写；选好「翻译为」后同步实时翻译") }
         return L("支持 MP3 / M4A / WAV / AAC / FLAC / OGG / MP4 等音视频文件")
     }
 
@@ -235,9 +235,13 @@ struct MeetingView: View {
     private var footer: some View {
         HStack(spacing: 10) {
             if store.isBusy {
-                ProgressView(value: min(max(store.progress, 0), 1))
-                    .progressViewStyle(.linear)
-                    .frame(width: 150)
+                if store.isRecording {
+                    ProgressView().controlSize(.small).scaleEffect(0.7).frame(width: 150)
+                } else {
+                    ProgressView(value: min(max(store.progress, 0), 1))
+                        .progressViewStyle(.linear)
+                        .frame(width: 150)
+                }
                 Text(store.statusText.isEmpty ? L("正在处理…") : store.statusText)
                     .font(.system(size: 11.5))
                     .foregroundColor(Theme.sub)
@@ -274,6 +278,8 @@ struct MeetingView: View {
                 translateSection
                 divider
                 exportSection
+                divider
+                llmSection
                 divider
                 notesSection
             }
@@ -408,18 +414,6 @@ struct MeetingView: View {
                 .buttonStyle(GhostButtonStyle(height: 30, horizontal: 10, fontSize: 12))
                 .disabled(store.isBusy || store.isRecording || store.transcript.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || store.target.isNone)
 
-            Toggle(isOn: $store.llmEnabled) {
-                Text(LocalizedStringKey("使用大模型翻译"))
-                    .font(.system(size: 11))
-                    .foregroundColor(Color(hex: 0x3D3D42))
-            }
-            .toggleStyle(.checkbox)
-
-            Text(LocalizedStringKey("优先用大模型接口（与「视频快剪 → 大模型翻译」共用接口设置）；关闭或连不上时自动回退免费在线翻译，需要联网。"))
-                .font(.system(size: 10.5))
-                .foregroundColor(Color(hex: 0x9A9AA0))
-                .fixedSize(horizontal: false, vertical: true)
-
             if store.hasTranslation {
                 HStack(spacing: 6) {
                     Image(systemName: "checkmark.circle.fill").font(.system(size: 10.5)).foregroundColor(Theme.green)
@@ -432,6 +426,61 @@ struct MeetingView: View {
                 }
                 Button(LocalizedStringKey("查看译文")) { store.tab = .translation }
                     .buttonStyle(PlainLinkButtonStyle(fontSize: 11))
+            }
+        }
+    }
+
+    private var llmSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                railTitle("大模型接口")
+                Spacer()
+                Toggle("", isOn: $store.llmEnabled)
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                    .controlSize(.mini)
+                    .help(L("开启后翻译优先用大模型"))
+            }
+            Text(LocalizedStringKey("会议纪要自己的大模型接口（OpenAI 兼容 /v1/chat/completions），与视频快剪互不影响。关闭或连不上时自动回退免费在线翻译，需要联网。"))
+                .font(.system(size: 10.5))
+                .foregroundColor(Color(hex: 0x9A9AA0))
+                .fixedSize(horizontal: false, vertical: true)
+            if store.llmEnabled {
+                llmField("接口地址", text: $store.llmBaseURL, prompt: "http://127.0.0.1:18500/v1")
+                llmField("模型", text: $store.llmModel, prompt: "留空自动取第一个模型")
+                llmField("API Key", text: $store.llmAPIKey, prompt: "本机可留空", secure: true)
+                HStack(spacing: 8) {
+                    Button(LocalizedStringKey("测试连接")) { store.testLLM() }
+                        .buttonStyle(GhostButtonStyle(height: 24, horizontal: 9, fontSize: 11))
+                        .disabled(store.isTestingLLM)
+                    Spacer()
+                    if store.isTestingLLM {
+                        ProgressView().controlSize(.mini).scaleEffect(0.7)
+                    }
+                }
+                if !store.llmTestMessage.isEmpty {
+                    Text(store.llmTestMessage)
+                        .font(.system(size: 10.5))
+                        .foregroundColor(store.llmTestMessage.hasPrefix("✓") ? Theme.green : (store.llmTestMessage.hasPrefix("✗") ? Color(hex: 0xC0392B) : Theme.sub))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+    }
+
+    private func llmField(_ title: String, text: Binding<String>, prompt: String, secure: Bool = false) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(LocalizedStringKey(title)).font(.system(size: 10.5)).foregroundColor(Color(hex: 0x8A8A90))
+            if secure {
+                SecureField(LocalizedStringKey(prompt), text: text)
+                    .textFieldStyle(.roundedBorder)
+                    .font(.system(size: 11))
+                    .controlSize(.small)
+            } else {
+                TextField(LocalizedStringKey(prompt), text: text)
+                    .textFieldStyle(.roundedBorder)
+                    .font(.system(size: 11))
+                    .controlSize(.small)
             }
         }
     }
@@ -455,7 +504,7 @@ struct MeetingView: View {
                 .frame(maxWidth: .infinity)
             }
             .buttonStyle(PrimaryButtonStyle(height: 36, horizontal: 12, fontSize: 13))
-            .disabled(store.transcript.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            .disabled(store.isRecording || store.transcript.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             .help(L("导出为 Word .docx，可用 Microsoft Word、Pages、WPS 打开编辑"))
 
             if let url = store.lastDocxURL {
@@ -488,6 +537,7 @@ struct MeetingView: View {
             railTitle("说明")
             ForEach([
                 "本地转写：Whisper large-v3-turbo 在本机运行，录音不会上传。",
+                "话筒录音每 5 秒识别一段，一边说一边出文字；选好「翻译为」后同步出译文（首段约等 3-4 秒）。",
                 "翻译：优先大模型；连不上时自动回退 Google / MyMemory 免费接口。",
                 "录音保存在「下载/手边会议纪要/」，导出 Word 也默认放这里。",
                 "导出的 Word 文档包含转写原文与译文，可继续编辑排版。"

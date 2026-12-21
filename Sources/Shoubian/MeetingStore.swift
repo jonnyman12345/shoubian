@@ -25,9 +25,17 @@ final class MeetingStore: ObservableObject {
     @Published var isRecording = false
     @Published var recordSeconds: Double = 0
     @Published var levels: [Double] = []
-    private var recorder: AVAudioRecorder?
+    private var audioEngine: AVAudioEngine?
+    private var audioFile: AVAudioFile?
     private var recordTimer: Timer?
     private var recordingURL: URL?
+    private var livePCM = Data()
+    private var liveLevel: Double = 0
+    private var liveChunks: [Data] = []
+    private var liveBusy = false
+    private var liveEnding = false
+    private var liveJob: SpeechJob?
+    static let liveChunkBytes = 16000 * 2 * 5
 
     // Whisper 环境
     @Published var isInstallingWhisper = false
@@ -38,10 +46,21 @@ final class MeetingStore: ObservableObject {
     @Published var lastDocxURL: URL?
     @Published var lastDocxName: String = ""
 
-    // 大模型开关（与视频快剪共享 shoubian.llm.* 配置）
-    @Published var llmEnabled: Bool = (UserDefaults.standard.object(forKey: "shoubian.llm.enabled") as? Bool) ?? true {
-        didSet { UserDefaults.standard.set(llmEnabled, forKey: "shoubian.llm.enabled") }
+    // 大模型接口（会议纪要独立设置；首次读取旧的视频快剪配置作为默认值）
+    @Published var llmEnabled: Bool = MeetingStore.initialLLMEnabled() {
+        didSet { UserDefaults.standard.set(llmEnabled, forKey: "shoubian.meeting.llm.enabled") }
     }
+    @Published var llmBaseURL: String = MeetingStore.initialLLMString("shoubian.meeting.llm.baseURL", legacy: "shoubian.llm.baseURL", fallback: "http://127.0.0.1:18500/v1") {
+        didSet { UserDefaults.standard.set(llmBaseURL, forKey: "shoubian.meeting.llm.baseURL") }
+    }
+    @Published var llmModel: String = MeetingStore.initialLLMString("shoubian.meeting.llm.model", legacy: "shoubian.llm.model", fallback: "") {
+        didSet { UserDefaults.standard.set(llmModel, forKey: "shoubian.meeting.llm.model") }
+    }
+    @Published var llmAPIKey: String = MeetingStore.initialLLMString("shoubian.meeting.llm.apiKey", legacy: "shoubian.llm.apiKey", fallback: VideoCutStore.defaultLLMKey()) {
+        didSet { UserDefaults.standard.set(llmAPIKey, forKey: "shoubian.meeting.llm.apiKey") }
+    }
+    @Published var llmTestMessage = ""
+    @Published var isTestingLLM = false
 
     private var speechJob: SpeechJob?
 
@@ -54,14 +73,42 @@ final class MeetingStore: ObservableObject {
     var hasTranslation: Bool { !translation.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     var llmConfig: VideoCutEngine.CutLLMConfig {
+        VideoCutEngine.CutLLMConfig(enabled: llmEnabled,
+                                    baseURL: llmBaseURL.trimmingCharacters(in: .whitespacesAndNewlines),
+                                    model: llmModel.trimmingCharacters(in: .whitespacesAndNewlines),
+                                    apiKey: llmAPIKey)
+    }
+
+    nonisolated static func initialLLMEnabled() -> Bool {
         let d = UserDefaults.standard
-        let base = d.string(forKey: "shoubian.llm.baseURL") ?? "http://127.0.0.1:18500/v1"
-        let model = d.string(forKey: "shoubian.llm.model") ?? ""
-        let key = d.string(forKey: "shoubian.llm.apiKey") ?? VideoCutStore.defaultLLMKey()
-        return VideoCutEngine.CutLLMConfig(enabled: llmEnabled,
-                                            baseURL: base.trimmingCharacters(in: .whitespacesAndNewlines),
-                                            model: model.trimmingCharacters(in: .whitespacesAndNewlines),
-                                            apiKey: key)
+        if let v = d.object(forKey: "shoubian.meeting.llm.enabled") as? Bool { return v }
+        return (d.object(forKey: "shoubian.llm.enabled") as? Bool) ?? true
+    }
+
+    nonisolated static func initialLLMString(_ key: String, legacy: String, fallback: String) -> String {
+        let d = UserDefaults.standard
+        if let v = d.string(forKey: key), !v.isEmpty { return v }
+        if let v = d.string(forKey: legacy), !v.isEmpty { return v }
+        return fallback
+    }
+
+    func testLLM() {
+        guard !isTestingLLM else { return }
+        var cfg = llmConfig
+        cfg.enabled = true
+        isTestingLLM = true
+        llmTestMessage = L("正在测试连接…")
+        Task.detached(priority: .userInitiated) { [weak self] in
+            let r = await VideoCutEngine.llmTest(config: cfg)
+            await MainActor.run { [weak self] in
+                guard let self else { return }
+                self.isTestingLLM = false
+                switch r {
+                case .success(let msg): self.llmTestMessage = "✓ " + msg
+                case .failure(let err): self.llmTestMessage = "✗ " + err.message
+                }
+            }
+        }
     }
 
     static func outputDirectory() -> URL {
@@ -226,10 +273,19 @@ final class MeetingStore: ObservableObject {
 
     func cancelWork() {
         speechJob?.cancel()
+        liveJob?.cancel()
         if isRecording { stopRecording(transcribe: false) }
+        if isTranscribing && !isRecording {
+            isTranscribing = false
+            statusText = L("已停止转写")
+        }
+        if isTranslating {
+            isTranslating = false
+            statusText = L("已停止翻译")
+        }
     }
 
-    // MARK: - 话筒录音
+    // MARK: - 话筒录音（边说边转：AVAudioEngine → 16k PCM → 每 7 秒一段 Whisper）
 
     func startRecording() {
         guard !isRecording, !isBusy else { return }
@@ -250,73 +306,270 @@ final class MeetingStore: ObservableObject {
     }
 
     private func beginRecording() {
+        guard VideoCutEngine.whisperReady else {
+            errorMessage = L("本机 Whisper 模型还没准备好。请在右侧点「一键安装 Whisper 环境」后再试。")
+            return
+        }
+        let engine = AVAudioEngine()
+        let input = engine.inputNode
+        let hw = input.outputFormat(forBus: 0)
+        guard hw.sampleRate > 0, hw.channelCount > 0 else {
+            errorMessage = L("无法开始录音：没有可用的麦克风。")
+            return
+        }
+        guard let targetFmt = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: 16000, channels: 1, interleaved: true),
+              let converter = AVAudioConverter(from: hw, to: targetFmt) else {
+            errorMessage = L("无法开始录音：音频格式不支持。")
+            return
+        }
         let dir = MeetingStore.outputDirectory()
         let df = DateFormatter()
         df.dateFormat = "yyyyMMdd-HHmmss"
         let base = isEnglishUI ? "Recording" : "录音"
-        let url = dir.appendingPathComponent("\(base)-\(df.string(from: Date())).m4a")
-        let settings: [String: Any] = [
-            AVFormatIDKey: Int(kAudioFormatMPEG4AAC),
-            AVSampleRateKey: 44100.0,
-            AVNumberOfChannelsKey: 1,
-            AVEncoderAudioQualityKey: AVAudioQuality.high.rawValue
-        ]
+        let url = dir.appendingPathComponent("\(base)-\(df.string(from: Date())).wav")
+        let file: AVAudioFile
         do {
-            let r = try AVAudioRecorder(url: url, settings: settings)
-            r.isMeteringEnabled = true
-            r.prepareToRecord()
-            guard r.record() else {
-                errorMessage = L("无法开始录音：没有可用的麦克风。")
-                return
-            }
-            recorder = r
-            recordingURL = url
-            recordSeconds = 0
-            levels = []
-            isRecording = true
-            errorMessage = nil
-            statusText = LF("正在录音 %@", MeetingStore.timeText(0))
-            let timer = Timer(timeInterval: 0.1, repeats: true) { [weak self] _ in
-                Task { @MainActor [weak self] in self?.tickRecording() }
-            }
-            RunLoop.main.add(timer, forMode: .common)
-            recordTimer = timer
+            file = try AVAudioFile(forWriting: url, settings: targetFmt.settings, commonFormat: .pcmFormatInt16, interleaved: true)
         } catch {
             errorMessage = LF("无法开始录音：%@", error.localizedDescription)
+            return
         }
-    }
-
-    private func tickRecording() {
-        guard isRecording else { return }
-        recordSeconds += 0.1
-        recorder?.updateMeters()
-        let db = Double(recorder?.averagePower(forChannel: 0) ?? -160)
-        let norm = max(0.0, min(1.0, (db + 55) / 55))
-        levels.append(norm)
-        if levels.count > 48 { levels.removeFirst(levels.count - 48) }
-        statusText = LF("正在录音 %@", MeetingStore.timeText(recordSeconds))
-    }
-
-    func stopRecording(transcribe: Bool = true) {
-        guard isRecording else { return }
-        recordTimer?.invalidate()
-        recordTimer = nil
-        recorder?.stop()
-        recorder = nil
-        isRecording = false
+        audioFile = file
+        recordingURL = url
+        livePCM.removeAll()
+        liveLevel = 0
+        liveChunks.removeAll()
+        liveBusy = false
+        liveEnding = false
+        recordSeconds = 0
         levels = []
-        guard let url = recordingURL else { return }
-        recordingURL = nil
-        sourceURL = url
-        sourceName = url.lastPathComponent
         transcript = ""
         translation = ""
         tab = .original
         lastDocxURL = nil
         lastDocxName = ""
         errorMessage = nil
-        statusText = LF("录音已保存：%@", url.lastPathComponent)
-        if transcribe { startTranscribe() }
+        sourceURL = nil
+        sourceName = ""
+        isRecording = true
+        isTranscribing = true
+        progress = 0
+        statusText = LF("正在录音 %@ · 实时转写中…", MeetingStore.timeText(0))
+        let job = SpeechJob()
+        speechJob = job
+        liveJob = job
+        input.installTap(onBus: 0, bufferSize: 4096, format: hw) { [weak self] buffer, _ in
+            guard let self else { return }
+            let ratio = targetFmt.sampleRate / hw.sampleRate
+            let cap = AVAudioFrameCount(Double(buffer.frameLength) * ratio) + 32
+            guard cap > 0, let out = AVAudioPCMBuffer(pcmFormat: targetFmt, frameCapacity: cap) else { return }
+            var fed = false
+            var err: NSError?
+            let status = converter.convert(to: out, error: &err) { _, outStatus in
+                if fed { outStatus.pointee = .noDataNow; return nil }
+                fed = true
+                outStatus.pointee = .haveData
+                return buffer
+            }
+            if status == .error || out.frameLength == 0 { return }
+            try? file.write(from: out)
+            if let ptr = out.int16ChannelData?[0] {
+                let count = Int(out.frameLength)
+                let data = Data(bytes: ptr, count: count * MemoryLayout<Int16>.size)
+                DispatchQueue.main.async { [weak self] in self?.appendLivePCM(data) }
+            }
+        }
+        engine.prepare()
+        do {
+            try engine.start()
+        } catch {
+            input.removeTap(onBus: 0)
+            audioFile = nil
+            isRecording = false
+            isTranscribing = false
+            errorMessage = LF("无法开始录音：%@", error.localizedDescription)
+            return
+        }
+        audioEngine = engine
+        let timer = Timer(timeInterval: 0.1, repeats: true) { [weak self] _ in
+            Task { @MainActor [weak self] in self?.tickRecording() }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        recordTimer = timer
+    }
+
+    private func appendLivePCM(_ data: Data) {
+        livePCM.append(data)
+        let count = data.count / 2
+        if count > 0 {
+            data.withUnsafeBytes { raw in
+                let p = raw.bindMemory(to: Int16.self)
+                var sum = 0.0
+                let n = min(count, 512)
+                for i in 0..<n {
+                    let v = Double(p[i]) / 32768.0
+                    sum += v * v
+                }
+                let rms = sqrt(sum / Double(n))
+                liveLevel = max(0, min(1, rms * 6))
+            }
+        }
+        let chunkBytes = MeetingStore.liveChunkBytes
+        while livePCM.count >= chunkBytes {
+            let chunk = Data(livePCM.prefix(chunkBytes))
+            livePCM.removeFirst(chunkBytes)
+            liveChunks.append(chunk)
+        }
+        if !liveChunks.isEmpty { drainLiveChunks() }
+    }
+
+    private func tickRecording() {
+        guard isRecording else { return }
+        recordSeconds += 0.1
+        levels.append(liveLevel)
+        if levels.count > 48 { levels.removeFirst(levels.count - 48) }
+        statusText = LF("正在录音 %@ · 实时转写中…", MeetingStore.timeText(recordSeconds))
+    }
+
+    func stopRecording(transcribe: Bool = true) {
+        guard isRecording else { return }
+        recordTimer?.invalidate()
+        recordTimer = nil
+        audioEngine?.inputNode.removeTap(onBus: 0)
+        audioEngine?.stop()
+        audioEngine = nil
+        audioFile = nil
+        isRecording = false
+        levels = []
+        if let url = recordingURL {
+            sourceURL = url
+            sourceName = url.lastPathComponent
+        }
+        if !transcribe {
+            liveChunks.removeAll()
+            liveBusy = false
+            liveEnding = false
+            livePCM.removeAll()
+            isTranscribing = false
+            speechJob?.cancel()
+            liveJob?.cancel()
+            if let url = recordingURL { statusText = LF("录音已保存：%@", url.lastPathComponent) }
+            return
+        }
+        if livePCM.count >= 16000 {
+            liveChunks.append(livePCM)
+        }
+        livePCM.removeAll()
+        liveEnding = true
+        if let url = recordingURL {
+            statusText = LF("正在完成最后一段…（%@）", url.lastPathComponent)
+        }
+        if liveChunks.isEmpty && !liveBusy {
+            finishLiveSession()
+        } else {
+            drainLiveChunks()
+        }
+    }
+
+    private func finishLiveSession() {
+        liveEnding = false
+        isTranscribing = false
+        progress = 1
+        let chars = transcript.filter { !$0.isWhitespace }.count
+        if transcript.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            statusText = L("没有识别到语音内容")
+        } else {
+            let paras = transcript.components(separatedBy: "\n\n").filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }.count
+            if hasTranslation {
+                statusText = LF("实时转写完成 · %@ 段 · %@ 字 · 已翻译 → %@", String(paras), String(chars), target.displayName)
+            } else {
+                statusText = LF("实时转写完成 · %@ 段 · %@ 字", String(paras), String(chars))
+            }
+        }
+    }
+
+    private func drainLiveChunks() {
+        guard !liveBusy else { return }
+        guard !liveChunks.isEmpty else {
+            if liveEnding && !isRecording { finishLiveSession() }
+            return
+        }
+        liveBusy = true
+        let pcm = liveChunks.removeFirst()
+        let lang = language
+        let target = self.target
+        let llm = llmConfig
+        let job = liveJob ?? SpeechJob()
+        let wavURL = FileManager.default.temporaryDirectory.appendingPathComponent("shouban-live-\(UUID().uuidString).wav")
+        do {
+            try MeetingStore.wavData(pcm).write(to: wavURL, options: .atomic)
+        } catch {
+            liveBusy = false
+            drainLiveChunks()
+            return
+        }
+        Task.detached(priority: .userInitiated) { [weak self] in
+            let r = await VideoCutEngine.transcribeWav(url: wavURL, languageCode: lang.code, job: job)
+            var chunkText = ""
+            var chunkTranslated = ""
+            if case .success(let entries) = r {
+                chunkText = MeetingEngine.plainText(from: entries).trimmingCharacters(in: .whitespacesAndNewlines)
+                if !chunkText.isEmpty && !target.isNone && !job.cancelled {
+                    if case .success(let t) = await MeetingEngine.translate(text: chunkText, target: target, llm: llm, job: nil) {
+                        chunkTranslated = t.trimmingCharacters(in: .whitespacesAndNewlines)
+                    }
+                }
+            }
+            try? FileManager.default.removeItem(at: wavURL)
+            await MainActor.run { [weak self] in
+                guard let self else { return }
+                if !job.cancelled {
+                    if !chunkText.isEmpty {
+                        if !self.transcript.isEmpty { self.transcript += "\n\n" }
+                        self.transcript += chunkText
+                        if !target.isNone {
+                            if !self.translation.isEmpty { self.translation += "\n\n" }
+                            self.translation += chunkTranslated.isEmpty ? chunkText : chunkTranslated
+                        }
+                    }
+                }
+                self.liveBusy = false
+                if job.cancelled {
+                    self.liveChunks.removeAll()
+                    self.liveEnding = false
+                    self.isTranscribing = false
+                    return
+                }
+                self.drainLiveChunks()
+            }
+        }
+    }
+
+    static func wavData(_ pcm: Data, sampleRate: Int = 16000) -> Data {
+        var d = Data()
+        func le32(_ v: UInt32) {
+            var x = v.littleEndian
+            withUnsafeBytes(of: &x) { d.append(contentsOf: $0) }
+        }
+        func le16(_ v: UInt16) {
+            var x = v.littleEndian
+            withUnsafeBytes(of: &x) { d.append(contentsOf: $0) }
+        }
+        d.append(contentsOf: Array("RIFF".utf8))
+        le32(UInt32(36 + pcm.count))
+        d.append(contentsOf: Array("WAVE".utf8))
+        d.append(contentsOf: Array("fmt ".utf8))
+        le32(16)
+        le16(1)
+        le16(1)
+        le32(UInt32(sampleRate))
+        le32(UInt32(sampleRate * 2))
+        le16(2)
+        le16(16)
+        d.append(contentsOf: Array("data".utf8))
+        le32(UInt32(pcm.count))
+        d.append(pcm)
+        return d
     }
 
     // MARK: - Whisper 一键安装

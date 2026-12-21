@@ -1195,3 +1195,15 @@
 "停止后自动转写，支持 90+ 种语言" = "Transcribes when stopped · 90+ languages";
 "更新说明：%@" = "Release notes: %@";
 "在浏览器打开下载页" = "Open download page in browser";
+"边说边转写；选好「翻译为」后同步实时翻译" = "Live transcription while you speak; pick a target in Translate to for live translation";
+"大模型接口" = "LLM API";
+"开启后翻译优先用大模型" = "Prefer the LLM for translation when enabled";
+"会议纪要自己的大模型接口（OpenAI 兼容 /v1/chat/completions），与视频快剪互不影响。关闭或连不上时自动回退免费在线翻译，需要联网。" = "Meeting Minutes uses its own LLM API (OpenAI-compatible /v1/chat/completions), independent from Video Cut. Falls back to free online translation if off or unreachable; needs internet.";
+"正在录音 %@ · 实时转写中…" = "Recording %@ · live transcription…";
+"正在完成最后一段…（%@）" = "Finishing the last segment… (%@)";
+"没有识别到语音内容" = "No speech recognized";
+"实时转写完成 · %@ 段 · %@ 字 · 已翻译 → %@" = "Live transcription complete · %@ paragraphs · %@ chars · translated → %@";
+"实时转写完成 · %@ 段 · %@ 字" = "Live transcription complete · %@ paragraphs · %@ chars";
+"话筒录音每 7 秒识别一段，一边说一边出文字；选好「翻译为」后同步出译文（首段约等 2-3 秒）。" = "Mic recording transcribes every 7 seconds as you speak; pick Translate to for live translation (first text in ~2–3 seconds).";
+"无法开始录音：音频格式不支持。" = "Couldn't start recording: unsupported audio format.";
+"话筒录音每 5 秒识别一段，一边说一边出文字；选好「翻译为」后同步出译文（首段约等 3-4 秒）。" = "Mic recording transcribes every 5 seconds as you speak; pick Translate to for live translation (first text in ~3–4 seconds).";

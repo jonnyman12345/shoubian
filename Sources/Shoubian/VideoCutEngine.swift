@@ -1680,6 +1680,32 @@ enum VideoCutEngine {
         return .success(fixed)
     }
 
+    /// 会议纪要实时转写：直接识别已经切好的 16 kHz 单声道 wav（不再经过 ffmpeg 切段）。
+    static func transcribeWav(url: URL, languageCode: String?, job: SpeechJob) async -> Result<[CutSubtitleEntry], CutMessageError> {
+        guard let cli = whisperCLI, let model = whisperModelDir else {
+            return .failure(CutMessageError(message: L("Whisper 模型还没准备好：需要 ~/.whisper_venv/bin/mlx_whisper 和 whisper-large-v3-turbo 模型")))
+        }
+        let tmpDir = FileManager.default.temporaryDirectory.appendingPathComponent("shouban-live-\(UUID().uuidString)")
+        try? FileManager.default.createDirectory(at: tmpDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tmpDir) }
+        var args = [url.path, "--model", model]
+        if let code = languageCode, !code.isEmpty, code != "auto" {
+            args += ["--language", code]
+        }
+        args += ["--task", "transcribe", "--output-format", "srt", "--output-dir", tmpDir.path, "--output-name", "chunk"]
+        let r = await runWhisperProcess(cli, args, job: job)
+        if job.cancelled { return .failure(CutMessageError(message: "已停止")) }
+        let srt = tmpDir.appendingPathComponent("chunk.srt")
+        if let text = try? String(contentsOf: srt, encoding: .utf8) {
+            return .success(parseSRT(text))
+        }
+        if r.code != 0 {
+            let msg = r.err.split(separator: "\n").suffix(2).joined(separator: " ")
+            return .failure(CutMessageError(message: "Whisper 识别失败：\(msg)"))
+        }
+        return .success([])
+    }
+
     static func transcribe(url: URL, duration: Double, locale: String, job: SpeechJob, onProgress: @escaping (Double) -> Void) async -> Result<[CutSubtitleEntry], CutMessageError> {
         if whisperReady, let lang = CutSpeechLanguage.allCases.first(where: { $0.locale == locale }) {
             return await transcribeWhisper(url: url, duration: duration, language: lang, job: job, onProgress: onProgress)
