@@ -5,8 +5,8 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 ## 下载
 
 - GitHub Release 页面：https://github.com/jonnyman12345/shoubian/releases/latest
-- 国内加速镜像 1（gh-proxy.org）：https://gh-proxy.org/https://github.com/jonnyman12345/shoubian/releases/download/v0.19.2/Shoubian-0.19.2-arm64.dmg
-- 国内加速镜像 2（ghproxy.net）：https://ghproxy.net/https://github.com/jonnyman12345/shoubian/releases/download/v0.19.2/Shoubian-0.19.2-arm64.dmg
+- 国内加速镜像 1（gh-proxy.org）：https://gh-proxy.org/https://github.com/jonnyman12345/shoubian/releases/download/v0.19.3/Shoubian-0.19.3-arm64.dmg
+- 国内加速镜像 2（ghproxy.net）：https://ghproxy.net/https://github.com/jonnyman12345/shoubian/releases/download/v0.19.3/Shoubian-0.19.3-arm64.dmg
 
 > 镜像用法：在 `https://` 后直接拼接原始 GitHub 下载地址；镜像仅加速 Release 文件下载与仓库克隆，GitHub 网页/Issues 仍需要代理。
 
@@ -18,6 +18,7 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 - 更新源是 GitHub Releases 最新版本（`jonnyman12345/shoubian`）：比较 tag 版本号，下载最近 asset 里的 `arm64.dmg`
 - 下载后校验 GitHub 提供的 SHA-256，再用 `hdiutil` 挂载、拷贝新 app、退出并自动替换重启
 - 有新版本时左下角「设置」旁会出现橙色小点；设置弹窗里显示版本号、更新说明和「下载并安装」
+- **国内镜像容错**：直连 GitHub 查询版本或下载 DMG 失败时，自动改用 `gh-proxy.org` 镜像重试（DMG 另有 `ghproxy.net` 备用）；Release 说明和 README 里也附了国内可访问的下载链接
 - **403 容错**：GitHub API 未登录调用有每小时 60 次限制（共享代理出口容易 403），API 失败会自动改从公开的 `releases/latest` 网页和 `expanded_assets` 获取最新版本与 DMG 下载地址（不经过 API、无频率限制）；设置里也始终有「在浏览器打开下载页」
 - 注意：app 需要放在可写的文件夹（如 /Applications）；替换失败会给出中文/英文提示
 

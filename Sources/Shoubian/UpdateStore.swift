@@ -84,6 +84,10 @@ enum UpdateEngine {
             do {
                 return try await fetchLatestJSON(feed: feed)
             } catch {
+                // 国内网络直连 GitHub 常超时：优先尝试 gh-proxy 镜像的 API 地址
+                for m in mirrorURLs(for: feed) {
+                    if let info = try? await fetchLatestJSON(feed: m) { return info }
+                }
                 if let web = try? await fetchLatestFromWeb() { return web }
                 throw error
             }
@@ -140,7 +144,7 @@ enum UpdateEngine {
 
     static func fetchLatestJSON(feed: URL) async throws -> UpdateInfo {
         var req = URLRequest(url: feed)
-        req.timeoutInterval = 10
+        req.timeoutInterval = 8
         req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         req.setValue("Shoubian-\(currentVersion)", forHTTPHeaderField: "User-Agent")
         let (data, resp) = try await URLSession.shared.data(for: req)
@@ -200,10 +204,32 @@ enum UpdateEngine {
         if actual != expected { throw UpdateError.checksumMismatch }
     }
 
+    /// GitHub 直链的国内加速镜像候选（gh-proxy.org 已验证可下载 Release 文件 / 转发 API）
+    static func mirrorURLs(for url: URL) -> [URL] {
+        let s = url.absoluteString
+        guard s.hasPrefix("https://github.com/") || s.hasPrefix("https://api.github.com/") ||
+              s.hasPrefix("https://objects.githubusercontent.com/") else { return [] }
+        var out: [URL] = []
+        if let u = URL(string: "https://gh-proxy.org/" + s) { out.append(u) }
+        if s.hasPrefix("https://github.com/"), let u = URL(string: "https://ghproxy.net/" + s) { out.append(u) }
+        return out
+    }
+
     static func download(_ info: UpdateInfo, to dest: URL, onProgress: @escaping (Double) -> Void) async throws {
-        try? FileManager.default.removeItem(at: dest)
-        let downloader = UpdateDownloader(destination: dest, onProgress: onProgress)
-        try await downloader.start(url: info.assetURL)
+        let candidates = [info.assetURL] + mirrorURLs(for: info.assetURL)
+        var lastError: Error = UpdateError.network("下载失败")
+        for (idx, url) in candidates.enumerated() {
+            try? FileManager.default.removeItem(at: dest)
+            let downloader = UpdateDownloader(destination: dest, onProgress: onProgress)
+            do {
+                try await downloader.start(url: url)
+                return
+            } catch {
+                lastError = error
+                if idx + 1 < candidates.count { onProgress(0) }
+            }
+        }
+        throw lastError
     }
 
     private static func run(_ exe: String, _ args: [String]) async -> (Int32, String) {
@@ -303,6 +329,7 @@ final class UpdateDownloader: NSObject, URLSessionDownloadDelegate, @unchecked S
             self.continuation = cont
             let cfg = URLSessionConfiguration.ephemeral
             cfg.timeoutIntervalForResource = 1800
+            cfg.timeoutIntervalForRequest = 20
             let s = URLSession(configuration: cfg, delegate: self, delegateQueue: nil)
             self.session = s
             var req = URLRequest(url: url)
