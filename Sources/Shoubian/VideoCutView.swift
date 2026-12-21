@@ -84,7 +84,7 @@ struct VideoCutView: View {
                     store.selectModule(m)
                 } label: {
                     HStack(spacing: 5) {
-                        Text(m.rawValue).font(.system(size: 12.5, weight: active ? .semibold : .regular))
+                        Text(LocalizedStringKey(m.rawValue)).font(.system(size: 12.5, weight: active ? .semibold : .regular))
                     }
                     .foregroundColor(active ? .white : Color(hex: 0x3A3A3E))
                     .padding(.horizontal, 10)
@@ -153,7 +153,7 @@ struct VideoCutView: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text("已选文件").font(.system(size: 12, weight: .semibold))
-                Text("\(store.items.count) 个").font(.system(size: 11)).foregroundColor(Theme.faint)
+                Text(LF("%@ 个", String(store.items.count))).font(.system(size: 11)).foregroundColor(Theme.faint)
                 Spacer()
                 Button("清空") {
                     store.clearItems()
@@ -275,7 +275,7 @@ struct VideoCutView: View {
                     .font(.system(size: 10.5))
                     .foregroundColor(Theme.faint)
             }
-            Text(VideoCutEngine.whisperStatusText())
+            Text(LocalizedStringKey(VideoCutEngine.whisperStatusText()))
                 .font(.system(size: 10))
                 .foregroundColor(VideoCutEngine.whisperReady ? Theme.faint : Color(hex: 0xC08A00))
                 .fixedSize(horizontal: false, vertical: true)
@@ -420,7 +420,7 @@ struct VideoCutView: View {
 
     private func smallPill(_ title: String, active: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(title)
+            Text(LocalizedStringKey(title))
                 .font(.system(size: 11.5, weight: active ? .semibold : .regular))
                 .foregroundColor(active ? .white : Color(hex: 0x3A3A3E))
                 .padding(.horizontal, 10)
@@ -449,7 +449,7 @@ struct VideoCutView: View {
                     } label: {
                         VStack(alignment: .leading, spacing: 5) {
                             HStack(spacing: 5) {
-                                Text(m.rawValue).font(.system(size: 13, weight: .semibold))
+                                Text(LocalizedStringKey(m.rawValue)).font(.system(size: 13, weight: .semibold))
                                 if active {
                                     Image(systemName: "checkmark.circle.fill")
                                         .font(.system(size: 11))
@@ -519,7 +519,7 @@ struct VideoCutView: View {
                     Button {
                         store.splitMode = m
                     } label: {
-                        Text(m.rawValue)
+                        Text(LocalizedStringKey(m.rawValue))
                             .font(.system(size: 12, weight: active ? .semibold : .regular))
                             .foregroundColor(active ? .white : Color(hex: 0x3A3A3E))
                             .frame(width: 78, height: 30)
@@ -640,7 +640,7 @@ struct VideoCutView: View {
                                 Image(systemName: t.icon)
                                     .font(.system(size: 12))
                                     .foregroundColor(active ? Theme.accent : Color(hex: 0x8A8A90))
-                                Text(t.rawValue).font(.system(size: 12.5, weight: .semibold))
+                                Text(LocalizedStringKey(t.rawValue)).font(.system(size: 12.5, weight: .semibold))
                                 if active {
                                     Image(systemName: "checkmark.circle.fill").font(.system(size: 11)).foregroundColor(Theme.accent)
                                 }
@@ -819,7 +819,7 @@ struct VideoCutView: View {
                     ProgressView(value: store.progress, total: 1)
                         .progressViewStyle(.linear)
                         .frame(width: 120)
-                    Text(store.statusText.isEmpty ? "正在处理…" : store.statusText)
+                    Text(LocalizedStringKey(store.statusText.isEmpty ? L("正在处理…") : store.statusText))
                         .font(.system(size: 11.5))
                         .foregroundColor(Theme.sub)
                         .lineLimit(1)
@@ -832,17 +832,17 @@ struct VideoCutView: View {
                         Image(systemName: "checkmark.circle.fill")
                             .font(.system(size: 12))
                             .foregroundColor(Theme.green)
-                        Text(store.statusText)
+                        Text(LocalizedStringKey(store.statusText))
                             .font(.system(size: 11.5))
                             .foregroundColor(Theme.sub)
                             .lineLimit(1)
                     } else {
-                        Text(store.module.tagline)
+                        Text(LocalizedStringKey(store.module.tagline))
                             .font(.system(size: 11.5))
                             .foregroundColor(Theme.faint)
                     }
                     Spacer()
-                    Button(store.module.actionTitle) { store.start() }
+                    Button(LocalizedStringKey(store.module.actionTitle)) { store.start() }
                         .buttonStyle(PrimaryButtonStyle(height: 32, horizontal: 16, fontSize: 12.5))
                         .disabled(!canStart)
                         .opacity(canStart ? 1 : 0.45)
@@ -876,10 +876,10 @@ struct VideoCutView: View {
             VStack(alignment: .leading, spacing: 14) {
                 Text("处理说明").font(.system(size: 13, weight: .semibold))
 
-                Text(store.module.tagline)
+                Text(LocalizedStringKey(store.module.tagline))
                     .font(.system(size: 12, weight: .medium))
                     .foregroundColor(Color(hex: 0x3D3D42))
-                Text(moduleNote)
+                Text(LocalizedStringKey(moduleNote))
                     .font(.system(size: 11))
                     .foregroundColor(Theme.sub)
                     .lineSpacing(2)
@@ -1056,14 +1056,14 @@ struct VideoCutView: View {
 
     private func llmField(_ title: String, text: Binding<String>, prompt: String, secure: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(title).font(.system(size: 10.5)).foregroundColor(Color(hex: 0x8A8A90))
+            Text(LocalizedStringKey(title)).font(.system(size: 10.5)).foregroundColor(Color(hex: 0x8A8A90))
             if secure {
-                SecureField(prompt, text: text)
+                SecureField(LocalizedStringKey(prompt), text: text)
                     .textFieldStyle(.roundedBorder)
                     .font(.system(size: 11))
                     .controlSize(.small)
             } else {
-                TextField(prompt, text: text)
+                TextField(LocalizedStringKey(prompt), text: text)
                     .textFieldStyle(.roundedBorder)
                     .font(.system(size: 11))
                     .controlSize(.small)

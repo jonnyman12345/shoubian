@@ -4,7 +4,7 @@ struct ContentView: View {
     @EnvironmentObject var app: AppState
 
     var body: some View {
-        routed(base)
+        routed(base).id(app.languageRev)
     }
 
     private var base: some View {
@@ -99,6 +99,9 @@ struct ContentView: View {
 
     private func demoRoutes<V: View>(_ view: V) -> some View {
         view
+            .onReceive(NotificationCenter.default.publisher(for: .shoubianAbout)) { _ in
+                app.showAbout = true
+            }
             .onReceive(NotificationCenter.default.publisher(for: .shoubianParcelDemo)) { _ in
                 app.tool = .parcel
                 app.parcel.loadDemo()

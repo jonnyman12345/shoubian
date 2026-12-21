@@ -1452,12 +1452,12 @@ enum VideoCutEngine {
     }
 
     static func whisperStatusText() -> String {
-        if let model = whisperModelDir {
-            let name = (model as NSString).lastPathComponent.prefix(8)
-            return "Whisper 本机模型（\(whisperRepo.split(separator: "/").last ?? "")）已就绪"
+        if whisperModelDir != nil {
+            let repo = String(whisperRepo.split(separator: "/").last ?? "")
+            return LF("Whisper 本机模型（%@）已就绪", repo)
         }
-        if whisperCLI != nil { return "已装 mlx_whisper，但还没下载 Whisper 模型（约 1.6 GB）" }
-        return "未安装 Whisper 模型，改用 Apple 语音识别"
+        if whisperCLI != nil { return L("已装 mlx_whisper，但还没下载 Whisper 模型（约 1.6 GB）") }
+        return L("未安装 Whisper 模型，改用 Apple 语音识别")
     }
 
     private static func runWhisperProcess(_ executable: String, _ args: [String], job: SpeechJob) async -> (code: Int32, err: String) {

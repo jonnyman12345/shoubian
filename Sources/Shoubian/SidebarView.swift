@@ -81,7 +81,7 @@ struct SidebarView: View {
     }
 
     private func sectionLabel(_ text: String) -> some View {
-        Text(text)
+        Text(LocalizedStringKey(text))
             .font(.system(size: 10.5, weight: .semibold))
             .foregroundColor(Color(hex: 0x9A9AA0))
             .padding(.leading, 10)
@@ -98,7 +98,7 @@ struct SidebarView: View {
                 Image(systemName: icon)
                     .font(.system(size: 13.5, weight: .regular))
                     .frame(width: 18)
-                Text(title)
+                Text(LocalizedStringKey(title))
                     .font(.system(size: 13, weight: active ? .medium : .regular))
                 Spacer()
             }

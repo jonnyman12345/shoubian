@@ -168,6 +168,32 @@ final class AppState: ObservableObject {
     @Published var recents: [RecentItem] = RecentStore.load()
     @Published var showAbout = false
     @Published var dropHighlight = false
+    @Published var language: AppLanguage = Localization.current
+    /// 切换语言后自增，让根视图整体重建（重新取 Localizable 文案）
+    @Published var languageRev = 0
+
+    func setLanguage(_ lang: AppLanguage) {
+        guard lang != language else { return }
+        language = lang
+        Localization.save(lang)
+        // SwiftUI 的本地化由 Foundation 在启动时按 AppleLanguages 选定，改完需要重启整个 app。
+        let path = Bundle.main.bundlePath
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/bin/sh")
+        p.arguments = ["-c", "sleep 0.8; /usr/bin/open -n \(shellQuoted(path))"]
+        try? p.run()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+            NSApp.terminate(nil)
+        }
+    }
+
+    private func shellQuoted(_ s: String) -> String {
+        "'" + s.replacingOccurrences(of: "'", with: "'\\''") + "'"
+    }
+
+    init() {
+        Localization.apply(Localization.current)
+    }
 
     let ofd = OFDStore()
     let images = ImagesStore()
@@ -180,7 +206,7 @@ final class AppState: ObservableObject {
     let currency = CurrencyStore()
 
     var version: String {
-        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.15.1"
+        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.16.0"
     }
 
     func addRecent(path: String, name: String, tool: String, detail: String) {

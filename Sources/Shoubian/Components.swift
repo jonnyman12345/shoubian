@@ -8,7 +8,7 @@ struct ChipView: View {
     var body: some View {
         HStack(spacing: 6) {
             Image(systemName: icon).font(.system(size: 10.5, weight: .medium))
-            Text(text).font(.system(size: 11.5))
+            Text(LocalizedStringKey(text)).font(.system(size: 11.5))
         }
         .foregroundColor(Color(hex: 0x55555A))
         .padding(.horizontal, 10)
@@ -45,7 +45,22 @@ struct AboutView: View {
                     in: RoundedRectangle(cornerRadius: 13, style: .continuous)
                 )
             Text("手边").font(.system(size: 20, weight: .bold))
-            Text("版本 \(app.version) · 常用工具合集").font(.system(size: 12)).foregroundColor(Theme.sub)
+            Text(LF("版本 %@ · 常用工具合集", app.version)).font(.system(size: 12)).foregroundColor(Theme.sub)
+            Rectangle().fill(Color(hex: 0xEDEDF0)).frame(height: 1).padding(.horizontal, 20)
+            VStack(alignment: .leading, spacing: 6) {
+                Text("语言").font(.system(size: 12.5, weight: .medium)).foregroundColor(Color(hex: 0x3D3D42))
+                Picker("", selection: Binding(get: { app.language }, set: { app.setLanguage($0); dismiss() })) {
+                    ForEach(AppLanguage.allCases) { lang in
+                        Text(LocalizedStringKey(lang.title)).tag(lang)
+                    }
+                }
+                .labelsHidden()
+                .pickerStyle(.segmented)
+                .frame(maxWidth: .infinity)
+                Text("切换后手边会自动重新打开").font(.system(size: 10.5)).foregroundColor(Theme.faint)
+            }
+            .padding(.horizontal, 6)
+            .padding(.top, 6)
             Text("OFD 阅读 / 打印 · 图片转 PDF · 证件照 · 快递查询 · 压缩解压 · 视频下载 · 视频快剪 · MD文档编辑器 · 货币换算\n文件只在本机处理；快递查询仅将单号发送至快递100；货币换算会联网获取实时汇率；视频快剪调用本机 ffmpeg。")
                 .font(.system(size: 12))
                 .foregroundColor(Theme.sub)

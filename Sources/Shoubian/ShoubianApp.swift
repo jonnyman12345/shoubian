@@ -69,6 +69,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let code = MainActor.assumeIsolated { SelfTest.videoTestCLI(url: args[i + 1], outDir: outDir) }
             exit(code)
         }
+        if args.contains("--about") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+                NotificationCenter.default.post(name: .shoubianAbout, object: nil)
+            }
+        }
         if args.contains("--archive-demo") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
                 NotificationCenter.default.post(name: .shoubianArchiveDemo, object: nil)
@@ -247,6 +252,7 @@ extension Notification.Name {
     static let shoubianVideoDemo = Notification.Name("shoubian.videoDemo")
     static let shoubianVideoURL = Notification.Name("shoubian.videoURL")
     static let shoubianMarkdownDemo = Notification.Name("shoubian.markdownDemo")
+    static let shoubianAbout = Notification.Name("shoubian.about")
     static let shoubianCurrencyDemo = Notification.Name("shoubian.currencyDemo")
     static let shoubianCurrencyOpen = Notification.Name("shoubian.currencyOpen")
     static let shoubianCutDemo = Notification.Name("shoubian.cutDemo")

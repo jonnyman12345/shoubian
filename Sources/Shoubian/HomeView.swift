@@ -133,7 +133,7 @@ struct HomeView: View {
                     .font(.system(size: 12.5, weight: .medium))
                     .foregroundColor(Color(hex: 0x2C2C2E))
                     .lineLimit(1)
-                Text(recentToolName(r))
+                Text(LocalizedStringKey(recentToolName(r)))
                     .font(.system(size: 10.5))
                     .foregroundColor(Color(hex: 0x7C7C82))
                     .padding(.horizontal, 7)
@@ -297,7 +297,7 @@ struct HomeView: View {
                 .padding(.leading, 2)
             HStack(spacing: 8) {
                 ForEach(["图片压缩", "PDF 合并 / 拆分", "二维码生成", "格式转换"], id: \.self) { t in
-                    Text(t)
+                    Text(LocalizedStringKey(t))
                         .font(.system(size: 12))
                         .foregroundColor(Color(hex: 0x7C7C84))
                         .padding(.horizontal, 14)
@@ -351,8 +351,8 @@ struct ToolCard: View {
                     )
                     .shadow(color: iconColors.last?.opacity(0.25) ?? .clear, radius: 7, x: 0, y: 4)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(title).font(.system(size: 15.5, weight: .semibold))
-                    Text(desc)
+                    Text(LocalizedStringKey(title)).font(.system(size: 15.5, weight: .semibold))
+                    Text(LocalizedStringKey(desc))
                         .font(.system(size: 12))
                         .foregroundColor(Theme.sub)
                         .lineSpacing(2)
@@ -372,9 +372,9 @@ struct ToolCard: View {
             HStack(spacing: 8) {
                 Image(systemName: "arrow.up.to.line.compact")
                     .font(.system(size: 11, weight: .medium))
-                Text(dropHint).font(.system(size: 11))
+                Text(LocalizedStringKey(dropHint)).font(.system(size: 11))
                 Spacer()
-                Button(buttonTitle, action: action)
+                Button(LocalizedStringKey(buttonTitle), action: action)
                     .buttonStyle(PrimaryButtonStyle(height: 28, horizontal: 10, fontSize: 12))
             }
             .foregroundColor(Color(hex: 0x93939A))

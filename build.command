@@ -4,7 +4,7 @@ set -eu
 cd "${0:A:h}"
 
 APP_NAME="手边"
-VERSION="0.15.1"
+VERSION="0.16.0"
 
 if [ -z "${JAVA_HOME:-}" ]; then
   JAVA_HOME="$(/usr/libexec/java_home -v 21 2>/dev/null || true)"
@@ -39,6 +39,8 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/ofd-helper/lib" "$APP/Contents/Resources/bin"
 cp .build/release/Shoubian "$APP/Contents/MacOS/Shoubian"
 cp Info.plist "$APP/Contents/Info.plist"
+cp -R Resources/en.lproj "$APP/Contents/Resources/en.lproj"
+cp -R Resources/zh-Hans.lproj "$APP/Contents/Resources/zh-Hans.lproj"
 cp assets/Shoubian.icns "$APP/Contents/Resources/Shoubian.icns"
 cp vendor/7zip/7zz "$APP/Contents/Resources/bin/7zz"
 chmod +x "$APP/Contents/Resources/bin/7zz"
