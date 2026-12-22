@@ -10,6 +10,7 @@ struct SidebarView: View {
                 brand
                 sectionLabel("工具")
                 navItem(.home, title: "全部工具", icon: "square.grid.2x2")
+                navItem(.systemInfo, title: "系统信息", icon: "cpu")
                 navItem(.ofd, title: "OFD 阅读", icon: "doc.text")
                 navItem(.images, title: "图片转 PDF", icon: "photo.on.rectangle")
                 navItem(.idphoto, title: "证件照", icon: "person.crop.rectangle")
@@ -20,7 +21,6 @@ struct SidebarView: View {
                 navItem(.meeting, title: "会议纪要", icon: "mic.fill")
                 navItem(.markdown, title: "MD文档编辑器", icon: "doc.richtext")
                 navItem(.currency, title: "货币换算", icon: "dollarsign.circle")
-                navItem(.systemInfo, title: "系统信息", icon: "cpu")
 
                 sectionLabel("最近打开")
                 if app.recents.isEmpty {

@@ -5,8 +5,8 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 ## 下载
 
 - GitHub Release 页面：https://github.com/jonnyman12345/shoubian/releases/latest
-- 国内加速镜像 1（gh-proxy.org）：https://gh-proxy.org/https://github.com/jonnyman12345/shoubian/releases/download/v0.20.0/Shoubian-0.20.0-arm64.dmg
-- 国内加速镜像 2（ghproxy.net）：https://ghproxy.net/https://github.com/jonnyman12345/shoubian/releases/download/v0.20.0/Shoubian-0.20.0-arm64.dmg
+- 国内加速镜像 1（gh-proxy.org）：https://gh-proxy.org/https://github.com/jonnyman12345/shoubian/releases/download/v0.20.1/Shoubian-0.20.1-arm64.dmg
+- 国内加速镜像 2（ghproxy.net）：https://ghproxy.net/https://github.com/jonnyman12345/shoubian/releases/download/v0.20.1/Shoubian-0.20.1-arm64.dmg
 
 > 镜像用法：在 `https://` 后直接拼接原始 GitHub 下载地址；镜像仅加速 Release 文件下载与仓库克隆，GitHub 网页/Issues 仍需要代理。
 
@@ -18,7 +18,7 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 - 更新源是 GitHub Releases 最新版本（`jonnyman12345/shoubian`）：比较 tag 版本号，下载最近 asset 里的 `arm64.dmg`
 - 下载后校验 GitHub 提供的 SHA-256，再用 `hdiutil` 挂载、拷贝新 app、退出并自动替换重启
 - 有新版本时左下角「设置」旁会出现橙色小点；设置弹窗里显示版本号、更新说明和「下载并安装」
-- **国内镜像容错**：直连 GitHub 查询版本或下载 DMG 失败时，自动改用 `gh-proxy.org` 镜像重试（DMG 另有 `ghproxy.net` 备用）；Release 说明和 README 里也附了国内可访问的下载链接
+- **全部优先走国内镜像**：版本查询先走 `gh-proxy.org` 镜像 API，DMG 下载按 `gh-proxy.org` → `ghproxy.net` 顺序尝试，只有镜像都失败才回退直连 GitHub；Release 说明和 README 里也附了国内可访问的下载链接
 - **403 容错**：GitHub API 未登录调用有每小时 60 次限制（共享代理出口容易 403），API 失败会自动改从公开的 `releases/latest` 网页和 `expanded_assets` 获取最新版本与 DMG 下载地址（不经过 API、无频率限制）；设置里也始终有「在浏览器打开下载页」
 - 注意：app 需要放在可写的文件夹（如 /Applications）；替换失败会给出中文/英文提示
 
@@ -206,7 +206,7 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 ![会议纪要 · 英文界面](docs/screenshots/meeting-minutes-en.png)
 
 ### 系统信息（CPU / 内存 / 磁盘 / 电池）
-侧栏「系统信息」进入，实时展示这台 Mac 的运行状态，全部在本机读取，不联网、不上传。
+侧栏「工具」第一项「系统信息」进入，实时展示这台 Mac 的运行状态，全部在本机读取，不联网、不上传。
 
 - **CPU**：总占用百分比、逻辑核心数、1/5/15 分钟系统负载
 - **内存**：物理内存已用 / 总量（按活动监视器口径：App 内存 + 联动 + 压缩内存），另显示交换区
@@ -221,7 +221,7 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 ![系统信息 · 英文界面](docs/screenshots/system-info-en.png)
 
 ### 其他
-- **首页**：2 列工具卡片网格（OFD 阅读、图片转 PDF、证件照、快递查询、压缩解压、视频下载、视频快剪、会议纪要、MD文档编辑器、全球货币换算、系统信息）、最近使用（本地最多 12 条）、即将推出占位、隐私说明
+- **首页**：2 列工具卡片网格（系统信息、OFD 阅读、图片转 PDF、证件照、快递查询、压缩解压、视频下载、视频快剪、会议纪要、MD文档编辑器、全球货币换算）、最近使用（本地最多 12 条）、即将推出占位、隐私说明
 - 把 `.ofd` / 图片 / 视频 / 文件夹拖进窗口自动切换到对应工具
 - Finder 中双击 `.ofd` 可用手边打开（已注册 UTI `local.shoubian.ofd`）
 - 命令行：`手边.app/Contents/MacOS/Shoubian <文件…>` 或用 `open -a 手边.app xxx.ofd`

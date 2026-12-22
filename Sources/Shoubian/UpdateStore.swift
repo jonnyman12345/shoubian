@@ -81,13 +81,13 @@ enum UpdateEngine {
             if forceWeb {
                 return try await fetchLatestFromWeb()
             }
+            // 国内网络直连 GitHub 很慢/超时：优先走镜像 API
+            for m in mirrorURLs(for: feed) {
+                if let info = try? await fetchLatestJSON(feed: m) { return info }
+            }
             do {
                 return try await fetchLatestJSON(feed: feed)
             } catch {
-                // 国内网络直连 GitHub 常超时：优先尝试 gh-proxy 镜像的 API 地址
-                for m in mirrorURLs(for: feed) {
-                    if let info = try? await fetchLatestJSON(feed: m) { return info }
-                }
                 if let web = try? await fetchLatestFromWeb() { return web }
                 throw error
             }
@@ -216,7 +216,9 @@ enum UpdateEngine {
     }
 
     static func download(_ info: UpdateInfo, to dest: URL, onProgress: @escaping (Double) -> Void) async throws {
-        let candidates = [info.assetURL] + mirrorURLs(for: info.assetURL)
+        // 全部优先从国内镜像下载，直链只作为兜底
+        let mirrors = mirrorURLs(for: info.assetURL)
+        let candidates = mirrors + [info.assetURL]
         var lastError: Error = UpdateError.network("下载失败")
         for (idx, url) in candidates.enumerated() {
             try? FileManager.default.removeItem(at: dest)

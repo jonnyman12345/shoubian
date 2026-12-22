@@ -10,6 +10,7 @@ struct HomeView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: 16), GridItem(.flexible(), spacing: 16)], spacing: 16) {
+                        systemCard
                         ofdCard
                         imagesCard
                         idphotoCard
@@ -20,7 +21,6 @@ struct HomeView: View {
                         markdownCard
                         meetingCard
                         currencyCard
-                        systemCard
                     }
                     recentSection
                     upcomingSection
