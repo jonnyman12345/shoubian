@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 import PDFKit
 
 enum Tool: String, CaseIterable, Identifiable {
-    case home, ofd, images, idphoto, parcel, archive, video, videoCut, markdown, currency, meeting
+    case home, ofd, images, idphoto, parcel, archive, video, videoCut, markdown, currency, meeting, systemInfo
     var id: String { rawValue }
 }
 
@@ -215,6 +215,7 @@ final class AppState: ObservableObject {
     let markdown = MarkdownStore()
     let currency = CurrencyStore()
     let meeting = MeetingStore()
+    let systemInfo = SystemInfoStore()
     let update = UpdateStore()
 
     var version: String {

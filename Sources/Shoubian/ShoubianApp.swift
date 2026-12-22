@@ -56,6 +56,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 NotificationCenter.default.post(name: .shoubianIDPhotoSheet, object: specID)
             }
         }
+        if args.contains("--sysinfo-test") {
+            exit(MainActor.assumeIsolated { SelfTest.sysinfoTestCLI() })
+        }
         if let i = args.firstIndex(of: "--parcel-query"), i + 1 < args.count {
             let code = MainActor.assumeIsolated { SelfTest.parcelQueryCLI(number: args[i + 1]) }
             exit(code)

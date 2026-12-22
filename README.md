@@ -1,12 +1,12 @@
 # 手边
 
-macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包含工具：**OFD 阅读 / 打印**、**图片转 PDF**、**证件照**、**快递查询**、**压缩解压**、**视频下载**、**视频快剪**、**会议纪要**、**MD文档编辑器**、**全球货币换算**。文件只在本机处理；快递查询仅将单号发送至快递100（部分单号回退极数本源）；货币换算会联网获取实时汇率；视频快剪调用本机 ffmpeg；会议纪要本地用 Whisper 转写，翻译时联网。
+macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包含工具：**OFD 阅读 / 打印**、**图片转 PDF**、**证件照**、**快递查询**、**压缩解压**、**视频下载**、**视频快剪**、**会议纪要**、**MD文档编辑器**、**全球货币换算**、**系统信息**。文件只在本机处理；快递查询仅将单号发送至快递100（部分单号回退极数本源）；货币换算会联网获取实时汇率；视频快剪调用本机 ffmpeg；会议纪要本地用 Whisper 转写，翻译时联网。
 
 ## 下载
 
 - GitHub Release 页面：https://github.com/jonnyman12345/shoubian/releases/latest
-- 国内加速镜像 1（gh-proxy.org）：https://gh-proxy.org/https://github.com/jonnyman12345/shoubian/releases/download/v0.19.3/Shoubian-0.19.3-arm64.dmg
-- 国内加速镜像 2（ghproxy.net）：https://ghproxy.net/https://github.com/jonnyman12345/shoubian/releases/download/v0.19.3/Shoubian-0.19.3-arm64.dmg
+- 国内加速镜像 1（gh-proxy.org）：https://gh-proxy.org/https://github.com/jonnyman12345/shoubian/releases/download/v0.20.0/Shoubian-0.20.0-arm64.dmg
+- 国内加速镜像 2（ghproxy.net）：https://ghproxy.net/https://github.com/jonnyman12345/shoubian/releases/download/v0.20.0/Shoubian-0.20.0-arm64.dmg
 
 > 镜像用法：在 `https://` 后直接拼接原始 GitHub 下载地址；镜像仅加速 Release 文件下载与仓库克隆，GitHub 网页/Issues 仍需要代理。
 
@@ -205,8 +205,23 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 ![会议纪要](docs/screenshots/meeting-minutes.png)
 ![会议纪要 · 英文界面](docs/screenshots/meeting-minutes-en.png)
 
+### 系统信息（CPU / 内存 / 磁盘 / 电池）
+侧栏「系统信息」进入，实时展示这台 Mac 的运行状态，全部在本机读取，不联网、不上传。
+
+- **CPU**：总占用百分比、逻辑核心数、1/5/15 分钟系统负载
+- **内存**：物理内存已用 / 总量（按活动监视器口径：App 内存 + 联动 + 压缩内存），另显示交换区
+- **磁盘**：系统根卷已用 / 可用 / 总容量（macOS 可清除空间计入可用）
+- **电池**：电量、充电状态、预计充满 / 可用时间；台式 Mac 或虚拟机无内置电池时显示「未检测到内置电池」
+- **系统概况**：主机名、芯片、机型标识、处理器核心数、macOS 版本、运行时间、系统负载、采样时间
+- **右栏**：刷新间隔 1 / 2 / 5 秒、自动刷新开关、「立即刷新」、「复制系统信息」（纯文本摘要复制到剪贴板）
+- 实现：`SystemInfoStore.swift`（`host_processor_info` CPU 差值、`host_statistics64` 内存、`sysctlbyname` 芯片/机型/交换区、`FileManager` 磁盘容量、`IOKit.ps` 电池）、`SystemInfoView.swift`
+- CLI 验证：`--sysinfo-test` 打印实时 CPU / 内存 / 磁盘 / 芯片 / 系统版本等并输出 `SYSINFO OK`
+
+![系统信息](docs/screenshots/system-info.png)
+![系统信息 · 英文界面](docs/screenshots/system-info-en.png)
+
 ### 其他
-- **首页**：2 列工具卡片网格（OFD 阅读、图片转 PDF、证件照、快递查询、压缩解压、视频下载、视频快剪、会议纪要、MD文档编辑器、全球货币换算）、最近使用（本地最多 12 条）、即将推出占位、隐私说明
+- **首页**：2 列工具卡片网格（OFD 阅读、图片转 PDF、证件照、快递查询、压缩解压、视频下载、视频快剪、会议纪要、MD文档编辑器、全球货币换算、系统信息）、最近使用（本地最多 12 条）、即将推出占位、隐私说明
 - 把 `.ofd` / 图片 / 视频 / 文件夹拖进窗口自动切换到对应工具
 - Finder 中双击 `.ofd` 可用手边打开（已注册 UTI `local.shoubian.ofd`）
 - 命令行：`手边.app/Contents/MacOS/Shoubian <文件…>` 或用 `open -a 手边.app xxx.ofd`
@@ -214,6 +229,7 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 ## 技术栈
 
 - **应用**：SwiftUI + AppKit + PDFKit + CoreGraphics / ImageIO + CoreText（Markdown→PDF）+ Vision（人脸检测 `VNDetectFaceRectanglesRequest`、主体抠图 `VNGenerateForegroundInstanceMaskRequest`）+ CoreImage（蒙版合成）
+- **系统信息**：Darwin `host_processor_info` / `host_statistics64` / `sysctl`、`IOKit.ps`（电池）、`FileManager`（磁盘）
 - **快递查询**：URLSession 调用快递100 公共接口（`autonumber/autoComNum` 自动识别 + `query` 查询轨迹），不依赖第三方 SDK；应用内通过 `connectionProxyDictionary` 固定直连
 - **压缩解压**：内置 7-Zip 23.01 命令行 `7zz`（`vendor/7zip/7zz`，LGPL / unRAR 许可，许可证见 `vendor/7zip/License.txt`，打包时放到 `Contents/Resources/bin/7zz`）；tar 系列打包/解包调用系统 `/usr/bin/tar`（bsdtar），其余格式压缩/解压/列表调用 7zz
 - **视频下载**：内置 yt-dlp 独立二进制（`vendor/ytdlp/yt-dlp` 2026.12.12，Unlicense；打包到 `Contents/Resources/bin/yt-dlp`），通过 `--print` 模板解析视频信息与进度、`after_move:filepath` 取最终文件；系统代理通过 `CFNetworkCopySystemProxySettings` 读取；合并依赖系统 ffmpeg（`--ffmpeg-location`）。抖音额外内置免 Cookie 通道：curl 获取 `ttwid` 访客 Cookie → `/aweme/v1/web/aweme/detail/`（带 `x-tt-argus: 1`）→ 取 `video.bit_rate` 最高档 `douyinvod.com` 直链 → URLSession 直接下载（参考 gdSHAY/douyin-wm-downloader 的公开研究）

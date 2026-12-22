@@ -20,6 +20,7 @@ struct HomeView: View {
                         markdownCard
                         meetingCard
                         currencyCard
+                        systemCard
                     }
                     recentSection
                     upcomingSection
@@ -246,6 +247,19 @@ struct HomeView: View {
         )
     }
 
+    private var systemCard: some View {
+        ToolCard(
+            title: "系统信息",
+            desc: "实时查看 CPU 占用、内存、磁盘与电池状态，以及芯片、系统版本、运行时间等概况。",
+            icon: "cpu",
+            iconColors: [Color(hex: 0x5EEAD4), Color(hex: 0x0F766E)],
+            glow: Color(hex: 0x0F766E).opacity(0.10),
+            dropHint: "本机读取 · 实时刷新",
+            buttonTitle: "打开系统信息",
+            action: { app.tool = .systemInfo }
+        )
+    }
+
     private func recentIcon(_ r: RecentItem) -> String {
         switch r.tool {
         case "ofd": return "doc.text"
@@ -257,6 +271,7 @@ struct HomeView: View {
         case "markdown": return "doc.richtext"
         case "currency": return "dollarsign.circle"
         case "meeting": return "mic.fill"
+        case "systemInfo": return "cpu"
         default: return "photo.on.rectangle"
         }
     }
@@ -272,6 +287,7 @@ struct HomeView: View {
         case "markdown": return Color(hex: 0x3B5BDB)
         case "currency": return Color(hex: 0xC08A00)
         case "meeting": return Color(hex: 0xBE185D)
+        case "systemInfo": return Color(hex: 0x0F766E)
         default: return Color(hex: 0x159957)
         }
     }
@@ -287,6 +303,7 @@ struct HomeView: View {
         case "markdown": return Color(hex: 0xEDF0FF)
         case "currency": return Color(hex: 0xFFF6E0)
         case "meeting": return Color(hex: 0xFDEFF6)
+        case "systemInfo": return Color(hex: 0xE6FFFA)
         default: return Color(hex: 0xE9F7EF)
         }
     }
@@ -302,6 +319,7 @@ struct HomeView: View {
         case "markdown": return "MD文档编辑器"
         case "currency": return "货币换算"
         case "meeting": return "会议纪要"
+        case "systemInfo": return "系统信息"
         default: return "图片转 PDF"
         }
     }

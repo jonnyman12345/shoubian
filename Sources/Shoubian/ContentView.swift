@@ -35,6 +35,8 @@ struct ContentView: View {
                     CurrencyView(store: app.currency)
                 case .meeting:
                     MeetingView(store: app.meeting)
+                case .systemInfo:
+                    SystemInfoView(store: app.systemInfo)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)

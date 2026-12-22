@@ -20,6 +20,7 @@ struct SidebarView: View {
                 navItem(.meeting, title: "会议纪要", icon: "mic.fill")
                 navItem(.markdown, title: "MD文档编辑器", icon: "doc.richtext")
                 navItem(.currency, title: "货币换算", icon: "dollarsign.circle")
+                navItem(.systemInfo, title: "系统信息", icon: "cpu")
 
                 sectionLabel("最近打开")
                 if app.recents.isEmpty {

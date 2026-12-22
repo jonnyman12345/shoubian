@@ -93,6 +93,23 @@ enum SelfTest {
         return 1
     }
 
+    /// CLI: --sysinfo-test — print a live system snapshot for verification.
+    @MainActor
+    static func sysinfoTestCLI() -> Int32 {
+        let store = SystemInfoStore()
+        let deadline = Date().addingTimeInterval(1.6)
+        while Date() < deadline {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+        }
+        let s = store.snapshot
+        let cpu = s.cpuUsage.map { String(format: "%.1f%%", $0 * 100) } ?? "nil"
+        let memPct = s.memoryTotal > 0 ? Double(s.memoryUsed) / Double(s.memoryTotal) * 100 : 0
+        print("SYSINFO cpu=\(cpu) cores=\(s.coreCount) load=\(String(format: "%.2f", s.loadAverage.first ?? 0)) mem=\(SystemFormat.memory(s.memoryUsed))/\(SystemFormat.memory(s.memoryTotal)) (\(String(format: "%.1f", memPct))%) disk=\(SystemFormat.storage(s.diskTotal > s.diskFree ? s.diskTotal - s.diskFree : 0))/\(SystemFormat.storage(s.diskTotal)) battery=\(s.battery.map { SystemFormat.percent($0.level) } ?? "none") chip=\(s.chip) model=\(s.model) os=\(s.osVersion) uptime=\(SystemFormat.uptime(s.uptime))")
+        let ok = s.memoryTotal > 0 && s.diskTotal > 0 && s.coreCount > 0 && !s.chip.isEmpty && !s.osVersion.isEmpty
+        print("SYSINFO \(ok ? "OK" : "FAIL")")
+        return ok ? 0 : 1
+    }
+
     /// CLI: --parcel-query <number> — live tracking lookup for verification.
     @MainActor
     static func parcelQueryCLI(number: String) -> Int32 {
