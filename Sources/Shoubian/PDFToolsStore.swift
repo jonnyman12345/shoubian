@@ -4,6 +4,10 @@ import AppKit
 import PDFKit
 import CoreText
 
+struct PDFEngineError: Error {
+    let message: String
+}
+
 @MainActor
 final class PDFToolsStore: ObservableObject {
     enum Tab: String, CaseIterable, Identifiable {
@@ -39,6 +43,9 @@ final class PDFToolsStore: ObservableObject {
     @Published var translatedText = ""
     @Published var lastOutput: URL?
     @Published var lastOutputLabel = ""
+    @Published var layoutEngineReady = PDFToolsStore.detectLayoutPython() != nil
+    @Published var isInstallingLayout = false
+    @Published var layoutInstallMessage = ""
 
     var pageCount: Int { document?.pageCount ?? 0 }
     var fileName: String { fileURL?.deletingPathExtension().lastPathComponent ?? "文档" }
@@ -179,8 +186,53 @@ final class PDFToolsStore: ObservableObject {
         statusText = LF("已导出 PDF · %@ 页", String(outDoc.pageCount))
     }
 
+    static var layoutPythonPath: String? { detectLayoutPython() }
+
+    static func detectLayoutPython() -> String? {
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        let base = home.appendingPathComponent(".shoubian_pdf_venv/bin")
+        for name in ["python3", "python"] {
+            let path = base.appendingPathComponent(name).path
+            if FileManager.default.isExecutableFile(atPath: path) { return path }
+        }
+        return nil
+    }
+
     func exportWord() {
-        guard let doc = document, fileURL != nil else { return }
+        guard let doc = document, let fileURL else { return }
+        guard !isWorking else { return }
+        if let py = Self.detectLayoutPython() {
+            layoutEngineReady = true
+            let outURL = Self.uniqueURL(Self.outputDirectory, "\(fileName).docx")
+            isWorking = true
+            progress = 0
+            errorMessage = nil
+            lastOutput = nil
+            lastOutputLabel = ""
+            statusText = L("正在按原版式转换为 Word…")
+            Task { @MainActor in
+                let res = await Task.detached(priority: .userInitiated) {
+                    Self.runPDF2Docx(python: py, source: fileURL, output: outURL)
+                }.value
+                self.isWorking = false
+                self.progress = 1
+                switch res {
+                case .success:
+                    self.lastOutput = outURL
+                    self.lastOutputLabel = L("Word 文档（保留版式）")
+                    self.statusText = LF("已按原版式导出 Word · %@", outURL.lastPathComponent)
+                case .failure(let msg):
+                    self.errorMessage = LF("保留版式转换失败：%@", msg.message)
+                    self.statusText = L("转换失败")
+                }
+            }
+            return
+        }
+        // 没安装 pdf2docx 时回退文字模式
+        exportWordText(doc: doc)
+    }
+
+    private func exportWordText(doc: PDFDocument) {
         var md = "# \(fileName)\n\n"
         var hasText = false
         for i in 0..<doc.pageCount {
@@ -198,11 +250,96 @@ final class PDFToolsStore: ObservableObject {
             let url = Self.uniqueURL(Self.outputDirectory, "\(fileName).docx")
             try data.write(to: url, options: .atomic)
             lastOutput = url
-            lastOutputLabel = L("Word 文档")
-            statusText = LF("已导出 Word · %@", url.lastPathComponent)
+            lastOutputLabel = L("Word 文档（文字模式）")
+            statusText = LF("已导出 Word（文字模式） · %@", url.lastPathComponent)
         } catch {
             errorMessage = LF("导出 Word 失败：%@", error.localizedDescription)
         }
+    }
+
+    nonisolated static func runPDF2Docx(python: String, source: URL, output: URL) -> Result<Void, PDFEngineError> {
+        let code = "import sys\nfrom pdf2docx import Converter\ncv = Converter(sys.argv[1])\ncv.convert(sys.argv[2])\ncv.close()\n"
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: python)
+        p.arguments = ["-c", code, source.path, output.path]
+        let pipe = Pipe()
+        p.standardOutput = pipe
+        p.standardError = pipe
+        p.standardInput = FileHandle.nullDevice
+        do { try p.run() } catch { return .failure(PDFEngineError(message: error.localizedDescription)) }
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        p.waitUntilExit()
+        if p.terminationStatus == 0 && FileManager.default.fileExists(atPath: output.path) {
+            return .success(())
+        }
+        let text = String(data: data, encoding: .utf8) ?? ""
+        let tail = text.trimmingCharacters(in: .whitespacesAndNewlines).suffix(260)
+        return .failure(PDFEngineError(message: tail.isEmpty ? "退出码 \(p.terminationStatus)" : String(tail)))
+    }
+
+    func installLayoutEngine() {
+        guard !isInstallingLayout else { return }
+        isInstallingLayout = true
+        layoutInstallMessage = L("正在安装保留版式组件（约 380 MB，需要联网）…")
+        errorMessage = nil
+        let venv = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".shoubian_pdf_venv")
+        Task { @MainActor in
+            let res = await Task.detached(priority: .userInitiated) {
+                Self.installPDF2Docx(venv: venv)
+            }.value
+            self.isInstallingLayout = false
+            switch res {
+            case .success:
+                self.layoutEngineReady = Self.detectLayoutPython() != nil
+                self.layoutInstallMessage = L("保留版式组件已安装，可以按原版式导出 Word")
+            case .failure(let msg):
+                self.layoutInstallMessage = LF("安装失败：%@", msg.message)
+            }
+        }
+    }
+
+    nonisolated static func installPDF2Docx(venv: URL) -> Result<Void, PDFEngineError> {
+        let fm = FileManager.default
+        let candidates = ["/opt/homebrew/bin/python3", "/usr/local/bin/python3", "/usr/bin/python3"]
+        guard let py = candidates.first(where: { fm.isExecutableFile(atPath: $0) }) else {
+            return .failure(PDFEngineError(message: "找不到 python3"))
+        }
+        func run(_ exe: String, _ args: [String]) -> (Int32, String) {
+            let p = Process()
+            p.executableURL = URL(fileURLWithPath: exe)
+            p.arguments = args
+            let pipe = Pipe()
+            p.standardOutput = pipe
+            p.standardError = pipe
+            p.standardInput = FileHandle.nullDevice
+            do { try p.run() } catch { return (-1, error.localizedDescription) }
+            let data = pipe.fileHandleForReading.readDataToEndOfFile()
+            p.waitUntilExit()
+            return (p.terminationStatus, String(data: data, encoding: .utf8) ?? "")
+        }
+        if !fm.isExecutableFile(atPath: venv.appendingPathComponent("bin/python").path) {
+            let r = run(py, ["-m", "venv", venv.path])
+            if r.0 != 0 { return .failure(PDFEngineError(message: "创建 Python 环境失败：\(r.1.suffix(200))")) }
+        }
+        let vpy = venv.appendingPathComponent("bin/python").path
+        let attempts: [[String]] = [
+            ["-m", "pip", "install", "-q", "-i", "https://pypi.tuna.tsinghua.edu.cn/simple",
+             "--trusted-host", "pypi.tuna.tsinghua.edu.cn", "pdf2docx"],
+            ["-m", "pip", "install", "-q", "--trusted-host", "pypi.org",
+             "--trusted-host", "files.pythonhosted.org", "pdf2docx"]
+        ]
+        var lastOut = ""
+        for args in attempts {
+            let r = run(vpy, args)
+            if r.0 == 0 {
+                let check = run(vpy, ["-c", "import pdf2docx"])
+                if check.0 == 0 { return .success(()) }
+                lastOut = check.1
+            } else {
+                lastOut = r.1
+            }
+        }
+        return .failure(PDFEngineError(message: lastOut.trimmingCharacters(in: .whitespacesAndNewlines).suffix(240).description))
     }
 
     private struct PDFTextLine {

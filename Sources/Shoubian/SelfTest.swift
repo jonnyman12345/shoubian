@@ -215,7 +215,12 @@ enum SelfTest {
         store.rotatePage(0)
         if before >= 2 { store.movePage(0, by: 1) }
         store.exportWord()
+        let deadline = Date().addingTimeInterval(120)
+        while Date() < deadline && store.isWorking {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+        }
         let word = store.lastOutput
+        print("PDFTOOLS wordMode=\(store.layoutEngineReady ? "layout" : "text") err=\(store.errorMessage ?? "none")")
         store.exportEdited(selectedOnly: false)
         let pdf = store.lastOutput
         let ok = word != nil && pdf != nil && (word?.pathExtension == "docx") && (pdf?.pathExtension == "pdf")

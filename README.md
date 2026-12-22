@@ -5,8 +5,8 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 ## 下载
 
 - GitHub Release 页面：https://github.com/jonnyman12345/shoubian/releases/latest
-- 国内加速镜像 1（gh-proxy.org）：https://gh-proxy.org/https://github.com/jonnyman12345/shoubian/releases/download/v0.21.3/Shoubian-0.21.3-arm64.dmg
-- 国内加速镜像 2（ghproxy.net）：https://ghproxy.net/https://github.com/jonnyman12345/shoubian/releases/download/v0.21.3/Shoubian-0.21.3-arm64.dmg
+- 国内加速镜像 1（gh-proxy.org）：https://gh-proxy.org/https://github.com/jonnyman12345/shoubian/releases/download/v0.21.4/Shoubian-0.21.4-arm64.dmg
+- 国内加速镜像 2（ghproxy.net）：https://ghproxy.net/https://github.com/jonnyman12345/shoubian/releases/download/v0.21.4/Shoubian-0.21.4-arm64.dmg
 
 > 镜像用法：在 `https://` 后直接拼接原始 GitHub 下载地址；镜像仅加速 Release 文件下载与仓库克隆，GitHub 网页/Issues 仍需要代理。
 
@@ -225,9 +225,9 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 侧栏「PDF 工具」进入，顶部三个页签：
 
 - **编辑页面**：打开 PDF，按页缩略图展示；每页可左移 / 右移 / 旋转 90° / 删除；可勾选多页「导出所选」，或追加其他 PDF 的页面后导出；支持拖入 `.pdf`
-- **转 Word**：按页提取 PDF 文字，生成可编辑 `.docx`（`MarkdownDocx`），保存到 `~/Downloads/手边PDF/`
+- **转 Word（保持原版式）**：使用本机 `pdf2docx` 引擎（Python，安装在 `~/.shoubian_pdf_venv`，约 380MB），保留原 PDF 的标题、字号、段落位置、表格和图片，生成 `.docx` 保存到 `~/Downloads/手边PDF/`；未安装引擎时自动回退文字模式，页面内提供「安装保留版式组件」按钮（pip 安装 pdf2docx）
 - **翻译（保持原版式）**：选择 90+ 目标语言，逐行提取文字并翻译后，在原 PDF 页面相同位置白底覆盖并绘制译文（自动缩小字号适配原行宽），页面尺寸、图片、线条、段落位置保持不变；不改变原 PDF 文件，译文另存为 `<原名>_<语言>.pdf`；右侧可查看进度、原文/译文预览
-- CLI 验证：`--pdf-tools-test <pdf> <outdir>` 打开、旋转、导出 Word 与 PDF 并输出 `PDFTOOLS OK`；`--pdf-translate-test <pdf> <target>` 验证保持版式翻译并打印 `PDFTRANSLATE OK`
+- CLI 验证：`--pdf-tools-test <pdf> <outdir>` 打开、旋转、保留版式导出 Word 与 PDF 并输出 `PDFTOOLS OK`（`wordMode=layout`）；`--pdf-translate-test <pdf> <target>` 验证保持版式翻译并打印 `PDFTRANSLATE OK`
 
 ![PDF 工具](docs/screenshots/pdf-tools.png)
 

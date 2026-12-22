@@ -191,7 +191,7 @@ struct PDFToolsView: View {
                                     in: RoundedRectangle(cornerRadius: 11, style: .continuous))
                     VStack(alignment: .leading, spacing: 3) {
                         Text("PDF 转 Word").font(.system(size: 15, weight: .semibold))
-                        Text("按页提取 PDF 中的文字，生成可编辑的 .docx 文档。")
+                        Text("按原版式转换为 Word：保留标题、段落位置、表格与图片，生成 .docx 文档。")
                             .font(.system(size: 12)).foregroundColor(Theme.sub)
                     }
                 }
@@ -204,21 +204,50 @@ struct PDFToolsView: View {
                 .padding(16)
                 .background(Color(hex: 0xFAFAFB), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Color(hex: 0xE8E8EC), lineWidth: 1))
-                Button("转换为 Word") { store.exportWord() }
-                    .buttonStyle(PrimaryButtonStyle())
-                    .disabled(store.sourceText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                if store.sourceText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+
+                HStack(spacing: 10) {
+                    Image(systemName: store.layoutEngineReady ? "checkmark.seal.fill" : "exclamationmark.triangle.fill")
+                        .foregroundColor(store.layoutEngineReady ? Color(hex: 0x1B9E5A) : Color(hex: 0xC27C0A))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("保留版式引擎").font(.system(size: 12, weight: .medium))
+                        Text(LocalizedStringKey(store.layoutEngineReady ? "pdf2docx 已就绪：保留原版式、表格、图片和位置" : "未安装保留版式组件，将使用文字模式（不保留排版）"))
+                            .font(.system(size: 11)).foregroundColor(Theme.sub)
+                    }
+                    Spacer()
+                    if !store.layoutEngineReady {
+                        Button(store.isInstallingLayout ? "安装中…" : "安装保留版式组件") { store.installLayoutEngine() }
+                            .buttonStyle(GhostButtonStyle(height: 28, fontSize: 11))
+                            .disabled(store.isInstallingLayout)
+                    }
+                }
+                .padding(12)
+                .background((store.layoutEngineReady ? Color(hex: 0xF0FBF4) : Color(hex: 0xFFF8E8)), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke((store.layoutEngineReady ? Color(hex: 0xC9EBD5) : Color(hex: 0xF0DDB0)), lineWidth: 1))
+                if !store.layoutInstallMessage.isEmpty {
+                    Text(store.layoutInstallMessage).font(.system(size: 11)).foregroundColor(Theme.sub)
+                }
+
+                HStack(spacing: 10) {
+                    Button(store.layoutEngineReady ? "转换为 Word（保持版式）" : "转换为 Word（文字模式）") { store.exportWord() }
+                        .buttonStyle(PrimaryButtonStyle())
+                        .disabled(store.isWorking || (store.layoutEngineReady ? false : store.sourceText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
+                    if store.isWorking { ProgressView().controlSize(.small) }
+                }
+                if !store.layoutEngineReady && store.sourceText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     Text("这个 PDF 没有可提取的文字（可能是扫描件），需要先做 OCR。")
                         .font(.system(size: 11.5))
                         .foregroundColor(Color(hex: 0xC27C0A))
                 }
-                if let out = store.lastOutput, store.lastOutputLabel == L("Word 文档") {
-                    resultCard(out, label: L("Word 文档"))
+                if let out = store.lastOutput, out.pathExtension.lowercased() == "docx" {
+                    resultCard(out, label: store.lastOutputLabel)
                 }
-                Text("提示：PDF 转 Word 以文字内容为主，复杂排版、表格和图片不会完整保留；可编辑的内容会按页分段写入文档。")
+                Text(store.layoutEngineReady
+                     ? "说明：保留版式转换使用本机 pdf2docx 引擎，尽量保留字号、位置、表格、图片和分页；极复杂排版（多栏文字环绕、特殊字体）可能有少量差异。输出保存在 ~/Downloads/手边PDF/。"
+                     : "提示：当前为文字模式，复杂排版、表格和图片不会保留；点击上方「安装保留版式组件」后可按原版式转换。")
                     .font(.system(size: 11))
                     .foregroundColor(Theme.faint)
                     .lineSpacing(2)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .padding(24)
             .frame(maxWidth: 760, alignment: .leading)
@@ -339,9 +368,9 @@ struct PDFToolsView: View {
                     railSection("输出位置", ["~/Downloads/手边PDF/"])
                 case .word:
                     railSection("转换说明", [
-                        "按页提取 PDF 文字，生成可编辑的 Word（.docx）。",
-                        "复杂表格、图片和精确排版不会保留。",
-                        "扫描版 PDF 没有文字层，需要先进行 OCR 识别。"
+                        "保留版式引擎（pdf2docx）会尽量保留原 PDF 的标题、字号、段落位置、表格和图片。",
+                        "没有安装引擎时回退到文字模式：只提取文字，不保留复杂排版。",
+                        "极复杂排版（多栏文字环绕、特殊字体）可能有少量差异。"
                     ])
                     railSection("输出位置", ["~/Downloads/手边PDF/"])
                 case .translate:
