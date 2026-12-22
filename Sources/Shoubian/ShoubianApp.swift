@@ -56,6 +56,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 NotificationCenter.default.post(name: .shoubianIDPhotoSheet, object: specID)
             }
         }
+        if let i = args.firstIndex(of: "--ocr-test"), i + 1 < args.count {
+            exit(SelfTest.ocrCLI(path: args[i + 1]))
+        }
+        if let i = args.firstIndex(of: "--img-convert-test"), i + 3 < args.count {
+            let maxEdge = (i + 4 < args.count ? Int(args[i + 4]) : nil) ?? 0
+            let q = (i + 5 < args.count ? Double(args[i + 5]) : nil) ?? 0.82
+            exit(MainActor.assumeIsolated { SelfTest.imageConvertCLI(input: args[i + 1], outDir: args[i + 2], fmt: args[i + 3], maxEdge: maxEdge, quality: q) })
+        }
+        if let i = args.firstIndex(of: "--qr-test"), i + 2 < args.count {
+            exit(MainActor.assumeIsolated { SelfTest.qrCLI(text: args[i + 1], out: args[i + 2]) })
+        }
+        if let i = args.firstIndex(of: "--qr-scan-test"), i + 1 < args.count {
+            exit(SelfTest.qrScanCLI(path: args[i + 1]))
+        }
+        if let i = args.firstIndex(of: "--pdf-tools-test"), i + 2 < args.count {
+            exit(MainActor.assumeIsolated { SelfTest.pdfToolsCLI(input: args[i + 1], outDir: args[i + 2]) })
+        }
+        if let i = args.firstIndex(of: "--rename-test"), i + 1 < args.count {
+            exit(MainActor.assumeIsolated { SelfTest.renameCLI(dir: args[i + 1]) })
+        }
         if args.contains("--sysinfo-test") {
             exit(MainActor.assumeIsolated { SelfTest.sysinfoTestCLI() })
         }

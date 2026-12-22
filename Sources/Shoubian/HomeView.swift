@@ -11,6 +11,12 @@ struct HomeView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: 16), GridItem(.flexible(), spacing: 16)], spacing: 16) {
                         systemCard
+                        pdfToolsCard
+                        ocrCard
+                        imageConvertCard
+                        colorPickerCard
+                        qrCodeCard
+                        renameCard
                         ofdCard
                         imagesCard
                         idphotoCard
@@ -260,6 +266,84 @@ struct HomeView: View {
         )
     }
 
+    private var pdfToolsCard: some View {
+        ToolCard(
+            title: "PDF 工具",
+            desc: "编辑 PDF 页面（移动 / 旋转 / 删除 / 合并），PDF 转 Word，多语言翻译并生成译文 PDF。",
+            icon: "doc.on.doc",
+            iconColors: [Color(hex: 0x98A7FF), Color(hex: 0x4051D6)],
+            glow: Color(hex: 0x4F5BD5).opacity(0.10),
+            dropHint: "拖入 .pdf 文件",
+            buttonTitle: "打开 PDF 工具",
+            action: { app.tool = .pdfTools }
+        )
+    }
+
+    private var ocrCard: some View {
+        ToolCard(
+            title: "截图识字",
+            desc: "框选屏幕区域或拖入图片，本机 OCR 提取中文 / 英文文字，可直接复制或发送到 MD 编辑器。",
+            icon: "viewfinder",
+            iconColors: [Color(hex: 0xFFC078), Color(hex: 0xE07A1F)],
+            glow: Color(hex: 0xE07A1F).opacity(0.10),
+            dropHint: "支持中文 / 英文识别",
+            buttonTitle: "开始截图识字",
+            action: { app.tool = .ocr }
+        )
+    }
+
+    private var imageConvertCard: some View {
+        ToolCard(
+            title: "图片压缩转换",
+            desc: "HEIC / PNG / WebP / JPG 批量互转，可调整最长边与压缩质量，支持批量导出。",
+            icon: "photo.stack",
+            iconColors: [Color(hex: 0x5AD6A8), Color(hex: 0x0F8A5F)],
+            glow: Color(hex: 0x0F8A5F).opacity(0.10),
+            dropHint: "拖入多张图片或文件夹",
+            buttonTitle: "打开转换器",
+            action: { app.tool = .imageConvert }
+        )
+    }
+
+    private var colorPickerCard: some View {
+        ToolCard(
+            title: "屏幕取色",
+            desc: "把鼠标移到屏幕任意位置取色，显示 HEX / RGB，一键复制色值，适合 UI 与设计。",
+            icon: "eyedropper",
+            iconColors: [Color(hex: 0xFB7185), Color(hex: 0xBE123C)],
+            glow: Color(hex: 0xE11D48).opacity(0.10),
+            dropHint: "系统取色器 · 屏幕任意位置",
+            buttonTitle: "打开屏幕取色",
+            action: { app.tool = .colorPicker }
+        )
+    }
+
+    private var qrCodeCard: some View {
+        ToolCard(
+            title: "二维码工具",
+            desc: "把文字或链接生成二维码并保存 PNG，也可截屏或选图识别二维码。",
+            icon: "qrcode",
+            iconColors: [Color(hex: 0x748296), Color(hex: 0x273244)],
+            glow: Color(hex: 0x334155).opacity(0.10),
+            dropHint: "生成 / 识别二维码",
+            buttonTitle: "打开二维码工具",
+            action: { app.tool = .qrCode }
+        )
+    }
+
+    private var renameCard: some View {
+        ToolCard(
+            title: "批量重命名",
+            desc: "按前缀、序号、日期和查找替换规则批量修改文件名，实时预览，支持撤销。",
+            icon: "pencil",
+            iconColors: [Color(hex: 0xFCC55C), Color(hex: 0xB45309)],
+            glow: Color(hex: 0xB45309).opacity(0.10),
+            dropHint: "拖入文件或文件夹",
+            buttonTitle: "打开批量重命名",
+            action: { app.tool = .rename }
+        )
+    }
+
     private func recentIcon(_ r: RecentItem) -> String {
         switch r.tool {
         case "ofd": return "doc.text"
@@ -272,6 +356,12 @@ struct HomeView: View {
         case "currency": return "dollarsign.circle"
         case "meeting": return "mic.fill"
         case "systemInfo": return "cpu"
+        case "pdfTools": return "doc.on.doc"
+        case "ocr": return "viewfinder"
+        case "imageConvert": return "photo.stack"
+        case "colorPicker": return "eyedropper"
+        case "qrCode": return "qrcode"
+        case "rename": return "pencil"
         default: return "photo.on.rectangle"
         }
     }
@@ -288,6 +378,12 @@ struct HomeView: View {
         case "currency": return Color(hex: 0xC08A00)
         case "meeting": return Color(hex: 0xBE185D)
         case "systemInfo": return Color(hex: 0x0F766E)
+        case "pdfTools": return Color(hex: 0x4051D6)
+        case "ocr": return Color(hex: 0xE07A1F)
+        case "imageConvert": return Color(hex: 0x0F8A5F)
+        case "colorPicker": return Color(hex: 0xE11D48)
+        case "qrCode": return Color(hex: 0x334155)
+        case "rename": return Color(hex: 0xB45309)
         default: return Color(hex: 0x159957)
         }
     }
@@ -304,6 +400,12 @@ struct HomeView: View {
         case "currency": return Color(hex: 0xFFF6E0)
         case "meeting": return Color(hex: 0xFDEFF6)
         case "systemInfo": return Color(hex: 0xE6FFFA)
+        case "pdfTools": return Color(hex: 0xEEF0FF)
+        case "ocr": return Color(hex: 0xFFF3E3)
+        case "imageConvert": return Color(hex: 0xE9F7EF)
+        case "colorPicker": return Color(hex: 0xFFE9EE)
+        case "qrCode": return Color(hex: 0xEEF1F5)
+        case "rename": return Color(hex: 0xFFF7E6)
         default: return Color(hex: 0xE9F7EF)
         }
     }
@@ -320,6 +422,12 @@ struct HomeView: View {
         case "currency": return "货币换算"
         case "meeting": return "会议纪要"
         case "systemInfo": return "系统信息"
+        case "pdfTools": return "PDF 工具"
+        case "ocr": return "截图识字"
+        case "imageConvert": return "图片压缩转换"
+        case "colorPicker": return "屏幕取色"
+        case "qrCode": return "二维码工具"
+        case "rename": return "批量重命名"
         default: return "图片转 PDF"
         }
     }

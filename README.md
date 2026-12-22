@@ -1,12 +1,12 @@
 # 手边
 
-macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包含工具：**OFD 阅读 / 打印**、**图片转 PDF**、**证件照**、**快递查询**、**压缩解压**、**视频下载**、**视频快剪**、**会议纪要**、**MD文档编辑器**、**全球货币换算**、**系统信息**。文件只在本机处理；快递查询仅将单号发送至快递100（部分单号回退极数本源）；货币换算会联网获取实时汇率；视频快剪调用本机 ffmpeg；会议纪要本地用 Whisper 转写，翻译时联网。
+macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包含工具：**OFD 阅读 / 打印**、**图片转 PDF**、**证件照**、**快递查询**、**压缩解压**、**视频下载**、**视频快剪**、**会议纪要**、**MD文档编辑器**、**全球货币换算**、**系统信息**、**PDF 工具**、**截图识字**、**图片压缩转换**、**屏幕取色**、**二维码工具**、**批量重命名**。文件只在本机处理；快递查询仅将单号发送至快递100（部分单号回退极数本源）；货币换算会联网获取实时汇率；视频快剪调用本机 ffmpeg；会议纪要本地用 Whisper 转写，翻译时联网。
 
 ## 下载
 
 - GitHub Release 页面：https://github.com/jonnyman12345/shoubian/releases/latest
-- 国内加速镜像 1（gh-proxy.org）：https://gh-proxy.org/https://github.com/jonnyman12345/shoubian/releases/download/v0.20.1/Shoubian-0.20.1-arm64.dmg
-- 国内加速镜像 2（ghproxy.net）：https://ghproxy.net/https://github.com/jonnyman12345/shoubian/releases/download/v0.20.1/Shoubian-0.20.1-arm64.dmg
+- 国内加速镜像 1（gh-proxy.org）：https://gh-proxy.org/https://github.com/jonnyman12345/shoubian/releases/download/v0.21.0/Shoubian-0.21.0-arm64.dmg
+- 国内加速镜像 2（ghproxy.net）：https://ghproxy.net/https://github.com/jonnyman12345/shoubian/releases/download/v0.21.0/Shoubian-0.21.0-arm64.dmg
 
 > 镜像用法：在 `https://` 后直接拼接原始 GitHub 下载地址；镜像仅加速 Release 文件下载与仓库克隆，GitHub 网页/Issues 仍需要代理。
 
@@ -220,8 +220,64 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 ![系统信息](docs/screenshots/system-info.png)
 ![系统信息 · 英文界面](docs/screenshots/system-info-en.png)
 
+### PDF 工具
+侧栏「PDF 工具」进入，顶部三个页签：
+
+- **编辑页面**：打开 PDF，按页缩略图展示；每页可左移 / 右移 / 旋转 90° / 删除；可勾选多页「导出所选」，或追加其他 PDF 的页面后导出；支持拖入 `.pdf`
+- **转 Word**：按页提取 PDF 文字，生成可编辑 `.docx`（`MarkdownDocx`），保存到 `~/Downloads/手边PDF/`
+- **翻译**：选择 90+ 目标语言，提取 PDF 文字后调用大模型（沿用视频快剪配置，失败回退免费翻译接口）逐页翻译，生成译文 PDF；右侧可查看进度、原文/译文预览
+- CLI 验证：`--pdf-tools-test <pdf> <outdir>` 打开、旋转、导出 Word 与 PDF 并输出 `PDFTOOLS OK`
+
+![PDF 工具](docs/screenshots/pdf-tools.png)
+
+### 截图识字（OCR）
+框选屏幕或图片提取文字，完全本机 Vision 识别，不联网。
+
+- **截屏识字**：调用系统 `screencapture -i` 框选屏幕区域，ESC 取消；也支持选择图片、拖入图片、粘贴剪贴板截图
+- 识别语言：简体中文、繁體中文、English；结果可在文本框直接编辑
+- 一键**复制文字**或**发送到 MD 编辑器**（新建文档并载入文字后跳转）
+- CLI 验证：`--ocr-test <image>`
+
+![截图识字](docs/screenshots/ocr.png)
+
+### 图片压缩转换
+HEIC / PNG / WebP / JPG 批量互转，可调质量与尺寸。
+
+- 支持 HEIC、PNG、WebP、JPG、TIFF、GIF 输入；输出 JPG / PNG / HEIC / WebP
+- 质量滑块（JPG / HEIC / WebP）；最长边 0=原尺寸或 1920 / 1280 / 1024 / 自定义，只缩小不放大，自动应用方向
+- 输出到 `~/Downloads/手边图片转换/`（可改），完成后可在访达中显示
+- 实现：ImageIO 编解码 JPG/PNG/HEIC；WebP 优先 `cwebp`（`/opt/homebrew/bin` 或 `/usr/local/bin`），回退带 libwebp 的 ffmpeg
+- CLI 验证：`--img-convert-test <in> <outdir> <jpeg|png|heic|webp> [maxEdge] [quality]`
+
+![图片压缩转换](docs/screenshots/image-convert.png)
+
+### 屏幕取色
+使用系统 `NSColorSampler` 取色：点击「开始屏幕取色」后鼠标移到屏幕任意位置，单击取色（Esc 取消）。
+
+- 显示颜色大色块、HEX（sRGB 大写）与 RGB（0–255）
+- 一键「复制 HEX」「复制 RGB」；最近 18 个颜色以宫格展示，点击可重新选中
+- 无需截屏权限，不改屏幕内容
+
+![屏幕取色](docs/screenshots/color-picker.png)
+
+### 二维码工具
+- **生成二维码**：输入任意文字或链接，实时生成；纠错级别 L / M / Q / H，尺寸 256 / 512 / 1024 px；支持保存 PNG 到 `~/Downloads/手边二维码/` 与复制二维码图片
+- **识别二维码**：截屏框选、选择图片、粘贴图片、拖入图片；使用 Vision `VNDetectBarcodesRequest` 本机识别；结果可复制，链接可一键打开
+- CLI 验证：`--qr-test <text> <out.png>`、`--qr-scan-test <image>`
+
+![二维码工具](docs/screenshots/qr-code.png)
+
+### 批量重命名
+- 添加文件 / 文件夹（读取其中文件）或拖入文件；按「前缀 + 原名（可查找替换）+ 序号 + 日期」生成新文件名，扩展名不变
+- 可选连接符下划线 / 短横 / 无；序号起始值与 2/3/4 位；日期支持 `yyyyMMdd` / `yyyy-MM-dd` / `yyyyMMdd-HHmm`，来源为文件修改时间或今天
+- 实时预览旧名 → 新名，重名或目标已存在会标红并禁止执行；执行后清空列表
+- 支持**撤销上次重命名**（保留最近 8 批）
+- CLI 验证：`--rename-test <dir>`（预览、执行、撤销）
+
+![批量重命名](docs/screenshots/rename.png)
+
 ### 其他
-- **首页**：2 列工具卡片网格（系统信息、OFD 阅读、图片转 PDF、证件照、快递查询、压缩解压、视频下载、视频快剪、会议纪要、MD文档编辑器、全球货币换算）、最近使用（本地最多 12 条）、即将推出占位、隐私说明
+- **首页**：2 列工具卡片网格（系统信息、PDF 工具、截图识字、图片压缩转换、屏幕取色、二维码工具、批量重命名、OFD 阅读、图片转 PDF、证件照、快递查询、压缩解压、视频下载、视频快剪、会议纪要、MD文档编辑器、全球货币换算）；侧栏工具列表可滚动、最近使用（本地最多 12 条）、即将推出占位、隐私说明
 - 把 `.ofd` / 图片 / 视频 / 文件夹拖进窗口自动切换到对应工具
 - Finder 中双击 `.ofd` 可用手边打开（已注册 UTI `local.shoubian.ofd`）
 - 命令行：`手边.app/Contents/MacOS/Shoubian <文件…>` 或用 `open -a 手边.app xxx.ofd`

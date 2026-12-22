@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 import PDFKit
 
 enum Tool: String, CaseIterable, Identifiable {
-    case home, ofd, images, idphoto, parcel, archive, video, videoCut, markdown, currency, meeting, systemInfo
+    case home, systemInfo, pdfTools, ocr, imageConvert, colorPicker, qrCode, rename, ofd, images, idphoto, parcel, archive, video, videoCut, markdown, currency, meeting
     var id: String { rawValue }
 }
 
@@ -216,6 +216,12 @@ final class AppState: ObservableObject {
     let currency = CurrencyStore()
     let meeting = MeetingStore()
     let systemInfo = SystemInfoStore()
+    let pdfTools = PDFToolsStore()
+    let ocr = OCRStore()
+    let imageConvert = ImageConvertStore()
+    let colorPicker = ColorPickerStore()
+    let qrCode = QRCodeStore()
+    let rename = RenameStore()
     let update = UpdateStore()
 
     var version: String {
@@ -373,6 +379,32 @@ final class AppState: ObservableObject {
         // 录音文件：任意页面拖入 → 会议纪要
         if let audio = urls.first(where: { isAudioURL($0) }) {
             openMeeting(audio)
+            return
+        }
+        // 当前所在的新工具：按上下文路由拖入文件
+        if tool == .pdfTools, let pdf = urls.first(where: { $0.pathExtension.lowercased() == "pdf" }) {
+            pdfTools.open(pdf)
+            return
+        }
+        if tool == .ocr, let img = urls.first(where: { isImageURL($0) }) {
+            ocr.load(img)
+            return
+        }
+        if tool == .imageConvert {
+            imageConvert.add(urls: urls)
+            return
+        }
+        if tool == .qrCode, let img = urls.first(where: { isImageURL($0) }) {
+            qrCode.scan(img)
+            return
+        }
+        if tool == .rename {
+            rename.add(urls: urls)
+            return
+        }
+        if let pdf = urls.first(where: { $0.pathExtension.lowercased() == "pdf" }) {
+            tool = .pdfTools
+            pdfTools.open(pdf)
             return
         }
         let imgs = urls.filter { isImageURL($0) || isDirectory($0) }

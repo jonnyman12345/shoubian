@@ -8,34 +8,44 @@ struct SidebarView: View {
             LinearGradient(colors: [Theme.sidebarTop, Theme.sidebarBottom], startPoint: .top, endPoint: .bottom)
             VStack(alignment: .leading, spacing: 0) {
                 brand
-                sectionLabel("工具")
-                navItem(.home, title: "全部工具", icon: "square.grid.2x2")
-                navItem(.systemInfo, title: "系统信息", icon: "cpu")
-                navItem(.ofd, title: "OFD 阅读", icon: "doc.text")
-                navItem(.images, title: "图片转 PDF", icon: "photo.on.rectangle")
-                navItem(.idphoto, title: "证件照", icon: "person.crop.rectangle")
-                navItem(.parcel, title: "快递查询", icon: "shippingbox")
-                navItem(.archive, title: "压缩解压", icon: "archivebox")
-                navItem(.video, title: "视频下载", icon: "arrow.down.circle")
-                navItem(.videoCut, title: "视频快剪", icon: "scissors")
-                navItem(.meeting, title: "会议纪要", icon: "mic.fill")
-                navItem(.markdown, title: "MD文档编辑器", icon: "doc.richtext")
-                navItem(.currency, title: "货币换算", icon: "dollarsign.circle")
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        sectionLabel("工具")
+                        navItem(.home, title: "全部工具", icon: "square.grid.2x2")
+                        navItem(.systemInfo, title: "系统信息", icon: "cpu")
+                        navItem(.pdfTools, title: "PDF 工具", icon: "doc.on.doc")
+                        navItem(.ocr, title: "截图识字", icon: "viewfinder")
+                        navItem(.imageConvert, title: "图片压缩转换", icon: "photo.stack")
+                        navItem(.colorPicker, title: "屏幕取色", icon: "eyedropper")
+                        navItem(.qrCode, title: "二维码工具", icon: "qrcode")
+                        navItem(.rename, title: "批量重命名", icon: "pencil")
+                        navItem(.ofd, title: "OFD 阅读", icon: "doc.text")
+                        navItem(.images, title: "图片转 PDF", icon: "photo.on.rectangle")
+                        navItem(.idphoto, title: "证件照", icon: "person.crop.rectangle")
+                        navItem(.parcel, title: "快递查询", icon: "shippingbox")
+                        navItem(.archive, title: "压缩解压", icon: "archivebox")
+                        navItem(.video, title: "视频下载", icon: "arrow.down.circle")
+                        navItem(.videoCut, title: "视频快剪", icon: "scissors")
+                        navItem(.meeting, title: "会议纪要", icon: "mic.fill")
+                        navItem(.markdown, title: "MD文档编辑器", icon: "doc.richtext")
+                        navItem(.currency, title: "货币换算", icon: "dollarsign.circle")
 
-                sectionLabel("最近打开")
-                if app.recents.isEmpty {
-                    Text("暂无记录")
-                        .font(.system(size: 11))
-                        .foregroundColor(Color(hex: 0xB0B0B6))
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 4)
-                } else {
-                    ForEach(app.recents.prefix(4)) { r in
-                        recentRow(r)
+                        sectionLabel("最近打开")
+                        if app.recents.isEmpty {
+                            Text("暂无记录")
+                                .font(.system(size: 11))
+                                .foregroundColor(Color(hex: 0xB0B0B6))
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 4)
+                        } else {
+                            ForEach(app.recents.prefix(4)) { r in
+                                recentRow(r)
+                            }
+                        }
+                        Spacer(minLength: 8)
                     }
                 }
-
-                Spacer(minLength: 8)
+                .scrollIndicators(.automatic)
 
                 Rectangle().fill(Color(hex: 0xE4E4E8)).frame(height: 1).padding(.horizontal, 4)
                 Button {
@@ -139,6 +149,13 @@ struct SidebarView: View {
         case "markdown": return Color(hex: 0x3B5BDB)
         case "currency": return Color(hex: 0xC08A00)
         case "meeting": return Color(hex: 0xBE185D)
+        case "systemInfo": return Color(hex: 0x0F766E)
+        case "pdfTools": return Color(hex: 0x4F5BD5)
+        case "ocr": return Color(hex: 0xE07A1F)
+        case "imageConvert": return Color(hex: 0x159957)
+        case "colorPicker": return Color(hex: 0xE11D48)
+        case "qrCode": return Color(hex: 0x334155)
+        case "rename": return Color(hex: 0xB45309)
         default: return Color(hex: 0x34A853)
         }
     }

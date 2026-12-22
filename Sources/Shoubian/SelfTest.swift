@@ -110,6 +110,120 @@ enum SelfTest {
         return ok ? 0 : 1
     }
 
+    static func ocrCLI(path: String) -> Int32 {
+        switch OCRStore.recognizeFile(path) {
+        case .success(let text):
+            print("OCR OK chars=\(text.count) text=\(text.prefix(60).replacingOccurrences(of: "\n", with: " / "))")
+            return text.isEmpty ? 1 : 0
+        case .failure(let e):
+            print("OCR FAIL \(e.localizedDescription)")
+            return 1
+        }
+    }
+
+    @MainActor
+    static func imageConvertCLI(input: String, outDir: String, fmt: String, maxEdge: Int, quality: Double) -> Int32 {
+        guard let format = ImageOutputFormat(rawValue: fmt) else {
+            print("IMGCONV FAIL unknown format \(fmt)")
+            return 1
+        }
+        let dir = URL(fileURLWithPath: outDir, isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let res = ImageConvertStore.convertOne(url: URL(fileURLWithPath: input), format: format, quality: quality, maxEdge: maxEdge, outDir: dir)
+        switch res {
+        case .success(let o):
+            print("IMGCONV OK \(o.url.path) \(o.width)x\(o.height) bytes=\(o.bytes)")
+            return 0
+        case .failure(let e):
+            print("IMGCONV FAIL \(e.message)")
+            return 1
+        }
+    }
+
+    @MainActor
+    static func qrCLI(text: String, out: String) -> Int32 {
+        let store = QRCodeStore()
+        store.text = text
+        store.pixelSize = 512
+        store.generate()
+        guard let img = store.image, let cg = img.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
+            print("QR FAIL generate")
+            return 1
+        }
+        let rep = NSBitmapImageRep(cgImage: cg)
+        guard let data = rep.representation(using: .png, properties: [:]) else {
+            print("QR FAIL png")
+            return 1
+        }
+        do {
+            try data.write(to: URL(fileURLWithPath: out))
+            print("QR OK \(out) \(cg.width)x\(cg.height) bytes=\(data.count)")
+            return 0
+        } catch {
+            print("QR FAIL write \(error)")
+            return 1
+        }
+    }
+
+    static func qrScanCLI(path: String) -> Int32 {
+        switch QRCodeStore.scanFile(path) {
+        case .success(let s):
+            print("QRSCAN OK \(s)")
+            return 0
+        case .failure(let e):
+            print("QRSCAN FAIL \(e.message)")
+            return 1
+        }
+    }
+
+    @MainActor
+    static func pdfToolsCLI(input: String, outDir: String) -> Int32 {
+        let store = PDFToolsStore()
+        store.open(URL(fileURLWithPath: input))
+        guard store.document != nil else {
+            print("PDFTOOLS FAIL open \(store.errorMessage ?? "")")
+            return 1
+        }
+        let before = store.pageCount
+        print("PDFTOOLS open pages=\(before) textChars=\(store.sourceText.count)")
+        store.rotatePage(0)
+        if before >= 2 { store.movePage(0, by: 1) }
+        store.exportWord()
+        let word = store.lastOutput
+        store.exportEdited(selectedOnly: false)
+        let pdf = store.lastOutput
+        let ok = word != nil && pdf != nil && (word?.pathExtension == "docx") && (pdf?.pathExtension == "pdf")
+        print("PDFTOOLS \(ok ? "OK" : "FAIL") word=\(word?.path ?? "nil") pdf=\(pdf?.path ?? "nil")")
+        return ok ? 0 : 1
+    }
+
+    @MainActor
+    static func renameCLI(dir: String) -> Int32 {
+        let store = RenameStore()
+        store.add(urls: [URL(fileURLWithPath: dir, isDirectory: true)])
+        store.prefix = "test"
+        store.separator = "_"
+        store.useSequence = true
+        store.seqStart = 1
+        store.seqDigits = 2
+        store.findText = "a"
+        store.replaceText = "A"
+        let previews = store.items.map { "\($0.oldName)->\($0.newName)" }.joined(separator: ", ")
+        print("RENAME preview \(previews) conflicts=\(store.conflictCount)")
+        guard store.canExecute else {
+            print("RENAME FAIL cannot execute")
+            return 1
+        }
+        store.execute()
+        let renamed = (try? FileManager.default.contentsOfDirectory(atPath: dir)) ?? []
+        print("RENAME after \(renamed.sorted())")
+        store.undoLast()
+        let restored = (try? FileManager.default.contentsOfDirectory(atPath: dir)) ?? []
+        let ok = renamed.contains(where: { $0.hasPrefix("test_") }) && restored.contains(where: { $0.hasPrefix("a") || $0.hasPrefix("file") })
+        print("RENAME \(ok ? "OK" : "FAIL") restored=\(restored.sorted())")
+        return ok ? 0 : 1
+    }
+
     /// CLI: --parcel-query <number> — live tracking lookup for verification.
     @MainActor
     static func parcelQueryCLI(number: String) -> Int32 {

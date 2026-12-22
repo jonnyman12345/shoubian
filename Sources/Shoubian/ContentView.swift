@@ -37,6 +37,18 @@ struct ContentView: View {
                     MeetingView(store: app.meeting)
                 case .systemInfo:
                     SystemInfoView(store: app.systemInfo)
+                case .pdfTools:
+                    PDFToolsView(store: app.pdfTools)
+                case .ocr:
+                    OCRView(store: app.ocr)
+                case .imageConvert:
+                    ImageConvertView(store: app.imageConvert)
+                case .colorPicker:
+                    ColorPickerView(store: app.colorPicker)
+                case .qrCode:
+                    QRCodeView(store: app.qrCode)
+                case .rename:
+                    RenameView(store: app.rename)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)

@@ -1,0 +1,415 @@
+import SwiftUI
+import AppKit
+import PDFKit
+import UniformTypeIdentifiers
+
+struct PDFToolsView: View {
+    @ObservedObject var store: PDFToolsStore
+
+    var body: some View {
+        VStack(spacing: 0) {
+            topbar
+            Rectangle().fill(Theme.hairline).frame(height: 1)
+            HStack(spacing: 0) {
+                leftArea
+                Rectangle().fill(Color(hex: 0xEDEDF0)).frame(width: 1)
+                rightRail
+            }
+        }
+        .background(Color.white)
+    }
+
+    private var topbar: some View {
+        HStack(spacing: 12) {
+            Text("PDF 工具").font(.system(size: 19, weight: .semibold))
+            Picker("", selection: $store.tab) {
+                ForEach(PDFToolsStore.Tab.allCases) { tab in
+                    Text(LocalizedStringKey(tab.title)).tag(tab)
+                }
+            }
+            .labelsHidden()
+            .pickerStyle(.segmented)
+            .frame(width: 260)
+            Text(store.fileURL?.lastPathComponent ?? "编辑页面 · 转 Word · 多语言翻译")
+                .font(.system(size: 12))
+                .foregroundColor(Theme.sub)
+                .lineLimit(1)
+            Spacer()
+            ChipView(icon: store.tab == .translate ? "network" : "lock.fill",
+                     text: store.tab == .translate ? "翻译需联网" : "全部本机处理")
+        }
+        .padding(.horizontal, 26)
+        .frame(height: 58)
+    }
+
+    // MARK: left
+
+    @ViewBuilder
+    private var leftArea: some View {
+        if store.document == nil || store.fileURL == nil {
+            emptyState
+        } else {
+            switch store.tab {
+            case .edit: editArea
+            case .word: wordArea
+            case .translate: translateArea
+            }
+        }
+    }
+
+    private var emptyState: some View {
+        VStack(spacing: 0) {
+            Spacer()
+            VStack(spacing: 14) {
+                Image(systemName: "doc.richtext")
+                    .font(.system(size: 34, weight: .regular))
+                    .foregroundColor(Color(hex: 0x4F5BD5))
+                    .frame(width: 72, height: 72)
+                    .background(Color(hex: 0xEEF0FF), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                Text("打开一个 PDF 开始").font(.system(size: 16, weight: .semibold))
+                Text("支持页面编辑（移动 / 旋转 / 删除 / 追加）、PDF 转 Word、多语言翻译并生成译文 PDF。")
+                    .font(.system(size: 12))
+                    .foregroundColor(Theme.sub)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: 430)
+                HStack(spacing: 10) {
+                    Button("打开 PDF…") { chooseOpen() }.buttonStyle(PrimaryButtonStyle())
+                    Text("也可以把 PDF 拖进窗口").font(.system(size: 11.5)).foregroundColor(Theme.faint)
+                }
+            }
+            .padding(34)
+            .background(Color.white, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Color(hex: 0xD6D6DD), style: StrokeStyle(lineWidth: 1.4, dash: [7, 5])))
+            .padding(.horizontal, 50)
+            Spacer()
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var editArea: some View {
+        let _ = store.revision
+        return VStack(spacing: 0) {
+            HStack(spacing: 10) {
+                Text(store.fileURL?.lastPathComponent ?? "")
+                    .font(.system(size: 12.5, weight: .medium))
+                    .lineLimit(1)
+                Text(LF("%@ 页", String(store.pageCount)))
+                    .font(.system(size: 11))
+                    .foregroundColor(Theme.faint)
+                if store.selectedPages.isEmpty == false {
+                    Text(LF("已选 %@ 页", String(store.selectedPages.count)))
+                        .font(.system(size: 11))
+                        .foregroundColor(Theme.accent)
+                }
+                Spacer()
+                Button("添加 PDF…") { chooseInsert() }
+                    .buttonStyle(GhostButtonStyle(height: 28, fontSize: 11.5))
+                Button("导出所选") { store.exportEdited(selectedOnly: true) }
+                    .buttonStyle(GhostButtonStyle(height: 28, fontSize: 11.5))
+                    .disabled(store.selectedPages.isEmpty)
+                Button("导出 PDF") { store.exportEdited(selectedOnly: false) }
+                    .buttonStyle(PrimaryButtonStyle(height: 28, horizontal: 10, fontSize: 11.5))
+            }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 10)
+            Rectangle().fill(Theme.hairline).frame(height: 1)
+            ScrollView {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 185), spacing: 14)], spacing: 14) {
+                    ForEach(0..<store.pageCount, id: \.self) { idx in
+                        pageCard(idx)
+                    }
+                }
+                .padding(18)
+            }
+            .id(store.revision)
+        }
+    }
+
+    private func pageCard(_ idx: Int) -> some View {
+        let selected = store.selectedPages.contains(idx)
+        let page = store.document?.page(at: idx)
+        return VStack(spacing: 8) {
+            ZStack(alignment: .topLeading) {
+                if let page, let thumb = page.thumbnail(of: NSSize(width: 260, height: 340), for: .mediaBox) as NSImage? {
+                    Image(nsImage: thumb)
+                        .resizable()
+                        .aspectRatio(contentMode: .fit)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 180)
+                        .background(Color(hex: 0xF7F7F9))
+                        .clipped()
+                } else {
+                    RoundedRectangle(cornerRadius: 8).fill(Color(hex: 0xF2F2F5)).frame(height: 180)
+                }
+                Button {
+                    store.toggleSelect(idx)
+                } label: {
+                    Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                        .font(.system(size: 18, weight: .medium))
+                        .foregroundColor(selected ? Theme.accent : Color.white)
+                        .background(Circle().fill(selected ? Color.white : Color.black.opacity(0.28)).frame(width: 15, height: 15))
+                        .padding(7)
+                }
+                .buttonStyle(.plain)
+            }
+            .frame(height: 180)
+            .frame(maxWidth: .infinity)
+            .background(Color.white)
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(selected ? Theme.accent : Color(hex: 0xE5E5EA), lineWidth: selected ? 2 : 1))
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            HStack(spacing: 2) {
+                Text(LF("第 %@ 页", String(idx + 1)))
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundColor(Color(hex: 0x4A4A50))
+                Spacer(minLength: 0)
+                IconButton(systemName: "arrow.left", size: 11.5, tint: idx == 0 ? Color(hex: 0xC8C8CE) : Color(hex: 0x6B6B72), help: L("左移")) {
+                    store.movePage(idx, by: -1)
+                }
+                IconButton(systemName: "arrow.right", size: 11.5, tint: idx == store.pageCount - 1 ? Color(hex: 0xC8C8CE) : Color(hex: 0x6B6B72), help: L("右移")) {
+                    store.movePage(idx, by: 1)
+                }
+                IconButton(systemName: "rotate.right", size: 11.5, help: L("旋转 90°")) {
+                    store.rotatePage(idx)
+                }
+                IconButton(systemName: "trash", size: 11.5, tint: store.pageCount > 1 ? Color(hex: 0xD9534F) : Color(hex: 0xC8C8CE), help: L("删除页")) {
+                    store.deletePage(idx)
+                }
+                .disabled(store.pageCount <= 1)
+            }
+        }
+    }
+
+    private var wordArea: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                HStack(spacing: 12) {
+                    Image(systemName: "doc.text.fill")
+                        .font(.system(size: 19))
+                        .foregroundColor(.white)
+                        .frame(width: 42, height: 42)
+                        .background(LinearGradient(colors: [Color(hex: 0x6C8CFF), Color(hex: 0x3B5BDB)], startPoint: .topLeading, endPoint: .bottomTrailing),
+                                    in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("PDF 转 Word").font(.system(size: 15, weight: .semibold))
+                        Text("按页提取 PDF 中的文字，生成可编辑的 .docx 文档。")
+                            .font(.system(size: 12)).foregroundColor(Theme.sub)
+                    }
+                }
+                VStack(alignment: .leading, spacing: 10) {
+                    infoLine("文件", store.fileURL?.lastPathComponent ?? "—")
+                    infoLine("页数", LF("%@ 页", String(store.pageCount)))
+                    infoLine("可提取文字", LF("%@ 字", String(store.sourceText.filter { !$0.isWhitespace }.count)))
+                    infoLine("输出位置", PDFToolsStore.outputDirectory.path)
+                }
+                .padding(16)
+                .background(Color(hex: 0xFAFAFB), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Color(hex: 0xE8E8EC), lineWidth: 1))
+                Button("转换为 Word") { store.exportWord() }
+                    .buttonStyle(PrimaryButtonStyle())
+                    .disabled(store.sourceText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                if store.sourceText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    Text("这个 PDF 没有可提取的文字（可能是扫描件），需要先做 OCR。")
+                        .font(.system(size: 11.5))
+                        .foregroundColor(Color(hex: 0xC27C0A))
+                }
+                if let out = store.lastOutput, store.lastOutputLabel == L("Word 文档") {
+                    resultCard(out, label: L("Word 文档"))
+                }
+                Text("提示：PDF 转 Word 以文字内容为主，复杂排版、表格和图片不会完整保留；可编辑的内容会按页分段写入文档。")
+                    .font(.system(size: 11))
+                    .foregroundColor(Theme.faint)
+                    .lineSpacing(2)
+            }
+            .padding(24)
+            .frame(maxWidth: 760, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private var translateArea: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 10) {
+                Text(store.fileURL?.lastPathComponent ?? "")
+                    .font(.system(size: 12.5, weight: .medium))
+                    .lineLimit(1)
+                Text(LF("%@ 页 · %@ 字", String(store.pageCount), String(store.sourceText.filter { !$0.isWhitespace }.count)))
+                    .font(.system(size: 11))
+                    .foregroundColor(Theme.faint)
+                Spacer()
+                if store.isWorking {
+                    ProgressView(value: store.progress, total: 1).frame(width: 120)
+                }
+                Button("翻译并生成 PDF") { store.startTranslate() }
+                    .buttonStyle(PrimaryButtonStyle(height: 28, horizontal: 11, fontSize: 11.5))
+                    .disabled(store.isWorking || store.sourceText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 10)
+            Rectangle().fill(Theme.hairline).frame(height: 1)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    if !store.translatedText.isEmpty {
+                        Text("译文预览").font(.system(size: 12.5, weight: .semibold))
+                        Text(store.translatedText)
+                            .font(.system(size: 12.5))
+                            .foregroundColor(Color(hex: 0x2C2C2E))
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(14)
+                            .background(Color(hex: 0xFAFAFB), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Color(hex: 0xE8E8EC), lineWidth: 1))
+                    } else {
+                        Text("原文预览").font(.system(size: 12.5, weight: .semibold))
+                        Text(store.sourceText.isEmpty ? L("没有可提取的文字") : store.sourceText)
+                            .font(.system(size: 12))
+                            .foregroundColor(Color(hex: 0x4A4A50))
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(14)
+                            .background(Color(hex: 0xFAFAFB), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Color(hex: 0xE8E8EC), lineWidth: 1))
+                    }
+                    if let out = store.lastOutput, store.lastOutputLabel == L("译文 PDF") {
+                        resultCard(out, label: L("译文 PDF"))
+                    }
+                }
+                .padding(20)
+            }
+        }
+    }
+
+    private func infoLine(_ k: String, _ v: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Text(LocalizedStringKey(k)).font(.system(size: 11.5)).foregroundColor(Color(hex: 0x8A8A90)).frame(width: 74, alignment: .leading)
+            Text(v).font(.system(size: 12)).foregroundColor(Color(hex: 0x2C2C2E)).textSelection(.enabled).lineLimit(2)
+            Spacer(minLength: 0)
+        }
+    }
+
+    private func resultCard(_ url: URL, label: String) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: "checkmark.circle.fill").foregroundColor(Color(hex: 0x1B9E5A))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(LF("%@ 已生成", label)).font(.system(size: 12, weight: .medium))
+                Text(url.path).font(.system(size: 10.5)).foregroundColor(Theme.faint).lineLimit(1).truncationMode(.middle)
+            }
+            Spacer()
+            Button("在访达中显示") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
+                .buttonStyle(GhostButtonStyle(height: 26, fontSize: 11))
+        }
+        .padding(12)
+        .background(Color(hex: 0xF0FBF4), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(Color(hex: 0xC9EBD5), lineWidth: 1))
+    }
+
+    // MARK: right rail
+
+    private var rightRail: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                Button("打开 PDF…") { chooseOpen() }
+                    .buttonStyle(PrimaryButtonStyle())
+                    .frame(maxWidth: .infinity)
+                if store.fileURL != nil {
+                    Button("关闭当前文件") { store.reset() }
+                        .buttonStyle(GhostButtonStyle())
+                        .frame(maxWidth: .infinity)
+                }
+                if let msg = store.errorMessage {
+                    Text(msg)
+                        .font(.system(size: 11.5))
+                        .foregroundColor(Color(hex: 0xC0392B))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if !store.statusText.isEmpty {
+                    Text(store.statusText)
+                        .font(.system(size: 11.5))
+                        .foregroundColor(Color(hex: 0x55555A))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Rectangle().fill(Color(hex: 0xEBEBEF)).frame(height: 1)
+
+                switch store.tab {
+                case .edit:
+                    railSection("页面编辑", [
+                        "勾选多个页面后可「导出所选」，导出为新 PDF。",
+                        "每页支持左移、右移、旋转 90°、删除；「添加 PDF…」可把其他 PDF 的页面追加到末尾。",
+                        "所有操作只在本机处理，不会上传文件。"
+                    ])
+                    railSection("输出位置", ["~/Downloads/手边PDF/"])
+                case .word:
+                    railSection("转换说明", [
+                        "按页提取 PDF 文字，生成可编辑的 Word（.docx）。",
+                        "复杂表格、图片和精确排版不会保留。",
+                        "扫描版 PDF 没有文字层，需要先进行 OCR 识别。"
+                    ])
+                    railSection("输出位置", ["~/Downloads/手边PDF/"])
+                case .translate:
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("目标语言").font(.system(size: 12, weight: .semibold)).foregroundColor(Color(hex: 0x55555A))
+                        Picker("", selection: $store.targetID) {
+                            ForEach(MeetingTarget.all.filter { !$0.isNone }) { t in
+                                Text(t.displayName).tag(t.id)
+                            }
+                        }
+                        .labelsHidden()
+                        .frame(maxWidth: .infinity)
+                        if store.isWorking {
+                            ProgressView(value: store.progress, total: 1).frame(maxWidth: .infinity)
+                            Text(LF("正在翻译 %@", "\(Int(store.progress * 100))%"))
+                                .font(.system(size: 11)).foregroundColor(Theme.sub)
+                        }
+                    }
+                    railSection("翻译说明", [
+                        "优先使用视频快剪中配置的大模型接口，失败时回退免费翻译接口。",
+                        "翻译需要联网；PDF 本身不会上传，只发送提取出的文字。",
+                        "翻译完成后生成对应语言的 PDF，并保存到 ~/Downloads/手边PDF/。"
+                    ])
+                }
+            }
+            .padding(.horizontal, 18)
+            .padding(.top, 18)
+            .padding(.bottom, 24)
+        }
+        .frame(width: 278)
+        .background(Color(hex: 0xFAFAFB))
+    }
+
+    private func railSection(_ title: String, _ lines: [String]) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(LocalizedStringKey(title))
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundColor(Color(hex: 0x55555A))
+            ForEach(lines, id: \.self) { line in
+                HStack(alignment: .top, spacing: 6) {
+                    Circle().fill(Color(hex: 0xB3B3BA)).frame(width: 3.5, height: 3.5).padding(.top, 5)
+                    Text(LocalizedStringKey(line))
+                        .font(.system(size: 11))
+                        .foregroundColor(Color(hex: 0x7C7C84))
+                        .lineSpacing(2.5)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+    }
+
+    // MARK: panels
+
+    private func chooseOpen() {
+        let p = NSOpenPanel()
+        p.allowedContentTypes = [.pdf]
+        p.allowsOtherFileTypes = false
+        p.allowsMultipleSelection = false
+        p.title = L("选择 PDF 文件")
+        if p.runModal() == .OK, let u = p.url { store.open(u) }
+    }
+
+    private func chooseInsert() {
+        let p = NSOpenPanel()
+        p.allowedContentTypes = [.pdf]
+        p.allowsOtherFileTypes = false
+        p.allowsMultipleSelection = false
+        p.title = L("选择要追加的 PDF")
+        if p.runModal() == .OK, let u = p.url { store.insertPDF(u) }
+    }
+}
