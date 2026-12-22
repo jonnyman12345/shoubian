@@ -2,6 +2,7 @@ import Foundation
 import SwiftUI
 import AppKit
 import PDFKit
+import CoreText
 
 @MainActor
 final class PDFToolsStore: ObservableObject {
@@ -204,17 +205,31 @@ final class PDFToolsStore: ObservableObject {
         }
     }
 
+    private struct PDFTextLine {
+        let pageIndex: Int
+        let text: String
+        let bounds: CGRect
+    }
+
     func startTranslate() {
-        guard let doc = document, !isWorking else { return }
+        guard let doc = document, let fileURL, !isWorking else { return }
         let target = target
         guard !target.isNone else { return }
-        var pageTexts: [(Int, String)] = []
+        var lines: [PDFTextLine] = []
         for i in 0..<doc.pageCount {
-            let t = (doc.page(at: i)?.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            if !t.isEmpty { pageTexts.append((i, t)) }
+            guard let page = doc.page(at: i) else { continue }
+            let box = page.bounds(for: .mediaBox)
+            guard let sel = page.selection(for: box) else { continue }
+            for line in sel.selectionsByLine() {
+                let text = (line.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                let rect = line.bounds(for: page)
+                if !text.isEmpty && rect.width > 1 && rect.height > 1 {
+                    lines.append(PDFTextLine(pageIndex: i, text: text, bounds: rect))
+                }
+            }
         }
-        guard !pageTexts.isEmpty else {
-            errorMessage = L("这个 PDF 没有可翻译的文字（可能是扫描件）")
+        guard !lines.isEmpty else {
+            errorMessage = L("这个 PDF 没有可翻译的文字（可能是扫描件）；请先用截图识字做 OCR")
             return
         }
         isWorking = true
@@ -222,40 +237,137 @@ final class PDFToolsStore: ObservableObject {
         errorMessage = nil
         lastOutput = nil
         translatedText = ""
-        statusText = LF("正在翻译为 %@…", target.displayName)
+        statusText = LF("正在翻译为 %@…（保持原版式）", target.displayName)
+
         Task { @MainActor in
-            let llm = Self.defaultLLMConfig()
-            var out = "# \(fileName) · \(target.displayName)\n\n"
-            for (idx, item) in pageTexts.enumerated() {
-                let res = await MeetingEngine.translate(text: item.1, target: target, llm: llm)
-                switch res {
-                case .success(let text):
-                    out += "## \(LF("第 %@ 页", String(item.0 + 1)))\n\n\(text)\n\n"
-                case .failure(let err):
-                    self.errorMessage = LF("翻译失败：%@", err.message)
-                    self.isWorking = false
-                    self.statusText = L("翻译失败")
-                    return
-                }
-                self.progress = Double(idx + 1) / Double(pageTexts.count)
-                self.translatedText = out
+            let sourceTexts = lines.map { $0.text }
+            let result = await VideoCutEngine.translateLines(sourceTexts, target: target.code, job: nil)
+            let translated: [String]
+            switch result {
+            case .success(let arr) where arr.count == sourceTexts.count:
+                translated = arr
+            case .success:
+                self.errorMessage = L("翻译结果和原文字数对不上，已保留原文")
+                self.isWorking = false
+                self.statusText = L("翻译失败")
+                return
+            case .failure(let err):
+                self.errorMessage = LF("翻译失败：%@", err.message)
+                self.isWorking = false
+                self.statusText = L("翻译失败")
+                return
             }
-            if let data = MarkdownPDFRenderer.render(markdown: out, title: "\(fileName) · \(target.displayName)") {
-                let url = Self.uniqueURL(Self.outputDirectory, "\(fileName)_\(target.code).pdf")
-                do {
-                    try data.write(to: url, options: .atomic)
-                    self.lastOutput = url
-                    self.lastOutputLabel = L("译文 PDF")
-                } catch {
-                    self.errorMessage = LF("保存译文 PDF 失败：%@", error.localizedDescription)
-                }
-            } else {
-                self.errorMessage = L("生成译文 PDF 失败")
+
+            var preview = ""
+            let outURL = Self.uniqueURL(Self.outputDirectory, "\(self.fileName)_\(target.code).pdf")
+            self.progress = 0.9
+            var renderError: String?
+            let ok = Self.renderLayoutPDF(source: fileURL, output: outURL, lines: lines, translated: translated, preview: &preview, error: &renderError)
+            self.translatedText = preview.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard ok else {
+                self.errorMessage = renderError ?? L("生成译文 PDF 失败")
+                self.isWorking = false
+                self.statusText = L("翻译失败")
+                return
             }
+            self.lastOutput = outURL
+            self.lastOutputLabel = L("译文 PDF")
             self.progress = 1
             self.isWorking = false
-            self.statusText = LF("翻译完成 · %@ → %@", String(pageTexts.count), target.displayName)
+            self.statusText = LF("翻译完成 · %@ 行 → %@ · 版式保持不变", String(lines.count), target.displayName)
         }
+    }
+
+    private static func renderLayoutPDF(source: URL, output: URL, lines: [PDFTextLine], translated: [String],
+                                        preview: inout String, error: inout String?) -> Bool {
+        guard let srcDoc = PDFDocument(url: source) else {
+            error = L("读取 PDF 失败")
+            return false
+        }
+        var firstBox = srcDoc.page(at: 0)?.bounds(for: .mediaBox) ?? CGRect(x: 0, y: 0, width: 595, height: 842)
+        guard let consumer = CGDataConsumer(url: output as CFURL),
+              let ctx = CGContext(consumer: consumer, mediaBox: &firstBox, nil) else {
+            error = L("无法创建输出 PDF")
+            return false
+        }
+        var grouped: [Int: [(PDFTextLine, String)]] = [:]
+        for (idx, line) in lines.enumerated() {
+            let t = idx < translated.count ? translated[idx] : line.text
+            grouped[line.pageIndex, default: []].append((line, t))
+        }
+        let name = source.deletingPathExtension().lastPathComponent
+        var previewOut = ""
+        for i in 0..<srcDoc.pageCount {
+            guard let page = srcDoc.page(at: i) else { continue }
+            var box = page.bounds(for: .mediaBox)
+            let boxData = NSData(bytes: &box, length: MemoryLayout<CGRect>.size)
+            ctx.beginPDFPage([kCGPDFContextMediaBox as String: boxData] as CFDictionary)
+            // 先铺白底，避免透明页面在部分渲染器下显示为黑色
+            ctx.setFillColor(CGColor(gray: 1, alpha: 1))
+            ctx.fill(CGRect(x: 0, y: 0, width: box.width, height: box.height))
+            ctx.saveGState()
+            if let pageRef = page.pageRef {
+                let transform = pageRef.getDrawingTransform(.mediaBox, rect: box, rotate: 0, preserveAspectRatio: true)
+                ctx.concatenate(transform)
+                ctx.drawPDFPage(pageRef)
+            }
+            ctx.restoreGState()
+
+            let pairs = grouped[i] ?? []
+            if !pairs.isEmpty {
+                ctx.saveGState()
+                ctx.textMatrix = .identity
+                var pageTexts: [String] = []
+                for (line, text) in pairs {
+                    let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if trimmed.isEmpty { continue }
+                    let rect = line.bounds
+                    let cover = rect.insetBy(dx: -0.8, dy: -0.4)
+                    ctx.setFillColor(CGColor(gray: 1, alpha: 1))
+                    ctx.fill(cover)
+                    drawFittedLine(trimmed, in: rect, ctx: ctx)
+                    pageTexts.append(trimmed)
+                }
+                ctx.restoreGState()
+                if !pageTexts.isEmpty {
+                    previewOut += "\n\n## " + LF("第 %@ 页", String(i + 1)) + "\n\n" + pageTexts.joined(separator: "\n")
+                }
+            }
+            ctx.endPDFPage()
+        }
+        ctx.closePDF()
+        preview = "\n\n# " + name + " · " + L("译文") + previewOut
+        return FileManager.default.fileExists(atPath: output.path)
+    }
+
+    private static func drawFittedLine(_ text: String, in rect: CGRect, ctx: CGContext) {
+        var size = min(max(rect.height * 0.74, 4.5), 30)
+        let maxWidth = max(rect.width * 0.94, 4)
+        let maxHeight = max(rect.height * 1.08, 4)
+        var chosenLine: CTLine?
+        var chosenFont: CTFont?
+        while size >= 4.2 {
+            guard let font = CTFontCreateUIFontForLanguage(.system, size, nil) else { break }
+            let attrs: [NSAttributedString.Key: Any] = [
+                NSAttributedString.Key(kCTFontAttributeName as String): font,
+                NSAttributedString.Key(kCTForegroundColorAttributeName as String): CGColor(gray: 0, alpha: 1)
+            ]
+            let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: attrs))
+            var ascent: CGFloat = 0, descent: CGFloat = 0, leading: CGFloat = 0
+            let width = CGFloat(CTLineGetTypographicBounds(line, &ascent, &descent, &leading))
+            if width <= maxWidth && (ascent + descent) <= maxHeight {
+                chosenLine = line
+                chosenFont = font
+                break
+            }
+            size -= 0.35
+        }
+        guard let line = chosenLine, let font = chosenFont else { return }
+        let ascent = CTFontGetAscent(font)
+        let descent = CTFontGetDescent(font)
+        let y = rect.minY + (rect.height - (ascent + descent)) / 2 + descent
+        ctx.textPosition = CGPoint(x: rect.minX + 0.5, y: y)
+        CTLineDraw(line, ctx)
     }
 
     func revealOutput() {

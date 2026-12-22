@@ -70,6 +70,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let i = args.firstIndex(of: "--qr-scan-test"), i + 1 < args.count {
             exit(SelfTest.qrScanCLI(path: args[i + 1]))
         }
+        if let i = args.firstIndex(of: "--pdf-translate-test"), i + 2 < args.count {
+            exit(MainActor.assumeIsolated { SelfTest.pdfTranslateCLI(input: args[i + 1], target: args[i + 2]) })
+        }
         if let i = args.firstIndex(of: "--pdf-tools-test"), i + 2 < args.count {
             exit(MainActor.assumeIsolated { SelfTest.pdfToolsCLI(input: args[i + 1], outDir: args[i + 2]) })
         }

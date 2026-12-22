@@ -177,6 +177,32 @@ enum SelfTest {
     }
 
     @MainActor
+    static func pdfTranslateCLI(input: String, target: String) -> Int32 {
+        let store = PDFToolsStore()
+        store.open(URL(fileURLWithPath: input))
+        guard store.document != nil else {
+            print("PDFTRANSLATE FAIL open \(store.errorMessage ?? "")")
+            return 1
+        }
+        store.targetID = target
+        store.startTranslate()
+        let deadline = Date().addingTimeInterval(120)
+        while Date() < deadline && store.isWorking {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        }
+        if store.isWorking {
+            print("PDFTRANSLATE FAIL timeout")
+            return 1
+        }
+        guard let out = store.lastOutput, let doc = PDFDocument(url: out) else {
+            print("PDFTRANSLATE FAIL \(store.errorMessage ?? "no output")")
+            return 1
+        }
+                print("PDFTRANSLATE OK pages=\(doc.pageCount) path=\(out.path) preview=\(store.translatedText.prefix(60).replacingOccurrences(of: "\n", with: " / "))")
+        return store.translatedText.isEmpty ? 1 : 0
+    }
+
+    @MainActor
     static func pdfToolsCLI(input: String, outDir: String) -> Int32 {
         let store = PDFToolsStore()
         store.open(URL(fileURLWithPath: input))

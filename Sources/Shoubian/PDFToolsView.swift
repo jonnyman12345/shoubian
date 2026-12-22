@@ -30,7 +30,7 @@ struct PDFToolsView: View {
             .labelsHidden()
             .pickerStyle(.segmented)
             .frame(width: 260)
-            Text(store.fileURL?.lastPathComponent ?? "编辑页面 · 转 Word · 多语言翻译")
+            Text(store.fileURL?.lastPathComponent ?? "编辑页面 · 转 Word · 保持版式翻译")
                 .font(.system(size: 12))
                 .foregroundColor(Theme.sub)
                 .lineLimit(1)
@@ -67,7 +67,7 @@ struct PDFToolsView: View {
                     .frame(width: 72, height: 72)
                     .background(Color(hex: 0xEEF0FF), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                 Text("打开一个 PDF 开始").font(.system(size: 16, weight: .semibold))
-                Text("支持页面编辑（移动 / 旋转 / 删除 / 追加）、PDF 转 Word、多语言翻译并生成译文 PDF。")
+                Text("支持页面编辑（移动 / 旋转 / 删除 / 追加）、PDF 转 Word、多语言翻译并保持原版式生成译文 PDF。")
                     .font(.system(size: 12))
                     .foregroundColor(Theme.sub)
                     .multilineTextAlignment(.center)
@@ -239,7 +239,7 @@ struct PDFToolsView: View {
                 if store.isWorking {
                     ProgressView(value: store.progress, total: 1).frame(width: 120)
                 }
-                Button("翻译并生成 PDF") { store.startTranslate() }
+                Button("翻译并保持版式生成 PDF") { store.startTranslate() }
                     .buttonStyle(PrimaryButtonStyle(height: 28, horizontal: 11, fontSize: 11.5))
                     .disabled(store.isWorking || store.sourceText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
@@ -361,9 +361,9 @@ struct PDFToolsView: View {
                         }
                     }
                     railSection("翻译说明", [
-                        "优先使用视频快剪中配置的大模型接口，失败时回退免费翻译接口。",
+                        "保持原 PDF 的页面尺寸、位置、图片和线条不变，只在原文字位置覆盖译文。",
                         "翻译需要联网；PDF 本身不会上传，只发送提取出的文字。",
-                        "翻译完成后生成对应语言的 PDF，并保存到 ~/Downloads/手边PDF/。"
+                        "译文会自动缩小字号以适配原行宽；结果保存到 ~/Downloads/手边PDF/。"
                     ])
                 }
             }
