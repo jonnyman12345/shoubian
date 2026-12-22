@@ -23,6 +23,13 @@ final class OCRStore: ObservableObject {
 
     func captureScreen() {
         guard !isWorking else { return }
+        // 没有屏幕录制权限时，screencapture 可能只写出空白/桌面壁纸，导致 OCR 识别不到文字。
+        if !CGPreflightScreenCaptureAccess() {
+            _ = CGRequestScreenCaptureAccess()
+            errorMessage = L("无法截屏：手边还没有「屏幕录制」权限。请到 系统设置 → 隐私与安全性 → 屏幕录制 勾选「手边」，然后完全退出并重新打开手边。临时替代：用系统截图（⌘⇧4）后点「粘贴图片」。")
+            statusText = L("缺少屏幕录制权限")
+            return
+        }
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("shoubian-ocr-\(UUID().uuidString).png")
         isWorking = true
         errorMessage = nil
@@ -101,17 +108,27 @@ final class OCRStore: ObservableObject {
               let cg = img.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
             return .failure(NSError(domain: "ShoubianOCR", code: 1, userInfo: [NSLocalizedDescriptionKey: L("无法读取图片")]))
         }
-        let request = VNRecognizeTextRequest()
-        request.recognitionLevel = .accurate
-        request.usesLanguageCorrection = true
-        request.recognitionLanguages = ["zh-Hans", "zh-Hant", "en-US"]
-        let handler = VNImageRequestHandler(cgImage: cg, options: [:])
-        do {
-            try handler.perform([request])
-        } catch {
-            return .failure(error)
+        func runOCR(level: VNRequestTextRecognitionLevel, correction: Bool) -> (observations: [VNRecognizedTextObservation], error: Error?) {
+            let request = VNRecognizeTextRequest()
+            request.recognitionLevel = level
+            request.usesLanguageCorrection = correction
+            request.recognitionLanguages = ["zh-Hans", "zh-Hant", "en-US"]
+            let handler = VNImageRequestHandler(cgImage: cg, options: [:])
+            do {
+                try handler.perform([request])
+                return (request.results ?? [], nil)
+            } catch {
+                return ([], error)
+            }
         }
-        let obs = (request.results ?? []).sorted { a, b in
+        var run = runOCR(level: .accurate, correction: true)
+        if let err = run.error { return .failure(err) }
+        if run.observations.isEmpty {
+            // 少量艺术字 / 小字 / 特殊背景时 accurate 模式可能没结果，换 fast 模式再试一次
+            run = runOCR(level: .fast, correction: false)
+            if let err = run.error { return .failure(err) }
+        }
+        let obs = run.observations.sorted { a, b in
             let ay = a.boundingBox.midY, by = b.boundingBox.midY
             if abs(ay - by) > 0.015 { return ay > by }
             return a.boundingBox.minX < b.boundingBox.minX
@@ -121,6 +138,9 @@ final class OCRStore: ObservableObject {
             guard let cand = o.topCandidates(1).first else { continue }
             let s = cand.string.trimmingCharacters(in: .whitespacesAndNewlines)
             if !s.isEmpty { lines.append(s) }
+        }
+        if ProcessInfo.processInfo.environment["SHOUBIAN_DEBUG_OCR"] == "1" {
+            FileHandle.standardError.write("OCR debug: \(cg.width)x\(cg.height) observations=\(obs.count) lines=\(lines.count)\n".data(using: .utf8)!)
         }
         return .success(lines.joined(separator: "\n"))
     }

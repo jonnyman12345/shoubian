@@ -119,6 +119,12 @@ final class QRCodeStore: ObservableObject {
 
     func captureScreen() {
         guard !isScanning else { return }
+        if !CGPreflightScreenCaptureAccess() {
+            _ = CGRequestScreenCaptureAccess()
+            scanError = L("无法截屏：手边还没有「屏幕录制」权限。请到 系统设置 → 隐私与安全性 → 屏幕录制 勾选「手边」，然后完全退出并重新打开手边。临时替代：用系统截图（⌘⇧4）后点「粘贴图片」。")
+            scanStatus = L("缺少屏幕录制权限")
+            return
+        }
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("shoubian-qr-\(UUID().uuidString).png")
         isScanning = true
         scanError = nil

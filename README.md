@@ -5,8 +5,8 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 ## 下载
 
 - GitHub Release 页面：https://github.com/jonnyman12345/shoubian/releases/latest
-- 国内加速镜像 1（gh-proxy.org）：https://gh-proxy.org/https://github.com/jonnyman12345/shoubian/releases/download/v0.21.1/Shoubian-0.21.1-arm64.dmg
-- 国内加速镜像 2（ghproxy.net）：https://ghproxy.net/https://github.com/jonnyman12345/shoubian/releases/download/v0.21.1/Shoubian-0.21.1-arm64.dmg
+- 国内加速镜像 1（gh-proxy.org）：https://gh-proxy.org/https://github.com/jonnyman12345/shoubian/releases/download/v0.21.2/Shoubian-0.21.2-arm64.dmg
+- 国内加速镜像 2（ghproxy.net）：https://ghproxy.net/https://github.com/jonnyman12345/shoubian/releases/download/v0.21.2/Shoubian-0.21.2-arm64.dmg
 
 > 镜像用法：在 `https://` 后直接拼接原始 GitHub 下载地址；镜像仅加速 Release 文件下载与仓库克隆，GitHub 网页/Issues 仍需要代理。
 
@@ -236,6 +236,8 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 - **截屏识字**：调用系统 `screencapture -i` 框选屏幕区域，ESC 取消；也支持选择图片、拖入图片、粘贴剪贴板截图
 - 识别语言：简体中文、繁體中文、English；结果可在文本框直接编辑
 - 一键**复制文字**或**发送到 MD 编辑器**（新建文档并载入文字后跳转）
+- 截屏前会检测「屏幕录制」权限（`CGPreflightScreenCaptureAccess`）；未授权时提示到 系统设置 → 隐私与安全性 → 屏幕录制 勾选「手边」并重启，同时提供「打开设置」按钮；也可用系统截图后「粘贴图片」
+- OCR 先用 accurate + 语言纠正，若 0 结果自动用 fast 模式重试一次；`SHOUBIAN_DEBUG_OCR=1` 可打印图片尺寸与识别条数
 - CLI 验证：`--ocr-test <image>`
 
 ![截图识字](docs/screenshots/ocr.png)

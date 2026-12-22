@@ -58,6 +58,32 @@ struct OCRView: View {
             .padding(.vertical, 12)
             Rectangle().fill(Theme.hairline).frame(height: 1)
 
+            if let err = store.errorMessage {
+                HStack(alignment: .top, spacing: 8) {
+                    Image(systemName: "exclamationmark.triangle.fill").foregroundColor(Color(hex: 0xC0392B))
+                    Text(err)
+                        .font(.system(size: 11.5))
+                        .foregroundColor(Color(hex: 0x8A2C22))
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer()
+                    if err.contains("屏幕录制") {
+                        Button("打开设置") {
+                            if let u = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture") {
+                                NSWorkspace.shared.open(u)
+                            }
+                        }
+                        .buttonStyle(GhostButtonStyle(height: 26, fontSize: 11))
+                    }
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+                .background(Color(hex: 0xFFF4F2), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).stroke(Color(hex: 0xF3C8C2), lineWidth: 1))
+                .padding(.horizontal, 20)
+                .padding(.vertical, 8)
+                Rectangle().fill(Theme.hairline).frame(height: 1)
+            }
+
             if let img = store.preview {
                 HStack(spacing: 12) {
                     Image(nsImage: img)
@@ -71,12 +97,8 @@ struct OCRView: View {
                             .font(.system(size: 12, weight: .medium))
                             .lineLimit(1)
                             .truncationMode(.middle)
-                        if let msg = store.errorMessage {
-                            Text(msg).font(.system(size: 11)).foregroundColor(Color(hex: 0xC0392B))
-                        } else {
-                            Text("识别结果可在下方直接编辑")
-                                .font(.system(size: 11)).foregroundColor(Theme.faint)
-                        }
+                        Text("识别结果可在下方直接编辑")
+                            .font(.system(size: 11)).foregroundColor(Theme.faint)
                     }
                     Spacer()
                 }
