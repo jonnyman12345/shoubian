@@ -293,7 +293,21 @@ enum UpdateEngine {
         let stagedNew = stageDir.appendingPathComponent(target.lastPathComponent)
         try fm.moveItem(at: stagedApp, to: stagedNew)
         let script = """
-        sleep 1
+        sleep 0.6
+        # 等待旧进程退出；如果被弹窗/保存提示卡住，最多等 4 秒后主动结束它，避免新旧两个手边同时运行
+        i=0
+        while kill -0 "$OLDPID" 2>/dev/null && [ "$i" -lt 20 ]; do
+          i=$((i+1))
+          sleep 0.2
+        done
+        if kill -0 "$OLDPID" 2>/dev/null; then
+          kill "$OLDPID" 2>/dev/null || true
+          sleep 0.4
+        fi
+        if kill -0 "$OLDPID" 2>/dev/null; then
+          kill -9 "$OLDPID" 2>/dev/null || true
+          sleep 0.2
+        fi
         rm -rf "$TARGET"
         mv "$STAGED" "$TARGET"
         xattr -dr com.apple.quarantine "$TARGET" 2>/dev/null || true
@@ -306,6 +320,7 @@ enum UpdateEngine {
         var env = ProcessInfo.processInfo.environment
         env["TARGET"] = target.path
         env["STAGED"] = stagedNew.path
+        env["OLDPID"] = String(ProcessInfo.processInfo.processIdentifier)
         p.environment = env
         p.standardInput = FileHandle.nullDevice
         p.standardOutput = FileHandle.nullDevice
@@ -469,7 +484,11 @@ final class UpdateStore: ObservableObject {
                 await MainActor.run {
                     self?.progress = 1
                     self?.statusMessage = L("正在安装并重新打开手边…")
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { NSApp.terminate(nil) }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+                        NSApp.terminate(nil)
+                        // 兜底：若退出被弹窗阻塞，1.5 秒后强制结束旧进程
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { exit(0) }
+                    }
                 }
             } catch {
                 await MainActor.run {
