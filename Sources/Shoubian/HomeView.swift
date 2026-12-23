@@ -11,6 +11,7 @@ struct HomeView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: 16), GridItem(.flexible(), spacing: 16)], spacing: 16) {
                         systemCard
+                        optimizeCard
                         pdfToolsCard
                         ocrCard
                         imageConvertCard
@@ -266,6 +267,19 @@ struct HomeView: View {
         )
     }
 
+    private var optimizeCard: some View {
+        ToolCard(
+            title: "系统优化",
+            desc: "扫描 macOS 系统数据与缓存占用，按安全等级逐项清理，显示清理命令，不自动删除。",
+            icon: "sparkles",
+            iconColors: [Color(hex: 0xFCD34D), Color(hex: 0xD97706)],
+            glow: Color(hex: 0xD97706).opacity(0.10),
+            dropHint: "本机扫描 · 逐项确认",
+            buttonTitle: "打开系统优化",
+            action: { app.tool = .systemOptimize }
+        )
+    }
+
     private var pdfToolsCard: some View {
         ToolCard(
             title: "PDF 工具",
@@ -356,6 +370,7 @@ struct HomeView: View {
         case "currency": return "dollarsign.circle"
         case "meeting": return "mic.fill"
         case "systemInfo": return "cpu"
+        case "systemOptimize": return "sparkles"
         case "pdfTools": return "doc.on.doc"
         case "ocr": return "viewfinder"
         case "imageConvert": return "photo.stack"
@@ -378,6 +393,7 @@ struct HomeView: View {
         case "currency": return Color(hex: 0xC08A00)
         case "meeting": return Color(hex: 0xBE185D)
         case "systemInfo": return Color(hex: 0x0F766E)
+        case "systemOptimize": return Color(hex: 0xB45309)
         case "pdfTools": return Color(hex: 0x4051D6)
         case "ocr": return Color(hex: 0xE07A1F)
         case "imageConvert": return Color(hex: 0x0F8A5F)
@@ -400,6 +416,7 @@ struct HomeView: View {
         case "currency": return Color(hex: 0xFFF6E0)
         case "meeting": return Color(hex: 0xFDEFF6)
         case "systemInfo": return Color(hex: 0xE6FFFA)
+        case "systemOptimize": return Color(hex: 0xFFF4E0)
         case "pdfTools": return Color(hex: 0xEEF0FF)
         case "ocr": return Color(hex: 0xFFF3E3)
         case "imageConvert": return Color(hex: 0xE9F7EF)
@@ -422,6 +439,7 @@ struct HomeView: View {
         case "currency": return "货币换算"
         case "meeting": return "会议纪要"
         case "systemInfo": return "系统信息"
+        case "systemOptimize": return "系统优化"
         case "pdfTools": return "PDF 工具"
         case "ocr": return "截图识字"
         case "imageConvert": return "图片压缩转换"

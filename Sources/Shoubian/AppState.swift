@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 import PDFKit
 
 enum Tool: String, CaseIterable, Identifiable {
-    case home, systemInfo, pdfTools, ocr, imageConvert, colorPicker, qrCode, rename, ofd, images, idphoto, parcel, archive, video, videoCut, markdown, currency, meeting
+    case home, systemInfo, systemOptimize, pdfTools, ocr, imageConvert, colorPicker, qrCode, rename, ofd, images, idphoto, parcel, archive, video, videoCut, markdown, currency, meeting
     var id: String { rawValue }
 }
 
@@ -216,6 +216,7 @@ final class AppState: ObservableObject {
     let currency = CurrencyStore()
     let meeting = MeetingStore()
     let systemInfo = SystemInfoStore()
+    let systemOptimize = SystemOptimizeStore()
     let pdfTools = PDFToolsStore()
     let ocr = OCRStore()
     let imageConvert = ImageConvertStore()

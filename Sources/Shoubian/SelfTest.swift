@@ -111,6 +111,23 @@ enum SelfTest {
         return ok ? 0 : 1
     }
 
+    /// CLI: --optimize-test — scan System Data categories without deleting anything.
+    @MainActor
+    static func optimizeTestCLI() -> Int32 {
+        let items = SystemOptimizeStore.scanAll()
+        let safe = items.filter { $0.safety == .safe }
+        let review = items.filter { $0.safety == .review }
+        let manual = items.filter { $0.safety == .manual }
+        func total(_ a: [OptimizeItem]) -> Int64 { a.reduce(0) { $0 + $1.size } }
+        print("OPTIMIZE items=\(items.count) total=\(SystemFormat.storage(UInt64(max(0, total(items))))) safe=\(safe.count)/\(SystemFormat.storage(UInt64(max(0, total(safe))))) review=\(review.count)/\(SystemFormat.storage(UInt64(max(0, total(review))))) manual=\(manual.count)")
+        for item in items.sorted(by: { $0.size > $1.size }).prefix(8) {
+            print("OPTIMIZE ITEM \(item.safety.rawValue) \(SystemFormat.storage(UInt64(max(0, item.size)))) \(item.title) | \(item.displayPath) | \(item.command)")
+        }
+        let ok = !items.isEmpty && !safe.isEmpty && items.allSatisfy { !$0.command.isEmpty }
+        print("OPTIMIZE \(ok ? "OK" : "FAIL")")
+        return ok ? 0 : 1
+    }
+
     static func ocrCLI(path: String) -> Int32 {
         switch OCRStore.recognizeFile(path) {
         case .success(let text):

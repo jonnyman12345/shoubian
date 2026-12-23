@@ -37,6 +37,8 @@ struct ContentView: View {
                     MeetingView(store: app.meeting)
                 case .systemInfo:
                     SystemInfoView(store: app.systemInfo)
+                case .systemOptimize:
+                    SystemOptimizeView(store: app.systemOptimize)
                 case .pdfTools:
                     PDFToolsView(store: app.pdfTools)
                 case .ocr:
