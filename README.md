@@ -7,8 +7,8 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 ## 下载
 
 - GitHub Release 页面：https://github.com/jonnyman12345/shoubian/releases/latest
-- 国内加速镜像 1（gh-proxy.org）：https://gh-proxy.org/https://github.com/jonnyman12345/shoubian/releases/download/v0.27.0/Shoubian-0.27.0-arm64.dmg
-- 国内加速镜像 2（ghproxy.net）：https://ghproxy.net/https://github.com/jonnyman12345/shoubian/releases/download/v0.27.0/Shoubian-0.27.0-arm64.dmg
+- 国内加速镜像 1（gh-proxy.org）：https://gh-proxy.org/https://github.com/jonnyman12345/shoubian/releases/download/v0.27.1/Shoubian-0.27.1-arm64.dmg
+- 国内加速镜像 2（ghproxy.net）：https://ghproxy.net/https://github.com/jonnyman12345/shoubian/releases/download/v0.27.1/Shoubian-0.27.1-arm64.dmg
 
 > 镜像用法：在 `https://` 后直接拼接原始 GitHub 下载地址；镜像仅加速 Release 文件下载与仓库克隆，GitHub 网页/Issues 仍需要代理。
 
@@ -229,13 +229,14 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 - **CPU**：占用环、系统/用户/闲置占比条、1/5/15 分钟平均负载、负载历史、每核心柱状占用（区分性能核/能效核）、高占用进程（进程名、PID、CPU%）
 - **GPU**：利用率环、核心数/显存/已分配内存、利用率与显存历史曲线
 - **内存**：App / 联动 / 压缩内存分段条、可用内存、历史曲线、内存压力、交换区与历史、高占用进程
-- **磁盘**：卷用量环、全部已挂载卷（含容量/剩余/文件系统）、读写历史曲线、详细信息（实时读写、累计读写、型号、连接类型、BSD 名称）、SMART 健康度
+- **磁盘**：卷用量环、全部已挂载卷（含容量/剩余/文件系统）、读写历史曲线、详细信息（实时读写、累计读写、型号、连接类型、BSD 名称）、SMART（温度、健康度、累计读写、电源循环、通电小时数、非正常关机、介质错误等，内置 smartctl）、高占用磁盘进程读写速率
 - **传感器 / 热状态**：热状态环、内存压力、电池温度、采样点数与传感器项目说明
 - **网络**：上传/下载速率、延迟/抖动、吞吐历史、连接历史格子图、详细信息与接口（Wi-Fi 标准、安全、频道、信号、速率）、地址、高占用网络进程（nettop 采样）
 
 ![系统信息](docs/screenshots/system-info.png)
 ![系统信息 · 英文界面](docs/screenshots/system-info-en.png)
 ![系统信息 · CPU 详情页](docs/screenshots/system-info-cpu.png)
+![系统信息 · 磁盘详情页](docs/screenshots/system-info-disk.png)
 
 ### 系统优化
 侧栏「系统优化」进入，参照 System Data Unpacked 的核心思路，扫描 macOS「系统数据」常见占用并逐项清理（全部在本机，不自动删除）：
@@ -366,7 +367,7 @@ HEIC / PNG / WebP / JPG 批量互转，可调质量与尺寸。
 ./build.command
 ```
 
-产物：`build/手边.app` 和 `~/Downloads/手边-0.27.0-arm64.dmg`（约 120 MB）。
+产物：`build/手边.app` 和 `~/Downloads/手边-0.27.1-arm64.dmg`（约 120 MB）。
 
 > 若 Command Line Tools 被系统更新到 27.3 且缺少 `libSwiftUIMacros.dylib`（编译报 `plugin for module 'SwiftUIMacros' not found`），`build.command` 会自动回退使用 `MacOSX26.5.sdk`。
 

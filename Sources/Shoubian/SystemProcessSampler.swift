@@ -1,14 +1,18 @@
 import Foundation
+import Darwin
 
 struct ProcessSnapshot {
     var cpu: [ProcessSample] = []
     var memory: [ProcessSample] = []
     var network: [ProcessSample] = []
+    var disk: [ProcessSample] = []
 }
 
 final class SystemProcessSampler: @unchecked Sendable {
     private var lastNetBytes: [Int32: (name: String, up: UInt64, down: UInt64)] = [:]
     private var lastNetDate: Date?
+    private var lastDiskBytes: [Int32: (name: String, read: UInt64, write: UInt64)] = [:]
+    private var lastDiskDate: Date?
 
     func sample() -> ProcessSnapshot {
         var snap = ProcessSnapshot()
@@ -24,6 +28,7 @@ final class SystemProcessSampler: @unchecked Sendable {
         snap.cpu = Array(all.sorted { $0.cpu > $1.cpu }.prefix(8))
         snap.memory = Array(all.sorted { $0.memory > $1.memory }.prefix(8))
         snap.network = sampleNetwork()
+        snap.disk = sampleDisk()
         return snap
     }
 
@@ -56,6 +61,46 @@ final class SystemProcessSampler: @unchecked Sendable {
             rows.append(ProcessSample(pid: pid, name: cur.name, cpu: 0, memory: 0, upRate: up, downRate: down))
         }
         return Array(rows.sorted { ($0.upRate + $0.downRate) > ($1.upRate + $1.downRate) }.prefix(8))
+    }
+
+    private func sampleDisk() -> [ProcessSample] {
+        let now = Date()
+        var pids = [pid_t](repeating: 0, count: 8192)
+        let bytes = proc_listpids(UInt32(PROC_ALL_PIDS), 0, &pids, Int32(pids.count * MemoryLayout<pid_t>.size))
+        let count = Int(bytes) / MemoryLayout<pid_t>.size
+        var current: [Int32: (name: String, read: UInt64, write: UInt64)] = [:]
+        for pid in pids.prefix(count) where pid > 0 {
+            var info = rusage_info_v2()
+            let kr = withUnsafeMutablePointer(to: &info) { ptr in
+                ptr.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { rp in
+                    proc_pid_rusage(pid, RUSAGE_INFO_V2, rp)
+                }
+            }
+            guard kr == 0 else { continue }
+            let r = info.ri_diskio_bytesread
+            let w = info.ri_diskio_byteswritten
+            if r == 0 && w == 0 { continue }
+            var buf = [CChar](repeating: 0, count: 256)
+            proc_name(pid, &buf, 256)
+            let name = String(cString: buf)
+            if name.isEmpty { continue }
+            current[Int32(pid)] = (name, r, w)
+        }
+        defer {
+            lastDiskBytes = current
+            lastDiskDate = now
+        }
+        guard let prevDate = lastDiskDate else { return [] }
+        let dt = max(0.5, now.timeIntervalSince(prevDate))
+        var rows: [ProcessSample] = []
+        for (pid, cur) in current {
+            guard let prev = lastDiskBytes[pid] else { continue }
+            let r = cur.read >= prev.read ? Double(cur.read - prev.read) / dt : 0
+            let w = cur.write >= prev.write ? Double(cur.write - prev.write) / dt : 0
+            if r < 512 && w < 512 { continue }
+            rows.append(ProcessSample(pid: pid, name: cur.name, cpu: 0, memory: 0, diskReadRate: r, diskWriteRate: w))
+        }
+        return Array(rows.sorted { ($0.diskReadRate + $0.diskWriteRate) > ($1.diskReadRate + $1.diskWriteRate) }.prefix(8))
     }
 
     private static func run(_ path: String, _ args: [String]) -> String {

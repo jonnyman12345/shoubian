@@ -49,7 +49,24 @@ struct ProcessSample: Identifiable, Equatable {
     var memory: UInt64 = 0
     var upRate: Double = 0
     var downRate: Double = 0
+    var diskReadRate: Double = 0
+    var diskWriteRate: Double = 0
     var id: Int32 { pid }
+}
+
+struct SMARTInfo: Equatable {
+    var temperatureC: Double? = nil
+    var healthPercent: Double? = nil
+    var percentageUsed: Double? = nil
+    var totalReadTB: Double? = nil
+    var totalWrittenTB: Double? = nil
+    var powerCycles: Int? = nil
+    var powerOnHours: Int? = nil
+    var unsafeShutdowns: Int? = nil
+    var mediaErrors: Int? = nil
+    var availableSpare: Double? = nil
+    var criticalWarning: String? = nil
+    var overallPassed: Bool? = nil
 }
 
 enum HistoryRange: String, CaseIterable, Identifiable {
@@ -262,6 +279,8 @@ final class SystemInfoStore: ObservableObject {
     @Published var topCPUProcesses: [ProcessSample] = []
     @Published var topMemoryProcesses: [ProcessSample] = []
     @Published var topNetworkProcesses: [ProcessSample] = []
+    @Published var topDiskProcesses: [ProcessSample] = []
+    @Published var smartInfo: SMARTInfo? = nil
 
     private var previousCPU: [CPUUsageSample]?
     private var didBootstrapCPU = false
@@ -277,6 +296,8 @@ final class SystemInfoStore: ObservableObject {
     private let processSampler = SystemProcessSampler()
     private var processFetching = false
     private var processFetchDate = Date.distantPast
+    private var smartFetching = false
+    private var smartFetchDate = Date.distantPast
 
     private struct NetLink {
         var ipv4 = ""
@@ -442,6 +463,7 @@ final class SystemInfoStore: ObservableObject {
         }
         refreshWiFiIfNeeded()
         refreshDiskInfoIfNeeded()
+        refreshSMARTIfNeeded()
         refreshPingIfNeeded()
         refreshProcessesIfNeeded()
     }
@@ -1002,9 +1024,91 @@ final class SystemInfoStore: ObservableObject {
                 self?.topCPUProcesses = snap.cpu
                 self?.topMemoryProcesses = snap.memory
                 self?.topNetworkProcesses = snap.network
+                self?.topDiskProcesses = snap.disk
                 self?.processFetching = false
             }
         }
+    }
+
+    private func smartctlPath() -> String? {
+        var candidates: [String] = []
+        if let res = Bundle.main.resourceURL {
+            candidates.append(res.appendingPathComponent("bin/smartctl").path)
+        }
+        candidates.append(contentsOf: ["/opt/homebrew/bin/smartctl", "/opt/homebrew/sbin/smartctl", "/usr/local/bin/smartctl", "/usr/bin/smartctl"])
+        return candidates.first(where: { FileManager.default.isExecutableFile(atPath: $0) })
+    }
+
+    private func refreshSMARTIfNeeded() {
+        guard !smartFetching, Date().timeIntervalSince(smartFetchDate) > 30 else { return }
+        smartFetching = true
+        smartFetchDate = Date()
+        Task.detached(priority: .utility) { [weak self] in
+            let info = Self.fetchSMART()
+            await MainActor.run {
+                if let info { self?.smartInfo = info }
+                self?.smartFetching = false
+            }
+        }
+    }
+
+    private nonisolated static func fetchSMART() -> SMARTInfo? {
+        var candidates: [String] = []
+        if let res = Bundle.main.resourceURL { candidates.append(res.appendingPathComponent("bin/smartctl").path) }
+        candidates.append(contentsOf: ["/opt/homebrew/bin/smartctl", "/opt/homebrew/sbin/smartctl", "/usr/local/bin/smartctl", "/usr/bin/smartctl"])
+        guard let path = candidates.first(where: { FileManager.default.isExecutableFile(atPath: $0) }) else { return nil }
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: path)
+        p.arguments = ["-a", "/dev/disk0"]
+        let pipe = Pipe()
+        p.standardOutput = pipe
+        p.standardError = FileHandle.nullDevice
+        p.standardInput = FileHandle.nullDevice
+        do { try p.run() } catch { return nil }
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        p.waitUntilExit()
+        guard let text = String(data: data, encoding: .utf8), !text.isEmpty else { return nil }
+        var info = SMARTInfo()
+        func value(after label: String) -> String? {
+            for line in text.split(separator: "\n") {
+                let s = line.trimmingCharacters(in: .whitespaces)
+                if s.hasPrefix(label) {
+                    return String(s.dropFirst(label.count)).trimmingCharacters(in: .whitespaces)
+                }
+            }
+            return nil
+        }
+        func number(_ raw: String?) -> Double? {
+            guard let raw else { return nil }
+            let digits = raw.replacingOccurrences(of: ",", with: "").prefix(while: { $0.isNumber || $0 == "." || $0 == "-" })
+            return Double(digits)
+        }
+        if let raw = value(after: "Temperature:") { info.temperatureC = number(raw) }
+        if let raw = value(after: "Percentage Used:") { info.percentageUsed = number(raw); if let u = info.percentageUsed { info.healthPercent = max(0, 100 - u) } }
+        if let raw = value(after: "Data Units Read:") {
+            if let left = raw.firstIndex(of: "["), let right = raw.firstIndex(of: "]") {
+                let inside = raw[raw.index(after: left)..<right]
+                info.totalReadTB = number(String(inside))
+            }
+        }
+        if let raw = value(after: "Data Units Written:") {
+            if let left = raw.firstIndex(of: "["), let right = raw.firstIndex(of: "]") {
+                let inside = raw[raw.index(after: left)..<right]
+                info.totalWrittenTB = number(String(inside))
+            }
+        }
+        if let raw = value(after: "Power Cycles:") { info.powerCycles = number(raw).map { Int($0) } }
+        if let raw = value(after: "Power On Hours:") { info.powerOnHours = number(raw).map { Int($0) } }
+        if let raw = value(after: "Unsafe Shutdowns:") { info.unsafeShutdowns = number(raw).map { Int($0) } }
+        if let raw = value(after: "Media and Data Integrity Errors:") { info.mediaErrors = number(raw).map { Int($0) } }
+        if let raw = value(after: "Available Spare:") { info.availableSpare = number(raw) }
+        if let raw = value(after: "Critical Warning:") { info.criticalWarning = raw }
+        for line in text.split(separator: "\n") {
+            if line.contains("SMART overall-health self-assessment test result:") {
+                info.overallPassed = line.contains("PASSED")
+            }
+        }
+        return info
     }
 
     var reportText: String {

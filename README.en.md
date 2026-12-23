@@ -7,8 +7,8 @@ A native SwiftUI toolbox for macOS (Apple silicon, macOS 14+). Current tools: **
 ## Download
 
 - GitHub Releases: https://github.com/jonnyman12345/shoubian/releases/latest
-- Mirror 1 (gh-proxy.org): https://gh-proxy.org/https://github.com/jonnyman12345/shoubian/releases/download/v0.27.0/Shoubian-0.27.0-arm64.dmg
-- Mirror 2 (ghproxy.net): https://ghproxy.net/https://github.com/jonnyman12345/shoubian/releases/download/v0.27.0/Shoubian-0.27.0-arm64.dmg
+- Mirror 1 (gh-proxy.org): https://gh-proxy.org/https://github.com/jonnyman12345/shoubian/releases/download/v0.27.1/Shoubian-0.27.1-arm64.dmg
+- Mirror 2 (ghproxy.net): https://ghproxy.net/https://github.com/jonnyman12345/shoubian/releases/download/v0.27.1/Shoubian-0.27.1-arm64.dmg
 
 > Mirror usage: prepend the mirror prefix directly to the original GitHub URL. Mirrors only accelerate Release downloads and repository clones; GitHub web pages and Issues still need a proxy.
 
@@ -178,7 +178,7 @@ First item under Tools, redesigned after [exelban/stats](https://github.com/exel
 - **CPU**: usage ring, system/user/idle bar, 1/5/15-minute load, history graph, per-core bars (performance vs efficiency), top CPU processes
 - **GPU**: usage ring, cores/memory/allocated memory, utilization and memory graphs
 - **Memory**: App / wired / compressed segments, available memory, history graph, memory pressure, swap and history, top memory processes
-- **Disk**: capacity ring, all mounted volumes, read/write history, details (rates, totals, model, connection, BSD name), SMART health
+- **Disk**: capacity ring, all mounted volumes, read/write history, details (rates, totals, model, connection, BSD name), SMART (temperature, health, total read/written, power cycles, power-on hours, unsafe shutdowns, media errors via bundled smartctl), top disk processes with read/write rates
 - **Sensors / thermal**: thermal state ring, memory pressure, battery temperature, sample count and sensor notes
 - **Network**: upload/download rates, latency/jitter, throughput history, connection history grid, details and interface (Wi-Fi standard, security, channel, signal, rate), addresses, top network processes (nettop)
 

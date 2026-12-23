@@ -152,7 +152,7 @@ struct SystemDetailChart: View {
 }
 
 enum SystemProcessMode {
-    case cpu, memory, network
+    case cpu, memory, network, disk
 }
 
 struct SystemProcessTable: View {
@@ -186,6 +186,9 @@ struct SystemProcessTable: View {
             if mode == .network {
                 Text("↑ 上传").frame(width: 74, alignment: .trailing)
                 Text("↓ 下载").frame(width: 74, alignment: .trailing)
+            } else if mode == .disk {
+                Text("读取").frame(width: 74, alignment: .trailing)
+                Text("写入").frame(width: 74, alignment: .trailing)
             } else {
                 Text("用量").frame(width: 110, alignment: .trailing)
             }
@@ -212,14 +215,18 @@ struct SystemProcessTable: View {
                 .monospacedDigit()
                 .foregroundColor(Color(hex: 0x8A8A90))
                 .frame(width: 52, alignment: .trailing)
-            if mode == .network {
-                Text(SystemFormat.rate(p.upRate))
+            if mode == .network || mode == .disk {
+                let first = mode == .network ? p.upRate : p.diskReadRate
+                let second = mode == .network ? p.downRate : p.diskWriteRate
+                let firstColor = mode == .network ? Color(hex: 0xD9534F) : Color(hex: 0x2563EB)
+                let secondColor = mode == .network ? Color(hex: 0x2563EB) : Color(hex: 0xD9534F)
+                Text(SystemFormat.rate(first))
                     .font(.system(size: 10.5)).monospacedDigit()
-                    .foregroundColor(Color(hex: 0xD9534F))
+                    .foregroundColor(firstColor)
                     .frame(width: 74, alignment: .trailing)
-                Text(SystemFormat.rate(p.downRate))
+                Text(SystemFormat.rate(second))
                     .font(.system(size: 10.5)).monospacedDigit()
-                    .foregroundColor(Color(hex: 0x2563EB))
+                    .foregroundColor(secondColor)
                     .frame(width: 74, alignment: .trailing)
             } else {
                 HStack(spacing: 6) {
@@ -735,12 +742,19 @@ struct SystemInfoDetailView: View {
                     }
                 }
                 panel(title: "SMART") {
+                    let smart = store.smartInfo
                     VStack(alignment: .leading, spacing: 7) {
-                        kvRow("健康度", smartText(info?.smartStatus))
-                        kvRow("介质类型", (info?.isSolidState ?? true) ? L("固态硬盘") : L("机械硬盘"))
-                        kvRow("文件系统", info?.filesystem ?? "APFS")
-                        kvRow("严重警告", (info?.smartStatus.lowercased().contains("verified") ?? false) ? L("无") : "—")
-                        Text("磁盘温度、通电时间等扩展 SMART 项需要额外工具读取。")
+                        kvRow("温度", smart?.temperatureC.map(SystemFormat.temperature) ?? "—")
+                        kvRow("健康度", smart?.healthPercent.map { String(format: "%.0f%%", $0) } ?? smartText(info?.smartStatus))
+                        kvRow("总读取量", smart?.totalReadTB.map { String(format: "%.2f TB", $0) } ?? "—")
+                        kvRow("总写入量", smart?.totalWrittenTB.map { String(format: "%.2f TB", $0) } ?? "—")
+                        kvRow("电源循环次数", smart?.powerCycles.map(String.init) ?? "—")
+                        kvRow("通电小时数", smart?.powerOnHours.map(String.init) ?? "—")
+                        kvRow("严重警告", criticalWarningText(smart?.criticalWarning))
+                        kvRow("可用备用", smart?.availableSpare.map { String(format: "%.0f%%", $0) } ?? "—")
+                        kvRow("非正常关机", smart?.unsafeShutdowns.map(String.init) ?? "—")
+                        kvRow("介质错误", smart?.mediaErrors.map(String.init) ?? "—")
+                        Text(smart == nil ? "正在读取 SMART 信息（需内置 smartctl 或已安装 smartmontools）…" : "读取自 NVMe SMART 日志（smartctl）")
                             .font(.system(size: 10.5))
                             .foregroundColor(Color(hex: 0x9A9AA0))
                             .padding(.top, 2)
@@ -749,11 +763,16 @@ struct SystemInfoDetailView: View {
             }
 
             panel(title: "高占用进程") {
-                Text("进程级磁盘读写统计需要额外系统权限；本页显示整盘读取/写入速率与累计量。")
-                    .font(.system(size: 11.5))
-                    .foregroundColor(Color(hex: 0x7C7C84))
+                SystemProcessTable(items: store.topDiskProcesses, mode: .disk)
             }
         }
+    }
+
+    private func criticalWarningText(_ raw: String?) -> String {
+        guard let raw, !raw.isEmpty else { return "—" }
+        let cleaned = raw.lowercased().replacingOccurrences(of: "0x", with: "")
+        if cleaned == "00" || cleaned == "0" { return L("无") }
+        return raw
     }
 
     private func smartText(_ raw: String?) -> String {
