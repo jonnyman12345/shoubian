@@ -125,12 +125,13 @@ enum UpdateEngine {
                 if let pick = cands.first(where: { $0.lowercased().contains("arm64") }) ?? cands.first {
                     let abs = pick.hasPrefix("http") ? pick : "https://github.com" + (pick.hasPrefix("/") ? pick : "/" + pick)
                     if let u = URL(string: abs.removingPercentEncoding ?? abs), u.pathExtension.lowercased() == "dmg" {
-                        assetURL = u
                         assetName = u.lastPathComponent
                     }
                 }
             }
         }
+        // Always use the canonical GitHub release URL so the mirror-only downloader can wrap it.
+        assetURL = URL(string: "https://github.com/jonnyman12345/shoubian/releases/download/\(tag)/\(assetName)")!
         let notes = LF("更新说明：%@", "https://github.com/jonnyman12345/shoubian/releases/tag/\(tag)")
         return UpdateInfo(version: version,
                           tag: tag,
@@ -216,11 +217,13 @@ enum UpdateEngine {
     }
 
     static func download(_ info: UpdateInfo, to dest: URL, onProgress: @escaping (Double) -> Void) async throws {
-        // 全部优先从国内镜像下载，直链只作为兜底
+        // 文件只通过国内镜像下载，不使用 GitHub 直连兜底
         let mirrors = mirrorURLs(for: info.assetURL)
-        let candidates = mirrors + [info.assetURL]
-        var lastError: Error = UpdateError.network("下载失败")
-        for (idx, url) in candidates.enumerated() {
+        guard !mirrors.isEmpty else {
+            throw UpdateError.download(L("没有可用的镜像下载地址"))
+        }
+        var lastError: Error = UpdateError.download(L("镜像下载失败，请稍后重试"))
+        for (idx, url) in mirrors.enumerated() {
             try? FileManager.default.removeItem(at: dest)
             let downloader = UpdateDownloader(destination: dest, onProgress: onProgress)
             do {
@@ -228,7 +231,7 @@ enum UpdateEngine {
                 return
             } catch {
                 lastError = error
-                if idx + 1 < candidates.count { onProgress(0) }
+                if idx + 1 < mirrors.count { onProgress(0) }
             }
         }
         throw lastError
@@ -460,6 +463,26 @@ final class UpdateStore: ObservableObject {
                     self.checking = false
                     self.errorMessage = LF("检查更新失败：%@", error.localizedDescription)
                 }
+            }
+        }
+    }
+
+    /// 在浏览器中用国内镜像打开最新 DMG 下载；不使用 GitHub 直连。
+    func openMirrorDownload() {
+        if let info = available, let u = UpdateEngine.mirrorURLs(for: info.assetURL).first {
+            NSWorkspace.shared.open(u)
+            return
+        }
+        errorMessage = ""
+        Task { [weak self] in
+            do {
+                let info = try await UpdateEngine.fetchLatest(feed: UpdateEngine.feedURL)
+                guard let u = UpdateEngine.mirrorURLs(for: info.assetURL).first else {
+                    throw UpdateError.download(L("没有可用的镜像下载地址"))
+                }
+                NSWorkspace.shared.open(u)
+            } catch {
+                self?.errorMessage = LF("检查更新失败：%@", error.localizedDescription)
             }
         }
     }

@@ -2095,3 +2095,6 @@
 "可先搜索 · 下载需登录" = "Search first · sign in to download";
 "返回搜索" = "Back to search";
 "现在就可以搜索书目；下载电子书前需要登录自己的 Z-Library 账号，登录状态只保存在本机。" = "You can search right away; downloading requires signing in to your own Z-Library account. The session stays on this Mac.";
+"没有可用的镜像下载地址" = "No mirror download URL is available";
+"镜像下载失败，请稍后重试" = "Mirror download failed. Please try again later.";
+"在浏览器用镜像下载" = "Download via mirror in browser";

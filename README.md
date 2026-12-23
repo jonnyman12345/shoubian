@@ -6,9 +6,10 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 
 ## 下载
 
-- GitHub Release 页面：https://github.com/jonnyman12345/shoubian/releases/latest
-- 国内加速镜像 1（gh-proxy.org）：https://gh-proxy.org/https://github.com/jonnyman12345/shoubian/releases/download/v0.30.1/Shoubian-0.30.1-arm64.dmg
-- 国内加速镜像 2（ghproxy.net）：https://ghproxy.net/https://github.com/jonnyman12345/shoubian/releases/download/v0.30.1/Shoubian-0.30.1-arm64.dmg
+**文件只通过国内镜像下载**（应用内自动更新也只走镜像，不使用 GitHub 直连）：
+- 国内加速镜像 1（gh-proxy.org）：https://gh-proxy.org/https://github.com/jonnyman12345/shoubian/releases/download/v0.30.2/Shoubian-0.30.2-arm64.dmg
+- 国内加速镜像 2（ghproxy.net）：https://ghproxy.net/https://github.com/jonnyman12345/shoubian/releases/download/v0.30.2/Shoubian-0.30.2-arm64.dmg
+- 发布说明（仅查看更新内容）：https://github.com/jonnyman12345/shoubian/releases
 
 > 镜像用法：在 `https://` 后直接拼接原始 GitHub 下载地址；镜像仅加速 Release 文件下载与仓库克隆，GitHub 网页/Issues 仍需要代理。
 
@@ -21,8 +22,8 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 - 下载后校验 GitHub 提供的 SHA-256，再用 `hdiutil` 挂载、拷贝新 app、退出并自动替换重启
 - 有新版本时左下角「设置」旁会出现橙色小点；设置弹窗里显示版本号、更新说明和「下载并安装」
 - **替换后自动关闭旧实例**：安装脚本等待旧进程退出，若被弹窗卡住最多等 4 秒后主动结束旧进程再打开新版，避免新旧两个手边同时运行
-- **全部优先走国内镜像**：版本查询先走 `gh-proxy.org` 镜像 API，DMG 下载按 `gh-proxy.org` → `ghproxy.net` 顺序尝试，只有镜像都失败才回退直连 GitHub；Release 说明和 README 里也附了国内可访问的下载链接
-- **403 容错**：GitHub API 未登录调用有每小时 60 次限制（共享代理出口容易 403），API 失败会自动改从公开的 `releases/latest` 网页和 `expanded_assets` 获取最新版本与 DMG 下载地址（不经过 API、无频率限制）；设置里也始终有「在浏览器打开下载页」
+- **文件只走国内镜像**：版本查询先走 `gh-proxy.org` 镜像 API；DMG 下载只使用国内镜像 `gh-proxy.org` → `ghproxy.net`，两个镜像都失败时直接提示稍后重试，不使用 GitHub 直连；设置里的「在浏览器用镜像下载」也打开镜像地址
+- **403 容错**：GitHub API 未登录调用有每小时 60 次限制（共享代理出口容易 403），API 失败会自动改从公开的 `releases/latest` 网页和 `expanded_assets` 获取最新版本与 DMG 下载地址（不经过 API、无频率限制）；设置里也始终有「在浏览器用镜像下载」
 - 注意：app 需要放在可写的文件夹（如 /Applications）；替换失败会给出中文/英文提示
 
 ![Auto update](docs/screenshots/auto-update.png)

@@ -6,9 +6,10 @@ A native SwiftUI toolbox for macOS (Apple silicon, macOS 14+). Current tools: **
 
 ## Download
 
-- GitHub Releases: https://github.com/jonnyman12345/shoubian/releases/latest
-- Mirror 1 (gh-proxy.org): https://gh-proxy.org/https://github.com/jonnyman12345/shoubian/releases/download/v0.30.1/Shoubian-0.30.1-arm64.dmg
-- Mirror 2 (ghproxy.net): https://ghproxy.net/https://github.com/jonnyman12345/shoubian/releases/download/v0.30.1/Shoubian-0.30.1-arm64.dmg
+**Files are downloaded through mirrors only** (in-app updates also use mirrors only, never GitHub direct):
+- Mirror 1 (gh-proxy.org): https://gh-proxy.org/https://github.com/jonnyman12345/shoubian/releases/download/v0.30.2/Shoubian-0.30.2-arm64.dmg
+- Mirror 2 (ghproxy.net): https://ghproxy.net/https://github.com/jonnyman12345/shoubian/releases/download/v0.30.2/Shoubian-0.30.2-arm64.dmg
+- Release notes (view only, not for downloading): https://github.com/jonnyman12345/shoubian/releases
 
 > Mirror usage: prepend the mirror prefix directly to the original GitHub URL. Mirrors only accelerate Release downloads and repository clones; GitHub web pages and Issues still need a proxy.
 
@@ -22,7 +23,7 @@ A native SwiftUI toolbox for macOS (Apple silicon, macOS 14+). Current tools: **
 - Verifies the GitHub SHA-256 digest, mounts the DMG with `hdiutil`, copies the new app, quits, replaces the old app and relaunches
 - Shows an orange dot near Settings when an update is available
 - **Closes the old instance reliably**: the install script waits for the old process to exit, and terminates it after 4 seconds if it is stuck, then opens the new version
-- **Uses mirrors first**: version lookup tries `gh-proxy.org` mirror API first; DMG download tries `gh-proxy.org` → `ghproxy.net` → GitHub direct
+- **Mirror-only file downloads**: version lookup tries the `gh-proxy.org` mirror API first; DMG downloads use only the mirrors `gh-proxy.org` → `ghproxy.net`. If both mirrors fail, the app reports an error and never falls back to GitHub direct. The Settings link **Download via mirror in browser** also opens the mirror URL
 - **Handles HTTP 403**: if the unauthenticated GitHub API is rate-limited, falls back to the public `releases/latest` page and `expanded_assets` HTML (no API limit)
 
 ![Auto update](docs/screenshots/auto-update.png)
