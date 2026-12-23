@@ -7,8 +7,8 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 ## 下载
 
 - GitHub Release 页面：https://github.com/jonnyman12345/shoubian/releases/latest
-- 国内加速镜像 1（gh-proxy.org）：https://gh-proxy.org/https://github.com/jonnyman12345/shoubian/releases/download/v0.27.4/Shoubian-0.27.4-arm64.dmg
-- 国内加速镜像 2（ghproxy.net）：https://ghproxy.net/https://github.com/jonnyman12345/shoubian/releases/download/v0.27.4/Shoubian-0.27.4-arm64.dmg
+- 国内加速镜像 1（gh-proxy.org）：https://gh-proxy.org/https://github.com/jonnyman12345/shoubian/releases/download/v0.28.0/Shoubian-0.28.0-arm64.dmg
+- 国内加速镜像 2（ghproxy.net）：https://ghproxy.net/https://github.com/jonnyman12345/shoubian/releases/download/v0.28.0/Shoubian-0.28.0-arm64.dmg
 
 > 镜像用法：在 `https://` 后直接拼接原始 GitHub 下载地址；镜像仅加速 Release 文件下载与仓库克隆，GitHub 网页/Issues 仍需要代理。
 
@@ -239,14 +239,16 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 ![系统信息 · 磁盘详情页](docs/screenshots/system-info-disk.png)
 
 ### 系统优化
-侧栏「系统优化」进入，参照 System Data Unpacked 的核心思路，扫描 macOS「系统数据」常见占用并逐项清理（全部在本机，不自动删除）：
+侧栏「系统优化」进入，参照 Pruneo / System Data Unpacked 的思路，扫描 macOS 常见占用并安全清理（全部在本机）：
 
-- **扫描范围**：应用缓存（`~/Library/Caches`）、日志、Xcode DerivedData / Archives / iOS DeviceSupport、模拟器缓存、Gradle / Maven / npm / pip / Go 缓存、HuggingFace / Ollama 模型、Docker 数据、较大的 Application Support 与沙盒容器目录
-- **安全等级**：绿色「安全」（删除后可自动重建）、橙色「需确认」（先移到废纸篓，清空后才释放空间）、灰色「手动」（只显示处理命令，App 不执行）
-- **列表**：显示大小、路径、说明与等级；支持 全部 / 安全 / 需确认 / 手动 筛选、搜索、选择安全项、清空选择
-- **清理确认**：点击「清理选中项」先弹出确认框，逐项列出大小与将执行的命令；完成后显示释放大小、移入废纸篓大小与执行日志
+- **扫描范围**：应用缓存、日志、Xcode DerivedData / Archives / iOS DeviceSupport、模拟器缓存、Homebrew / Gradle / Maven / npm / Yarn / pnpm / uv / pip / Go 缓存、HuggingFace / Ollama / LM Studio 模型、Adobe / Final Cut / DaVinci Resolve 创意缓存、Docker 数据（受保护）、较大的 Application Support 与沙盒容器目录
+- **三级安全标签**：绿色「安全」（可自动重建）、橙色「需确认」（包含个人数据，先确认）、灰色「锁定」（受保护或需手动命令，App 不移动）
+- **隔离区优先**：所有清理都先移入 `~/Library/Application Support/Shoubian/Quarantine`，默认保留 48 小时（可选 24 小时 / 48 小时 / 7 天 / 30 天），期间可在右侧「隔离区」一键恢复；清空隔离区或到期后才真正释放空间
+- **硬编码保护**：系统文件、SSH/GPG 密钥、Keychain、iCloud Drive、邮件/信息、照片库、`.git`、`.env`、Docker.raw 等路径永不扫描/移动；符号链接与受保护路径在清理前再次校验
+- **列表与筛选**：显示大小、路径、说明与等级；支持 全部 / 安全 / 需确认 / 锁定 筛选、搜索、选择安全项、清空选择
+- **确认与结果**：清理前确认框逐项列出大小；完成后显示隔离数量、大小与日志，并可在隔离区恢复/清空
 - **跳过媒体目录**：Music / Photos / TV / Podcasts / MobileSync 等目录不扫描，避免触发 macOS 媒体库权限弹窗
-- CLI 验证：`--optimize-test` 输出扫描项目数、总大小与分类统计 + `OPTIMIZE OK`
+- CLI 验证：`--optimize-test` 输出扫描统计 + `OPTIMIZE OK`；`--optimize-quarantine-test` 验证隔离、索引、恢复与受保护路径拦截 + `QUARANTINE OK`
 
 ### 计算器
 侧栏「计算器」进入，浅色原生计算器：
@@ -367,7 +369,7 @@ HEIC / PNG / WebP / JPG 批量互转，可调质量与尺寸。
 ./build.command
 ```
 
-产物：`build/手边.app` 和 `~/Downloads/手边-0.27.4-arm64.dmg`（约 120 MB）。
+产物：`build/手边.app` 和 `~/Downloads/手边-0.28.0-arm64.dmg`（约 120 MB）。
 
 > 若 Command Line Tools 被系统更新到 27.3 且缺少 `libSwiftUIMacros.dylib`（编译报 `plugin for module 'SwiftUIMacros' not found`），`build.command` 会自动回退使用 `MacOSX26.5.sdk`。
 

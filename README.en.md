@@ -7,8 +7,8 @@ A native SwiftUI toolbox for macOS (Apple silicon, macOS 14+). Current tools: **
 ## Download
 
 - GitHub Releases: https://github.com/jonnyman12345/shoubian/releases/latest
-- Mirror 1 (gh-proxy.org): https://gh-proxy.org/https://github.com/jonnyman12345/shoubian/releases/download/v0.27.4/Shoubian-0.27.4-arm64.dmg
-- Mirror 2 (ghproxy.net): https://ghproxy.net/https://github.com/jonnyman12345/shoubian/releases/download/v0.27.4/Shoubian-0.27.4-arm64.dmg
+- Mirror 1 (gh-proxy.org): https://gh-proxy.org/https://github.com/jonnyman12345/shoubian/releases/download/v0.28.0/Shoubian-0.28.0-arm64.dmg
+- Mirror 2 (ghproxy.net): https://ghproxy.net/https://github.com/jonnyman12345/shoubian/releases/download/v0.28.0/Shoubian-0.28.0-arm64.dmg
 
 > Mirror usage: prepend the mirror prefix directly to the original GitHub URL. Mirrors only accelerate Release downloads and repository clones; GitHub web pages and Issues still need a proxy.
 
@@ -185,15 +185,16 @@ First item under Tools, redesigned after [exelban/stats](https://github.com/exel
 
 ### System Optimize
 
-Scans common macOS “System Data” locations, classifies each item as **Safe / Review / Manual**, and lets you clean selected items explicitly:
+Scans common macOS “System Data” locations and cleans safely (all local), inspired by Pruneo / System Data Unpacked:
 
-- Scans app caches, logs, Xcode DerivedData / Archives / iOS DeviceSupport, simulator caches, Gradle / Maven / npm / pip / Go caches, HuggingFace / Ollama models, Docker data, large Application Support and sandbox container folders
-- Each row shows size, safety badge, path and description; supports filtering (All / Safe / Review / Manual), search, select safe items and clear selection
-- **Safe** items are regenerated automatically and can be deleted directly; **Review** items move to the Trash and free space after emptying; **Manual** items only show the command and are not deleted by the app
-- Cleanup always opens a confirmation sheet listing every item, size and exact command; results show freed/trashed bytes and an operation log
-- Never deletes automatically; all scanning and cleanup are local
-- Skips media-library folders (Music / Photos / TV / Podcasts / MobileSync) to avoid triggering macOS Media Library permission prompts
-- CLI: `--optimize-test` prints counts, totals and top items, then `OPTIMIZE OK`
+- **Scan scope**: app caches, logs, Xcode DerivedData / Archives / iOS DeviceSupport, simulator caches, Homebrew / Gradle / Maven / npm / Yarn / pnpm / uv / pip / Go caches, HuggingFace / Ollama / LM Studio models, Adobe / Final Cut / DaVinci Resolve creative caches, Docker data (protected), large Application Support and sandbox container folders
+- **Three safety levels**: Safe (green, rebuilds itself), Review (orange, may contain personal data), Locked (grey, protected or needs a manual command; the app never moves it)
+- **Quarantine first**: everything is moved to `~/Library/Application Support/Shoubian/Quarantine` first and kept for 48 hours by default (24 h / 48 h / 7 days / 30 days selectable). Restore in one click from the quarantine section; space is freed only after emptying quarantine or expiry
+- **Hard-coded protection**: system files, SSH/GPG keys, Keychain, iCloud Drive, Mail/Messages, Photos library, `.git`, `.env`, Docker.raw and more are never scanned or moved; symlinks and protected paths are re-checked before cleanup
+- **List & filters**: size, path, description and badge; filter All / Safe / Review / Locked, search, select safe items, clear selection
+- **Confirm & result**: confirm sheet lists all items; result shows quarantined count, size and log, with restore/empty in the quarantine section
+- **Media folders skipped**: Music / Photos / TV / Podcasts / MobileSync are skipped to avoid macOS media-library permission prompts
+- CLI: `--optimize-test` prints scan totals + `OPTIMIZE OK`; `--optimize-quarantine-test` verifies quarantine, index, restore and protected-path blocking + `QUARANTINE OK`
 
 ### Calculator and Calendar CLI
 

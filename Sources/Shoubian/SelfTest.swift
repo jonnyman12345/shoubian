@@ -125,6 +125,34 @@ enum SelfTest {
         return ok ? 0 : 1
     }
 
+    /// CLI: --optimize-quarantine-test — verify quarantine move, index, restore and protected-path refusal.
+    @MainActor
+    static func optimizeQuarantineTestCLI() -> Int32 {
+        let fm = FileManager.default
+        let home = fm.homeDirectoryForCurrentUser
+        let testDir = home.appendingPathComponent("Library/Caches/Shoubian-QA-QuarantineTest")
+        try? fm.removeItem(at: testDir)
+        try? fm.createDirectory(at: testDir, withIntermediateDirectories: true)
+        let payload = testDir.appendingPathComponent("dummy.bin")
+        try? Data(repeating: 1, count: 8192).write(to: payload)
+        let item = OptimizeItem(title: "QA隔离测试", detail: "", path: testDir.path, size: 8192,
+                                safety: .safe, category: "应用缓存", command: "", action: .remove)
+        let result = SystemOptimizeStore.quarantineItems([item], retentionHours: 1)
+        let store = SystemOptimizeStore()
+        let q = store.quarantine.first(where: { $0.originalPath == testDir.path })
+        let moved = q != nil && !fm.fileExists(atPath: testDir.path)
+        if let q { store.restore(q) }
+        let restored = fm.fileExists(atPath: testDir.path)
+        try? fm.removeItem(at: testDir)
+        let prot = OptimizeItem(title: "受保护系统缓存", detail: "", path: "/System/Library/Caches", size: 1,
+                                safety: .safe, category: "应用缓存", command: "", action: .remove)
+        let protResult = SystemOptimizeStore.quarantineItems([prot], retentionHours: 1)
+        let ok = result.quarantinedCount == 1 && moved && restored && store.quarantine.isEmpty && protResult.quarantinedCount == 0 && !protResult.errors.isEmpty
+        print("QUARANTINE count=\(result.quarantinedCount) moved=\(moved) restored=\(restored) list=\(store.quarantine.count) protectedBlocked=\(protResult.quarantinedCount == 0) errors=\(result.errors.count)")
+        print("QUARANTINE \(ok ? "OK" : "FAIL")")
+        return ok ? 0 : 1
+    }
+
     /// CLI: --optimize-test — scan System Data categories without deleting anything.
     @MainActor
     static func optimizeTestCLI() -> Int32 {
@@ -137,7 +165,7 @@ enum SelfTest {
         for item in items.sorted(by: { $0.size > $1.size }).prefix(8) {
             print("OPTIMIZE ITEM \(item.safety.rawValue) \(SystemFormat.storage(UInt64(max(0, item.size)))) \(item.title) | \(item.displayPath) | \(item.command)")
         }
-        let ok = !items.isEmpty && !safe.isEmpty && items.allSatisfy { !$0.command.isEmpty }
+        let ok = !items.isEmpty && !safe.isEmpty && items.allSatisfy { $0.action == .manual ? !$0.command.isEmpty : $0.command.isEmpty } && !items.contains { SystemOptimizeStore.isProtectedPath($0.path) }
         print("OPTIMIZE \(ok ? "OK" : "FAIL")")
         return ok ? 0 : 1
     }

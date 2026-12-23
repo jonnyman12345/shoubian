@@ -94,6 +94,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if args.contains("--optimize-test") {
             exit(MainActor.assumeIsolated { SelfTest.optimizeTestCLI() })
         }
+        if args.contains("--optimize-quarantine-test") {
+            exit(MainActor.assumeIsolated { SelfTest.optimizeQuarantineTestCLI() })
+        }
         if args.contains("--calculator-test") {
             exit(MainActor.assumeIsolated { SelfTest.calculatorTestCLI() })
         }

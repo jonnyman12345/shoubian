@@ -18,6 +18,12 @@ struct SystemOptimizeView: View {
         .onAppear { store.scanIfNeeded() }
         .sheet(isPresented: $store.showConfirm) { OptimizeConfirmView(store: store) }
         .sheet(isPresented: $store.showResult) { OptimizeResultView(store: store) }
+        .alert("清空隔离区？", isPresented: $store.showPurgeConfirm) {
+            Button("取消", role: .cancel) { }
+            Button("清空", role: .destructive) { store.purgeAll() }
+        } message: {
+            Text(L("将永久删除隔离区内的所有文件并释放空间，此操作无法恢复。"))
+        }
     }
 
     private var topbar: some View {
@@ -27,7 +33,7 @@ struct SystemOptimizeView: View {
                 .font(.system(size: 12))
                 .foregroundColor(Theme.sub)
             Spacer()
-            ChipView(icon: "lock.fill", text: "本机扫描 · 不自动删除")
+            ChipView(icon: "archivebox.fill", text: "先入隔离区 · 可恢复")
         }
         .padding(.horizontal, 26)
         .frame(height: 58)
@@ -79,6 +85,7 @@ struct SystemOptimizeView: View {
             summaryTile(L("扫描总量"), SystemFormat.storage(UInt64(max(0, store.totalBytes))), "internaldrive", [Color(hex: 0x8D9EFF), Color(hex: 0x4F5BD5)])
             summaryTile(L("可安全释放"), SystemFormat.storage(UInt64(max(0, store.safeBytes))), "checkmark.shield", [Color(hex: 0x5AD08A), Color(hex: 0x1B9E5A)])
             summaryTile(L("需确认"), SystemFormat.storage(UInt64(max(0, store.reviewBytes))), "exclamationmark.triangle", [Color(hex: 0xF6B85C), Color(hex: 0xD97706)])
+            summaryTile(L("隔离区"), SystemFormat.storage(UInt64(max(0, store.quarantineBytes))), "archivebox", [Color(hex: 0x64748B), Color(hex: 0x475569)])
         }
     }
 
@@ -184,7 +191,7 @@ struct SystemOptimizeView: View {
             Button {
                 store.toggle(item)
             } label: {
-                Image(systemName: isSelected ? "checkmark.square.fill" : (item.selectable ? "square" : "minus.square"))
+                Image(systemName: isSelected ? "checkmark.square.fill" : (item.selectable ? "square" : "lock.fill"))
                     .font(.system(size: 15))
                     .foregroundColor(item.selectable ? (isSelected ? Color(hex: 0x2563EB) : Color(hex: 0xA7A7B0)) : Color(hex: 0xD0D0D6))
             }
@@ -251,7 +258,7 @@ struct SystemOptimizeView: View {
     private var footnote: some View {
         HStack(spacing: 6) {
             Image(systemName: "info.circle").font(.system(size: 10))
-            Text("需确认项会先移到废纸篓，清空废纸篓后才真正释放磁盘空间；安全项直接删除后应用会自动重建。")
+            Text("所有清理都会先移入隔离区（默认保留 48 小时，可恢复），清空隔离区或到期后才真正释放磁盘空间；锁定项受保护，不会移动。")
                 .font(.system(size: 11))
             Spacer()
         }
@@ -291,10 +298,14 @@ struct SystemOptimizeView: View {
                     if store.isCleaning {
                         HStack(spacing: 8) {
                             ProgressView().controlSize(.small)
-                            Text("正在清理…").font(.system(size: 11.5)).foregroundColor(Theme.sub)
+                            Text("正在移入隔离区…").font(.system(size: 11.5)).foregroundColor(Theme.sub)
                         }
                     }
                 }
+
+                Rectangle().fill(Color(hex: 0xEBEBEF)).frame(height: 1)
+
+                quarantineSection
 
                 Rectangle().fill(Color(hex: 0xEBEBEF)).frame(height: 1)
 
@@ -303,11 +314,10 @@ struct SystemOptimizeView: View {
                     statLine("项目总数", String(store.items.count))
                     statLine("安全项", String(store.items.filter { $0.safety == .safe }.count))
                     statLine("需确认", String(store.items.filter { $0.safety == .review }.count))
-                    statLine("手动项", String(store.items.filter { $0.safety == .manual }.count))
+                    statLine("锁定项", String(store.items.filter { $0.safety == .manual }.count))
                     statLine("上次扫描", store.lastScanDate.map { SystemFormat.time($0) } ?? "—")
-                    if store.lastSafeFreed > 0 || store.lastTrashed > 0 {
-                        statLine("上次安全释放", SystemFormat.storage(UInt64(max(0, store.lastSafeFreed))))
-                        statLine("上次移入废纸篓", SystemFormat.storage(UInt64(max(0, store.lastTrashed))))
+                    if let r = store.cleanupResult, r.quarantinedCount > 0 {
+                        statLine("上次隔离", LF("%@ 项 · %@", String(r.quarantinedCount), SystemFormat.storage(UInt64(max(0, r.quarantinedBytes)))))
                     }
                 }
 
@@ -315,10 +325,10 @@ struct SystemOptimizeView: View {
 
                 VStack(alignment: .leading, spacing: 9) {
                     Text("使用说明").font(.system(size: 12, weight: .semibold)).foregroundColor(Color(hex: 0x55555A))
-                    noteRow("只扫描常见系统数据：应用缓存、日志、Xcode/包管理器缓存、应用数据、虚拟化与模型缓存；不扫描个人文档、照片和聊天记录。")
-                    noteRow("安全项删除后可自动重建；需确认项移到废纸篓，清空废纸篓后才释放空间。")
-                    noteRow("手动项只显示处理命令，不在 App 内执行；Docker、模拟器等请确认后再清理。")
-                    noteRow("清理前请关闭正在进行的 Xcode 构建、下载或模型运行。扫描与清理均在本机完成，不上传。")
+                    noteRow("只扫描常见系统数据：应用缓存、日志、Xcode / 包管理器 / 创意工具缓存、应用数据、本地模型；不扫描个人文档、照片和聊天记录。")
+                    noteRow("安全项与需确认项清理后都先进入隔离区，默认保留 48 小时，可在隔离区一键恢复；清空隔离区或到期后才真正释放空间。")
+                    noteRow("锁定项受保护或需要手动命令：系统文件、SSH/GPG 密钥、钥匙串、iCloud Drive、邮件信息、照片库、.git、.env、Docker.raw 等不会移动。")
+                    noteRow("清理前请关闭正在进行的 Xcode 构建、下载或模型运行。扫描、隔离与清理均在本机完成，不上传。")
                 }
             }
             .padding(.horizontal, 18)
@@ -327,6 +337,71 @@ struct SystemOptimizeView: View {
         }
         .frame(width: 278)
         .background(Color(hex: 0xFAFAFB))
+    }
+
+    private var quarantineSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Text("隔离区").font(.system(size: 12, weight: .semibold)).foregroundColor(Color(hex: 0x55555A))
+                Spacer()
+                Text(LF("%@ 项 · %@", String(store.quarantine.count), SystemFormat.storage(UInt64(max(0, store.quarantineBytes)))))
+                    .font(.system(size: 10.5)).foregroundColor(Color(hex: 0x9A9AA0))
+            }
+            HStack(spacing: 6) {
+                Text("保留时间").font(.system(size: 10.5)).foregroundColor(Color(hex: 0x8A8A90))
+                Picker("", selection: Binding(get: { store.quarantineRetentionHours }, set: { store.setRetention($0) })) {
+                    Text("24 小时").tag(24)
+                    Text("48 小时").tag(48)
+                    Text("7 天").tag(168)
+                    Text("30 天").tag(720)
+                }
+                .labelsHidden()
+                .controlSize(.small)
+                .frame(width: 92)
+            }
+            if let msg = store.quarantineMessage, !msg.isEmpty {
+                Text(msg).font(.system(size: 10.5)).foregroundColor(Color(hex: 0x0E8F7E))
+                    .lineLimit(2)
+            }
+            if store.quarantine.isEmpty {
+                Text("隔离区为空。清理的项目会先放在这里，可随时恢复。")
+                    .font(.system(size: 10.5)).foregroundColor(Color(hex: 0x9A9AA0))
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                VStack(spacing: 6) {
+                    ForEach(store.quarantine.prefix(4)) { item in
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(item.title).font(.system(size: 10.5, weight: .medium)).foregroundColor(Color(hex: 0x3A3A3C)).lineLimit(1)
+                                Text(LF("%@ · %@", SystemFormat.storage(UInt64(max(0, item.size))), store.remainingText(item)))
+                                    .font(.system(size: 9.5)).foregroundColor(Color(hex: 0x9A9AA0))
+                            }
+                            Spacer(minLength: 0)
+                            Button("恢复") { store.restore(item) }
+                                .font(.system(size: 10))
+                                .buttonStyle(.plain)
+                                .foregroundColor(Color(hex: 0x2563EB))
+                        }
+                        .padding(.vertical, 3)
+                    }
+                    if store.quarantine.count > 4 {
+                        Text(LF("还有 %@ 项", String(store.quarantine.count - 4)))
+                            .font(.system(size: 10)).foregroundColor(Color(hex: 0x9A9AA0))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+                HStack(spacing: 8) {
+                    Button("恢复全部") { store.restoreAll() }
+                        .buttonStyle(GhostButtonStyle())
+                        .frame(maxWidth: .infinity)
+                    Button("清空隔离区") { store.showPurgeConfirm = true }
+                        .buttonStyle(GhostButtonStyle())
+                        .frame(maxWidth: .infinity)
+                }
+                Text("清空前不释放空间；到期会自动删除。")
+                    .font(.system(size: 9.5)).foregroundColor(Color(hex: 0x9A9AA0))
+            }
+        }
     }
 
     private func statLine(_ title: String, _ value: String) -> some View {
@@ -359,9 +434,9 @@ struct OptimizeConfirmView: View {
                     .font(.system(size: 18))
                     .foregroundColor(Color(hex: 0xD97706))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(LF("确认清理 %@ 项？", String(store.pendingItems.count)))
+                    Text(LF("确认移入隔离区 %@ 项？", String(store.pendingItems.count)))
                         .font(.system(size: 16, weight: .semibold))
-                    Text(LF("共 %@；安全项直接删除，需确认项移到废纸篓。", SystemFormat.storage(UInt64(max(0, store.pendingItems.reduce(0) { $0 + $1.size })))))
+                    Text(LF("共 %@；全部项目先进入隔离区，默认保留 %@，可随时恢复。", SystemFormat.storage(UInt64(max(0, store.pendingItems.reduce(0) { $0 + $1.size }))), store.quarantineRetentionLabel))
                         .font(.system(size: 11.5))
                         .foregroundColor(Theme.sub)
                 }
@@ -376,15 +451,15 @@ struct OptimizeConfirmView: View {
                                 Text(item.title).font(.system(size: 12.5, weight: .medium))
                                 Text(LocalizedStringKey(item.safety.title))
                                     .font(.system(size: 9.5, weight: .semibold))
-                                    .foregroundColor(item.action == .trash ? Color(hex: 0xB45309) : Color(hex: 0x18794E))
+                                    .foregroundColor(item.safety == .safe ? Color(hex: 0x18794E) : Color(hex: 0xB45309))
                                     .padding(.horizontal, 6).padding(.vertical, 2)
-                                    .background((item.action == .trash ? Color(hex: 0xFFF3E0) : Color(hex: 0xE8F7EF)), in: Capsule())
+                                    .background((item.safety == .safe ? Color(hex: 0xE8F7EF) : Color(hex: 0xFFF3E0)), in: Capsule())
                                 Spacer()
                                 Text(SystemFormat.storage(UInt64(max(0, item.size))))
                                     .font(.system(size: 11.5, weight: .medium)).monospacedDigit()
                             }
                             Text(item.displayPath).font(.system(size: 10)).foregroundColor(Color(hex: 0x9A9AA0)).lineLimit(1).truncationMode(.middle)
-                            Text(item.command)
+                            Text(item.command.isEmpty ? L("移入隔离区（可恢复）") : item.command)
                                 .font(.system(size: 10, design: .monospaced))
                                 .foregroundColor(Color(hex: 0x6B7280))
                                 .lineLimit(2)
@@ -400,13 +475,13 @@ struct OptimizeConfirmView: View {
             .frame(maxHeight: 330)
 
             HStack {
-                Text("确认后将按上方命令执行，删除操作不可撤销（需确认项可在废纸篓中恢复）")
+                Text("清理后可在「隔离区」恢复；清空隔离区或到期后才真正释放磁盘空间。")
                     .font(.system(size: 10.5))
                     .foregroundColor(Color(hex: 0x9A9AA0))
                 Spacer()
                 Button("取消") { store.showConfirm = false }
                     .buttonStyle(GhostButtonStyle())
-                Button("确认清理") { store.performCleanup() }
+                Button("移入隔离区") { store.performCleanup() }
                     .buttonStyle(PrimaryButtonStyle())
             }
         }
@@ -426,9 +501,9 @@ struct OptimizeResultView: View {
                     .font(.system(size: 20))
                     .foregroundColor(Color(hex: 0x1B9E5A))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("清理完成").font(.system(size: 16, weight: .semibold))
+                    Text("已移入隔离区").font(.system(size: 16, weight: .semibold))
                     if let r = store.cleanupResult {
-                        Text(LF("安全项释放 %@；移到废纸篓 %@", SystemFormat.storage(UInt64(max(0, r.safeBytes))), SystemFormat.storage(UInt64(max(0, r.trashBytes)))))
+                        Text(LF("已隔离 %@ 项 · %@；可在隔离区恢复", String(r.quarantinedCount), SystemFormat.storage(UInt64(max(0, r.quarantinedBytes)))))
                             .font(.system(size: 11.5)).foregroundColor(Theme.sub)
                     }
                 }
