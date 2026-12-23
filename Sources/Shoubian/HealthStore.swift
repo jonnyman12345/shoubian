@@ -280,9 +280,28 @@ final class HealthStore: ObservableObject {
     func loadDemo() {
         reset()
         let thumb = makeDemoReportThumbnail()
-        let att = HealthAttachment(name: "年度体检报告-示例.pdf", kind: .pdfText, text: "", thumbnail: thumb, pageInfo: LF("%@ 页 · 已提取文字", "2"))
-        messages.append(HealthMessage(role: .user, text: "帮我看看这份体检报告，有哪些指标需要注意？", attachments: [att], date: Date().addingTimeInterval(-120)))
-        let reply = """
+        let en = isEnglishUI
+        let att = HealthAttachment(name: en ? "Annual-Health-Report-Sample.pdf" : "年度体检报告-示例.pdf",
+                                   kind: .pdfText, text: "", thumbnail: thumb,
+                                   pageInfo: LF("%@ 页 · 已提取文字", "2"))
+        let userText = en ? "Please review this medical report — which results should I pay attention to?"
+            : "帮我看看这份体检报告，有哪些指标需要注意？"
+        messages.append(HealthMessage(role: .user, text: userText, attachments: [att], date: Date().addingTimeInterval(-120)))
+        let reply = en ? """
+        Conclusion: this sample report has no critical values requiring immediate action, but 3 items are worth rechecking or improving.
+
+        Key items in the report:
+        • Total cholesterol 6.1 mmol/L ↑ — slightly above the usual upper limit; may relate to diet, weight or genetics. Recheck lipids in 3 months.
+        • Uric acid 480 μmol/L ↑ — elevated. Drink plenty of water, limit alcohol and sugary drinks, and avoid high-purine foods.
+        • Fasting glucose 5.9 mmol/L — near the upper limit of normal. Consider HbA1c if there is family history or weight concerns.
+
+        Next steps:
+        1. Bring the full report to a GP or internal medicine clinic so a doctor can interpret it together with your age, sex, symptoms and medical history.
+        2. Adjust diet and exercise for 2–3 months, then recheck lipids, uric acid and glucose.
+        3. Seek care immediately if you develop chest pain, tightness, breathing difficulty or obvious swelling.
+
+        This is a health reference and cannot replace a doctor's in-person assessment.
+        """ : """
         结论：这份示例报告没有需要立即处理的危急值，但有 3 项建议复查或改善。
 
         从报告里看到的主要项目：

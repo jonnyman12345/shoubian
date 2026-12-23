@@ -7,8 +7,8 @@ A native SwiftUI toolbox for macOS (Apple silicon, macOS 14+). Current tools: **
 ## Download
 
 - GitHub Releases: https://github.com/jonnyman12345/shoubian/releases/latest
-- Mirror 1 (gh-proxy.org): https://gh-proxy.org/https://github.com/jonnyman12345/shoubian/releases/download/v0.25.0/Shoubian-0.25.0-arm64.dmg
-- Mirror 2 (ghproxy.net): https://ghproxy.net/https://github.com/jonnyman12345/shoubian/releases/download/v0.25.0/Shoubian-0.25.0-arm64.dmg
+- Mirror 1 (gh-proxy.org): https://gh-proxy.org/https://github.com/jonnyman12345/shoubian/releases/download/v0.25.1/Shoubian-0.25.1-arm64.dmg
+- Mirror 2 (ghproxy.net): https://ghproxy.net/https://github.com/jonnyman12345/shoubian/releases/download/v0.25.1/Shoubian-0.25.1-arm64.dmg
 
 > Mirror usage: prepend the mirror prefix directly to the original GitHub URL. Mirrors only accelerate Release downloads and repository clones; GitHub web pages and Issues still need a proxy.
 
@@ -219,6 +219,8 @@ Medical LLM-powered Q&A and report interpretation:
 - AI health reference only — not a substitute for a doctor's diagnosis; seek emergency care for chest pain, breathing difficulty or other urgent symptoms
 - CLI: `--health-test`; with a report image or PDF: `--health-test-image report.png`
 
+![Health Assistant](docs/screenshots/health-en.png)
+
 ### PDF tools
 
 Three tabs:
@@ -345,6 +347,8 @@ Other CLI checks:
 
 ```bash
 "build/手边.app/Contents/MacOS/Shoubian" --sysinfo-test
+"build/手边.app/Contents/MacOS/Shoubian" --health-test
+"build/手边.app/Contents/MacOS/Shoubian" --health-test-image report.png
 "build/手边.app/Contents/MacOS/Shoubian" --optimize-test
 "build/手边.app/Contents/MacOS/Shoubian" --ocr-test image.png
 "build/手边.app/Contents/MacOS/Shoubian" --pdf-tools-test input.pdf /tmp/out

@@ -376,7 +376,7 @@ struct HealthView: View {
                                                startPoint: .top, endPoint: .bottom),
                                 in: Circle()
                             )
-                            .opacity(canSend ? 1 : 0.35)
+                            .opacity(canSend ? 1 : 0.5)
                     }
                     .buttonStyle(.plain)
                     .disabled(!canSend)
