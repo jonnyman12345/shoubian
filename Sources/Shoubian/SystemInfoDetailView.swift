@@ -547,6 +547,7 @@ struct SystemInfoDetailView: View {
                         kvRow("核心数", gpu.map { String($0.coreCount) } ?? "—")
                         kvRow("内存占用", gpu?.memoryUsed.map(SystemFormat.memory) ?? "—")
                         kvRow("已分配内存", gpu?.memoryAllocated.map(SystemFormat.memory) ?? "—")
+                        kvRow("FPS", s.fps.map { String(format: "%.0f", $0) } ?? "—")
                     }
                 }
                 .frame(width: 210)
@@ -559,10 +560,13 @@ struct SystemInfoDetailView: View {
                 SystemDetailChart(store: store, range: $range, title: "GPU 内存占用",
                                   primary: \.gpuMemory, primaryColor: Color(hex: 0xA78BFA),
                                   minMax: 1, legendPrimary: "内存占用")
+                SystemDetailChart(store: store, range: $range, title: "FPS",
+                                  primary: \.fps, primaryColor: Color(hex: 0x22A06B),
+                                  minMax: 30, legendPrimary: "FPS")
             }
 
             panel(title: "说明") {
-                Text("GPU 利用率、核心数与内存占用读取自系统 IOAccelerator。ANE、实时 FPS 与进程级 GPU 占用需要额外系统采样，本页暂未显示。")
+                Text("GPU 利用率、核心数与内存占用读取自系统 IOAccelerator；FPS 由显示器刷新回调统计。ANE 与进程级 GPU 占用需要额外系统采样，本页暂未显示。")
                     .font(.system(size: 11.5))
                     .foregroundColor(Color(hex: 0x7C7C84))
                     .fixedSize(horizontal: false, vertical: true)

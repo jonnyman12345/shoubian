@@ -164,6 +164,7 @@ struct SystemSnapshot {
     var effCoreCount: Int = 0
     var osVersion: String = ""
     var thermalState: ProcessInfo.ThermalState = .nominal
+    var fps: Double? = nil
 }
 
 struct SystemHistoryPoint: Identifiable {
@@ -179,6 +180,7 @@ struct SystemHistoryPoint: Identifiable {
     let swapUsed: Double
     let gpuMemory: Double
     let pressureLevel: Double
+    let fps: Double
 }
 
 enum SystemFormat {
@@ -295,6 +297,7 @@ final class SystemInfoStore: ObservableObject {
     private var pingFetchDate = Date.distantPast
     private var diskInfoDate = Date.distantPast
     private let processSampler = SystemProcessSampler()
+    private let fpsMonitor = DisplayFPSMonitor()
     private var processFetching = false
     private var processFetchDate = Date.distantPast
     private var smartFetching = false
@@ -426,6 +429,7 @@ final class SystemInfoStore: ObservableObject {
 
         // 网络
         s.network = sampleNetwork()
+        s.fps = fpsMonitor.sample()
 
         // 系统概况
         s.uptime = ProcessInfo.processInfo.systemUptime
@@ -454,7 +458,8 @@ final class SystemInfoStore: ObservableObject {
                                        netTx: s.network?.txRate ?? 0,
                                        swapUsed: Double(s.swapUsed),
                                        gpuMemory: Double(s.gpu?.memoryUsed ?? 0),
-                                       pressureLevel: Double(s.memoryPressureLevel))
+                                       pressureLevel: Double(s.memoryPressureLevel),
+                                       fps: s.fps ?? 0)
         history.append(point)
         if history.count > 90000 {
             history.removeFirst(history.count - 90000)

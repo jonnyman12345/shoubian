@@ -1884,3 +1884,4 @@
 "介质错误" = "Media errors";
 "正在读取 SMART 信息（需内置 smartctl 或已安装 smartmontools）…" = "Reading SMART information (needs bundled smartctl or smartmontools)…";
 "读取自 NVMe SMART 日志（smartctl）" = "Read from the NVMe SMART log (smartctl)";
+"GPU 利用率、核心数与内存占用读取自系统 IOAccelerator；FPS 由显示器刷新回调统计。ANE 与进程级 GPU 占用需要额外系统采样，本页暂未显示。" = "GPU utilization, cores and memory come from IOAccelerator; FPS is measured from display refresh callbacks. ANE and per-process GPU usage need extra sampling and are not shown here.";
