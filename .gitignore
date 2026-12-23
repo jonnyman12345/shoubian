@@ -9,3 +9,4 @@ samples/*.ofd
 *.log
 
 samples/idphoto/
+Resources/health-defaults.json

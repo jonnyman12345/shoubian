@@ -7,8 +7,8 @@ A native SwiftUI toolbox for macOS (Apple silicon, macOS 14+). Current tools: **
 ## Download
 
 - GitHub Releases: https://github.com/jonnyman12345/shoubian/releases/latest
-- Mirror 1 (gh-proxy.org): https://gh-proxy.org/https://github.com/jonnyman12345/shoubian/releases/download/v0.25.1/Shoubian-0.25.1-arm64.dmg
-- Mirror 2 (ghproxy.net): https://ghproxy.net/https://github.com/jonnyman12345/shoubian/releases/download/v0.25.1/Shoubian-0.25.1-arm64.dmg
+- Mirror 1 (gh-proxy.org): https://gh-proxy.org/https://github.com/jonnyman12345/shoubian/releases/download/v0.25.2/Shoubian-0.25.2-arm64.dmg
+- Mirror 2 (ghproxy.net): https://ghproxy.net/https://github.com/jonnyman12345/shoubian/releases/download/v0.25.2/Shoubian-0.25.2-arm64.dmg
 
 > Mirror usage: prepend the mirror prefix directly to the original GitHub URL. Mirrors only accelerate Release downloads and repository clones; GitHub web pages and Issues still need a proxy.
 
@@ -215,6 +215,7 @@ Medical LLM-powered Q&A and report interpretation:
 - Ask health questions by text, or upload medical reports and lab-result photos (JPG / PNG / HEIC) or PDFs; text PDFs are extracted, scanned PDFs are converted to images for the vision model
 - The model first reads key indicators, then explains abnormal items and common possibilities, suggests which department to visit, what to recheck and lifestyle changes
 - The conversation stays only in this session on this Mac. "New chat" clears it; you can stop generation or retry a failed request. Expand API settings on the right to change the endpoint, model or API key and test the connection
+- Default medical model settings are pre-filled on first launch, so the app works on another Mac without extra configuration; you can still switch to your own endpoint or key
 - Privacy: uploaded report images/PDFs and questions are sent to the medical model API for analysis; cover ID numbers, phone numbers and other sensitive details first
 - AI health reference only — not a substitute for a doctor's diagnosis; seek emergency care for chest pain, breathing difficulty or other urgent symptoms
 - CLI: `--health-test`; with a report image or PDF: `--health-test-image report.png`

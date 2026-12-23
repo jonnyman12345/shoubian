@@ -7,8 +7,8 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 ## 下载
 
 - GitHub Release 页面：https://github.com/jonnyman12345/shoubian/releases/latest
-- 国内加速镜像 1（gh-proxy.org）：https://gh-proxy.org/https://github.com/jonnyman12345/shoubian/releases/download/v0.25.1/Shoubian-0.25.1-arm64.dmg
-- 国内加速镜像 2（ghproxy.net）：https://ghproxy.net/https://github.com/jonnyman12345/shoubian/releases/download/v0.25.1/Shoubian-0.25.1-arm64.dmg
+- 国内加速镜像 1（gh-proxy.org）：https://gh-proxy.org/https://github.com/jonnyman12345/shoubian/releases/download/v0.25.2/Shoubian-0.25.2-arm64.dmg
+- 国内加速镜像 2（ghproxy.net）：https://ghproxy.net/https://github.com/jonnyman12345/shoubian/releases/download/v0.25.2/Shoubian-0.25.2-arm64.dmg
 
 > 镜像用法：在 `https://` 后直接拼接原始 GitHub 下载地址；镜像仅加速 Release 文件下载与仓库克隆，GitHub 网页/Issues 仍需要代理。
 
@@ -255,6 +255,7 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 - 支持文字问答，也可以上传体检报告、化验单照片（JPG / PNG / HEIC）或 PDF；文字版 PDF 自动提取文字，扫描版自动转成图片交给视觉模型
 - 模型先识别报告里的关键指标，再解释异常项目、常见可能原因，并给出建议就诊科室、可能需要复查的项目和生活方式建议
 - 对话只保存在本机本次会话；支持「新对话」清空、停止生成、失败重试；右侧可展开「接口设置」更换接口地址 / 模型 / API Key 并测试连接
+- 首次打开已预置默认医学大模型接入信息，换机器安装后无需重新填写即可使用；也可改成自己的接口 / Key
 - 隐私：上传的报告图片/PDF 与问题会发送到医学大模型接口用于分析；请先遮住身份证号、手机号等敏感信息
 - AI 健康参考不替代医生诊断；遇到胸痛、呼吸困难等急症请立即就医
 - CLI 验证：`--health-test`；带报告图片或 PDF：`--health-test-image 报告.png`
@@ -351,7 +352,7 @@ HEIC / PNG / WebP / JPG 批量互转，可调质量与尺寸。
 ./build.command
 ```
 
-产物：`build/手边.app` 和 `~/Downloads/手边-0.25.1-arm64.dmg`（约 120 MB）。
+产物：`build/手边.app` 和 `~/Downloads/手边-0.25.2-arm64.dmg`（约 120 MB）。
 
 > 若 Command Line Tools 被系统更新到 27.3 且缺少 `libSwiftUIMacros.dylib`（编译报 `plugin for module 'SwiftUIMacros' not found`），`build.command` 会自动回退使用 `MacOSX26.5.sdk`。
 

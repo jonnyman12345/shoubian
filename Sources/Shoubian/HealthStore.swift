@@ -58,9 +58,26 @@ final class HealthStore: ObservableObject {
 
     init() {
         let d = UserDefaults.standard
-        baseURL = d.string(forKey: Self.keyBaseURL) ?? HealthEngine.defaultBaseURL
-        model = d.string(forKey: Self.keyModel) ?? HealthEngine.defaultModel
-        apiKey = d.string(forKey: Self.keyAPIKey) ?? ProcessInfo.processInfo.environment["SHOUBIAN_HEALTH_KEY"] ?? ""
+        let bundled = Self.bundledDefaults()
+        let bundledBase = (bundled["baseURL"] as? String) ?? HealthEngine.defaultBaseURL
+        let bundledModel = (bundled["model"] as? String) ?? HealthEngine.defaultModel
+        let bundledKey = (bundled["apiKey"] as? String) ?? ""
+        let savedBase = d.string(forKey: Self.keyBaseURL) ?? ""
+        let savedModel = d.string(forKey: Self.keyModel) ?? ""
+        let savedKey = d.string(forKey: Self.keyAPIKey) ?? ""
+        baseURL = savedBase.isEmpty ? bundledBase : savedBase
+        model = savedModel.isEmpty ? bundledModel : savedModel
+        apiKey = !savedKey.isEmpty ? savedKey : (!bundledKey.isEmpty ? bundledKey : (ProcessInfo.processInfo.environment["SHOUBIAN_HEALTH_KEY"] ?? ""))
+    }
+
+    /// 构建时打进 app 的默认接入信息（Resources/health-defaults.json，不提交到 git）。
+    private static func bundledDefaults() -> [String: Any] {
+        guard let url = Bundle.main.url(forResource: "health-defaults", withExtension: "json"),
+              let data = try? Data(contentsOf: url),
+              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            return [:]
+        }
+        return obj
     }
 
     var config: HealthConfig {
