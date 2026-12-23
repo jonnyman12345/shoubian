@@ -213,8 +213,9 @@ enum ParcelAPI {
         return nil
     }
 
-    /// 极数本源免费版快递查询（备用源，仅支持 圆通/申通/顺丰/中通/极兔；顺丰/中通/极兔需手机尾号）
+    /// 极数本源免费版快递查询（备用源，支持 韵达/圆通/申通/顺丰/中通/极兔；顺丰/中通/极兔需手机尾号）
     private static let apizeroCodes: [String: String] = [
+        "yunda": "yunda",
         "yuantong": "yto",
         "shentong": "sto",
         "shunfeng": "sf",
@@ -297,6 +298,8 @@ enum ParcelAPI {
             state = "5"
         } else if st.contains("RETURN") || desc.contains("退回") || desc.contains("退签") {
             state = "6"
+        } else if st.contains("PROBLEM") || desc.contains("异常") || desc.contains("疑难") {
+            state = "2"
         } else if let s = d.state {
             switch s {
             case 1: state = "1"
