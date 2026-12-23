@@ -7,8 +7,8 @@ A native SwiftUI toolbox for macOS (Apple silicon, macOS 14+). Current tools: **
 ## Download
 
 - GitHub Releases: https://github.com/jonnyman12345/shoubian/releases/latest
-- Mirror 1 (gh-proxy.org): https://gh-proxy.org/https://github.com/jonnyman12345/shoubian/releases/download/v0.28.0/Shoubian-0.28.0-arm64.dmg
-- Mirror 2 (ghproxy.net): https://ghproxy.net/https://github.com/jonnyman12345/shoubian/releases/download/v0.28.0/Shoubian-0.28.0-arm64.dmg
+- Mirror 1 (gh-proxy.org): https://gh-proxy.org/https://github.com/jonnyman12345/shoubian/releases/download/v0.30.1/Shoubian-0.30.1-arm64.dmg
+- Mirror 2 (ghproxy.net): https://ghproxy.net/https://github.com/jonnyman12345/shoubian/releases/download/v0.30.1/Shoubian-0.30.1-arm64.dmg
 
 > Mirror usage: prepend the mirror prefix directly to the original GitHub URL. Mirrors only accelerate Release downloads and repository clones; GitHub web pages and Issues still need a proxy.
 
@@ -260,7 +260,7 @@ Open **E-Books** in the sidebar. It wraps [heartleo/zlib](https://github.com/hea
 - **Multiple search conditions**: search by title, author, ISBN or DOI; switch between **Books / Articles**; multi-select formats (EPUB / PDF / MOBI / AZW3 / TXT / DJVU / FB2 / RTF / LIT and more), multi-select languages (Chinese / English / Japanese / Korean / French / German / Spanish / Russian and 15 in total), publication year range, exact match, and sort order (Default / Most popular / Best match / Recently added / Title A–Z / Title Z–A / Year / Largest file / Smallest file). Filters re-run the search automatically and can be reset in one click; 20 results per page with cover, authors, year, publisher, format and size
 - **Download**: choose a folder (default `~/Downloads/电子书`); runs `zlib download <id:hash> --dir <folder> --json`, shows progress and a completion banner, and can reveal the file in Finder
 - **Account**: shows name, email, Premium and today's remaining quota; sign out when needed
-- **Notes**: searching works without signing in; downloading requires your own Z-Library account. The session and files stay on this Mac; downloaded content is for personal study only and must comply with local copyright rules
+- **Notes**: searching and downloading require your own Z-Library account. The session and files stay on this Mac; downloaded content is for personal study only and must comply with local copyright rules
 - CLI: `--zlib-test` checks the bundled binary and available domains; `--zlib-test "dune"` verifies search (when signed in) and prints the first 3 books
 
 ![E-Books](docs/screenshots/ebook.png)
@@ -495,7 +495,7 @@ Info.plist / Package.swift / build.command
 - Video download only handles content you are allowed to save; DRM / paid / private content is unsupported. Some platforms require browser cookies, and reading browser cookies may need Full Disk Access.
 - System Optimize: all cleanups move items into `~/Library/Application Support/Shoubian/Quarantine` first (48 hours by default; 24 h / 48 h / 7 days / 30 days selectable) and keep using disk space until quarantine is emptied or items expire. Locked paths (system files, SSH/GPG keys, Keychain, iCloud Drive, Mail/Messages, Photos library, `.git`, `.env`, Docker.raw and more) are never moved; protected paths and symlinks are re-checked before cleanup. Close running Xcode builds, downloads and model runs before cleaning.
 - System info: reads local interfaces only (no network). GPU utilization comes from IOAccelerator, FPS from CVDisplayLink, CPU frequency/temperature/fan and ANE power from bundled macmon (MIT), disk SMART from bundled smartctl (GPL). Some fields may be unavailable on other macOS versions or VMs; per-process GPU usage needs extra privileges and is not shown.
-- E-Books: talks to Z-Library through the bundled zlib CLI; searching works without signing in, downloading requires your own Z-Library account. The session lives in `~/.config/zlib`; the password is passed to the CLI only for sign-in and is not saved by Shoubian. Search and download depend on the network and working Z-Library domains (mirrors can change); downloaded files stay in the chosen local folder and are for personal study only.
+- E-Books: talks to Z-Library through the bundled zlib CLI and requires your own Z-Library account for search and download. The session lives in `~/.config/zlib`; the password is passed to the CLI only for sign-in and is not saved by Shoubian. Search and download depend on the network and working Z-Library domains (mirrors can change); downloaded files stay in the chosen local folder and are for personal study only.
 - Health Assistant: uploaded reports/images/PDFs and questions are sent to the configured medical model API for analysis; the conversation stays in the current session. Default endpoint settings are pre-bundled (`Resources/health-defaults.json` is git-ignored) and can be replaced on the right; cover ID numbers and phone numbers first. AI output is for reference only and is not a diagnosis; seek emergency care for urgent symptoms.
 - Currency rates are indicative only; actual bank or card rates may include spreads.
 - This project is not yet released under an open-source license; all rights reserved.

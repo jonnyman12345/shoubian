@@ -494,6 +494,7 @@ final class ZlibStore: ObservableObject {
             errorMessage = bad
             return
         }
+        guard profile != nil else { needsLogin = true; return }
         await performSearch(query: q, target: reset ? 1 : page + 1, reset: reset)
     }
 
@@ -530,7 +531,7 @@ final class ZlibStore: ObservableObject {
     func previousPage() async {
         guard page > 1, !isSearching else { return }
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !q.isEmpty else { return }
+        guard !q.isEmpty, profile != nil else { return }
         if let bad = yearValidationError() { errorMessage = bad; return }
         await performSearch(query: q, target: page - 1, reset: false)
     }

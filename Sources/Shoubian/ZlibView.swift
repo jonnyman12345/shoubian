@@ -6,7 +6,6 @@ struct ZlibView: View {
     @ObservedObject var store: ZlibStore
     @FocusState private var searchFocused: Bool
     @FocusState private var loginFocus: LoginField?
-    @State private var showLogin = false
 
     private enum LoginField { case domain, email, password }
 
@@ -22,9 +21,6 @@ struct ZlibView: View {
         }
         .background(Color.white)
         .onAppear { store.start() }
-        .onChange(of: store.profile != nil) { _, loggedIn in
-            if loggedIn { showLogin = false }
-        }
         .onChange(of: store.lastDownloadedPath) { _, path in
             guard let path, !path.isEmpty else { return }
             let name = store.lastDownloadedName ?? (path as NSString).lastPathComponent
@@ -41,7 +37,7 @@ struct ZlibView: View {
                 .font(.system(size: 12))
                 .foregroundColor(Theme.sub)
             Spacer()
-            ChipView(icon: "book.closed", text: "可先搜索 · 下载需登录")
+            ChipView(icon: "book.closed", text: "需自己的 Z-Library 账号")
             ChipView(icon: "internaldrive", text: "下载文件保存在本机")
         }
         .padding(.horizontal, 26)
@@ -54,8 +50,16 @@ struct ZlibView: View {
     private var leftArea: some View {
         if store.binaryMissing {
             missingView
-        } else if showLogin && store.profile == nil {
-            loginView
+        } else if store.profile == nil {
+            if store.isCheckingSession {
+                VStack(spacing: 10) {
+                    ProgressView().controlSize(.small)
+                    Text("正在检查登录状态…").font(.system(size: 12)).foregroundColor(Theme.sub)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                loginView
+            }
         } else {
             searchArea
         }
@@ -81,24 +85,6 @@ struct ZlibView: View {
     private var loginView: some View {
         ScrollView {
             VStack(spacing: 18) {
-                HStack {
-                    Button {
-                        showLogin = false
-                    } label: {
-                        HStack(spacing: 4) {
-                            Image(systemName: "chevron.left").font(.system(size: 10, weight: .semibold))
-                            Text("返回搜索").font(.system(size: 11.5, weight: .medium))
-                        }
-                        .foregroundColor(Theme.sub)
-                        .padding(.horizontal, 9)
-                        .frame(height: 26)
-                        .background(Color(hex: 0xF4F4F6), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-                    }
-                    .buttonStyle(.plain)
-                    Spacer()
-                }
-                .padding(.horizontal, 26)
-                .padding(.top, 12)
                 VStack(spacing: 10) {
                     Image(systemName: "book.closed.fill")
                         .font(.system(size: 22))
@@ -542,14 +528,8 @@ struct ZlibView: View {
                     }
                     .frame(height: 28)
                 } else {
-                    Button("下载") {
-                        if store.profile == nil {
-                            showLogin = true
-                        } else {
-                            Task { await store.download(book) }
-                        }
-                    }
-                    .buttonStyle(PrimaryButtonStyle(height: 28, horizontal: 12, fontSize: 12))
+                    Button("下载") { Task { await store.download(book) } }
+                        .buttonStyle(PrimaryButtonStyle(height: 28, horizontal: 12, fontSize: 12))
                     .disabled(store.downloadingID != nil)
                 }
             }
@@ -655,17 +635,11 @@ struct ZlibView: View {
                 Button("退出登录") { Task { await store.logout() } }
                     .buttonStyle(GhostButtonStyle(height: 28, horizontal: 10, fontSize: 11.5))
             } else {
-                HStack(spacing: 5) {
-                    Image(systemName: "person.crop.circle").font(.system(size: 16)).foregroundColor(Theme.faint)
-                    Text("尚未登录").font(.system(size: 12)).foregroundColor(Theme.sub)
-                }
-                Text("现在就可以搜索书目；下载电子书前需要登录自己的 Z-Library 账号，登录状态只保存在本机。")
+                Text("尚未登录").font(.system(size: 12)).foregroundColor(Theme.sub)
+                Text("登录后即可搜索和下载。登录状态保存在本机，不会上传。")
                     .font(.system(size: 11))
                     .foregroundColor(Theme.faint)
                     .lineSpacing(2)
-                    .fixedSize(horizontal: false, vertical: true)
-                Button("登录 Z-Library") { showLogin = true }
-                    .buttonStyle(PrimaryButtonStyle(height: 28, horizontal: 11, fontSize: 11.5))
             }
         }
         .padding(14)

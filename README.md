@@ -7,8 +7,8 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 ## 下载
 
 - GitHub Release 页面：https://github.com/jonnyman12345/shoubian/releases/latest
-- 国内加速镜像 1（gh-proxy.org）：https://gh-proxy.org/https://github.com/jonnyman12345/shoubian/releases/download/v0.28.0/Shoubian-0.28.0-arm64.dmg
-- 国内加速镜像 2（ghproxy.net）：https://ghproxy.net/https://github.com/jonnyman12345/shoubian/releases/download/v0.28.0/Shoubian-0.28.0-arm64.dmg
+- 国内加速镜像 1（gh-proxy.org）：https://gh-proxy.org/https://github.com/jonnyman12345/shoubian/releases/download/v0.30.1/Shoubian-0.30.1-arm64.dmg
+- 国内加速镜像 2（ghproxy.net）：https://ghproxy.net/https://github.com/jonnyman12345/shoubian/releases/download/v0.30.1/Shoubian-0.30.1-arm64.dmg
 
 > 镜像用法：在 `https://` 后直接拼接原始 GitHub 下载地址；镜像仅加速 Release 文件下载与仓库克隆，GitHub 网页/Issues 仍需要代理。
 
@@ -277,7 +277,7 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 - **多种搜索条件**：按书名、作者、ISBN 或 DOI 搜索；可切换 **书籍 / 文章**；格式多选（EPUB / PDF / MOBI / AZW3 / TXT / DJVU / FB2 / RTF / LIT 等）、语言多选（中文 / 英文 / 日文 / 韩文 / 法文 / 德文 / 西班牙文 / 俄文等 15 种）、出版年份起止、精确匹配、排序（默认 / 最热门 / 最佳匹配 / 最近添加 / 标题 A–Z / 标题 Z–A / 年份 / 文件最大 / 文件最小）；变化后自动重新搜索，可一键重置；每页 20 条，显示封面、作者、年份、出版社、格式和大小
 - **下载**：选择下载目录（默认 `~/Downloads/电子书`），调用 `zlib download <id:hash> --dir <目录> --json`；显示下载进度与完成提示，可直接在访达中显示
 - **账户**：右侧显示昵称、邮箱、Premium 与今日剩余下载额度，可退出登录
-- **说明**：搜索无需登录即可使用；下载需要登录自己的 Z-Library 账号；会话与下载文件只保存在本机；下载内容仅供个人学习，请遵守所在地区版权规定
+- **说明**：搜索和下载都需要登录自己的 Z-Library 账号；会话与下载文件只保存在本机；下载内容仅供个人学习，请遵守所在地区版权规定
 - CLI 验证：`--zlib-test` 验证内置二进制与可用域名；`--zlib-test "dune"` 在已登录时验证搜索并打印前 3 条书目
 
 ![电子书](docs/screenshots/ebook.png)
@@ -570,7 +570,7 @@ Info.plist / Package.swift / build.command
 - 视频快剪：依赖本机 ffmpeg（`brew install ffmpeg`）；实现去停顿、分割、混剪、字幕、水印、转 MP4 / 提取音频、审片七个工序，其余（加壳、运镜、整理、觅音、机位、补录 / 去口误）在后续版本加入。音频解码为 16 kHz 单声道做停顿分析，成品画面用 libx264 veryfast crf 20–21 重新编码（1080p 长视频会比源文件慢，属正常）。处理时请保持窗口打开，可随时点「停止」。字幕的「视频转字幕」读取当前加载的视频（不是麦克风，只识别第一条视频）：优先用本机 Whisper 模型（需要 `~/.whisper_venv/bin/mlx_whisper` 与 HuggingFace 缓存的 `mlx-community/whisper-large-v3-turbo`，界面会显示模型是否就绪；1 小时视频大约要几分钟，5 分钟一段一段识别），模型不可用时退回 Apple 语音识别（`NSSpeechRecognitionUsageDescription`，首次使用需在系统弹窗点「允许」；中文 / English 本机离线，日本語 / 한국어 走 Apple 在线识别，需联网；Apple 对没人声的片段会报 No speech detected，程序会跳过该段继续）；识别失败时弹窗会给出分段诊断（切音频失败 / Whisper 出错 / 空字幕各几段），详细日志在 `~/Library/Logs/Shoubian-whisper.log`（含加载文件路径、语言、每段耗时与错误）。没有 Whisper 环境时：右栏「语音识别模型」→「一键安装 Whisper 环境」（需要本机有 uv 或 python3，仅 Apple 芯片 Mac；联网下载约 1.6 GB，优先用 hf-mirror，失败再试官方源；日志实时显示在右栏，可停止）。不安装也能用 Apple 语音识别（中文 / English 离线，日本語 / 한국어 需联网）。也可以在文本框直接编辑或导入自己的 SRT，不需要识别权限。「翻译字幕」优先走「大模型翻译」（右栏可开关、改接口地址 / 模型 / API Key，保存在本机 UserDefaults；兼容 OpenAI 接口，默认 `http://127.0.0.1:18500/v1` 并自动读取本机 Strata 的 api_key，也可填 DeepSeek / Ollama / LM Studio 等）：整批 24 条翻译、编号行数对不上会重试一次，失败自动回退免费翻译（Google 翻译被限流 429 时改用 MyMemory），都连不上时保留原字幕并提示；国内网络使用远程接口时可能需要先打开系统代理。
 - 系统信息：全部读取本机接口（`host_processor_info` / `host_statistics64` / IOKit / sysctl），不联网；GPU 利用率来自 IOAccelerator，FPS 由 CVDisplayLink 统计，CPU 频率/温度/风扇与 ANE 功耗读取内置 macmon（MIT），磁盘 SMART 读取内置 smartctl（GPL）；不同 macOS 版本或虚拟机可能没有部分数据。进程级 GPU 占用需额外系统权限，未显示。
 - 系统优化：所有清理都会先移入 `~/Library/Application Support/Shoubian/Quarantine`（默认 48 小时，可选 24 小时 / 48 小时 / 7 天 / 30 天），隔离期间仍占用磁盘空间；清空隔离区或到期后才真正释放。锁定路径（系统文件、SSH/GPG、Keychain、iCloud Drive、Mail/Messages、Photos、.git、.env、Docker.raw 等）永不移动；清理前会再次校验受保护路径与符号链接。请在清理前关闭正在运行的 Xcode 构建、下载或模型任务。
-- 电子书：通过内置 zlib 命令行访问 Z-Library；搜索无需登录，下载需要自己的 Z-Library 账号；登录会话保存在 `~/.config/zlib`，密码只在登录时传给 CLI、不保存在手边。搜索与下载依赖网络和 Z-Library 可用域名，镜像可能变化；下载文件保存在本机所选目录，内容仅供个人学习，请遵守版权规定。
+- 电子书：通过内置 zlib 命令行访问 Z-Library，搜索和下载都需要自己的 Z-Library 账号；登录会话保存在 `~/.config/zlib`，密码只在登录时传给 CLI、不保存在手边。搜索与下载依赖网络和 Z-Library 可用域名，镜像可能变化；下载文件保存在本机所选目录，内容仅供个人学习，请遵守版权规定。
 - 健康小助手：会把本次上传的报告/图片/PDF 与问题发送到所配置的医学大模型接口；对话仅保存在本次会话。默认接入信息已随包预置（`Resources/health-defaults.json` 未入库），也可在右侧改为自己的接口 / Key；请先遮挡身份证号、手机号等敏感信息。AI 结果仅供参考，不替代医生诊断，急症请立即就医。
 - 系统信息中的项目文件名/进程名可能包含空格或中文，复制报告时已是纯文本；macOS 权限不足时部分进程/网络字段会显示「—」。
 - 暂未添加开源许可证（默认保留所有权利）。
