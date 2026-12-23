@@ -113,6 +113,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let i = args.firstIndex(of: "--health-test-image"), i + 1 < args.count {
             exit(MainActor.assumeIsolated { SelfTest.healthTestCLI(imagePath: args[i + 1]) })
         }
+        if args.contains("--ebook-demo") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) {
+                NotificationCenter.default.post(name: .shoubianZlibDemo, object: nil)
+            }
+        }
         if args.contains("--health-demo") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
                 NotificationCenter.default.post(name: .shoubianHealthDemo, object: nil)
@@ -391,6 +396,7 @@ extension Notification.Name {
     static let shoubianSelectTool = Notification.Name("shoubian.selectTool")
     static let shoubianCurrencyDemo = Notification.Name("shoubian.currencyDemo")
     static let shoubianHealthDemo = Notification.Name("shoubian.healthDemo")
+    static let shoubianZlibDemo = Notification.Name("shoubian.zlibDemo")
     static let shoubianSystemDetail = Notification.Name("shoubian.systemDetail")
     static let shoubianCurrencyOpen = Notification.Name("shoubian.currencyOpen")
     static let shoubianCutDemo = Notification.Name("shoubian.cutDemo")

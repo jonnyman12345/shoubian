@@ -71,15 +71,63 @@ struct ZlibDomain: Identifiable, Equatable {
     var healthy: Bool { status == "healthy" }
 }
 
-enum ZlibFilter: String, CaseIterable, Identifiable {
-    case all, epub, pdf, mobi
+enum ZlibSearchType: String, CaseIterable, Identifiable {
+    case book, article
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .all: return L("全部格式")
-        case .epub: return "EPUB"
-        case .pdf: return "PDF"
-        case .mobi: return "MOBI"
+        case .book: return L("书籍")
+        case .article: return L("文章")
+        }
+    }
+}
+
+enum ZlibFormat: String, CaseIterable, Identifiable {
+    case epub, pdf, mobi, azw3, azw, txt, djvu, djv, fb2, rtf, lit
+    var id: String { rawValue }
+    var title: String { rawValue.uppercased() }
+}
+
+enum ZlibLanguage: String, CaseIterable, Identifiable {
+    case chinese, english, japanese, korean, french, german, spanish, russian
+    case italian, portuguese, arabic, dutch, polish, turkish, hindi
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .chinese: return L("中文")
+        case .english: return L("英文")
+        case .japanese: return L("日文")
+        case .korean: return L("韩文")
+        case .french: return L("法文")
+        case .german: return L("德文")
+        case .spanish: return L("西班牙文")
+        case .russian: return L("俄文")
+        case .italian: return L("意大利文")
+        case .portuguese: return L("葡萄牙文")
+        case .arabic: return L("阿拉伯文")
+        case .dutch: return L("荷兰文")
+        case .polish: return L("波兰文")
+        case .turkish: return L("土耳其文")
+        case .hindi: return L("印地文")
+        }
+    }
+}
+
+enum ZlibSort: String, CaseIterable, Identifiable {
+    case defaultOrder = ""
+    case popular, bestmatch, date, titleA, title, year, filesize, filesizeA
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .defaultOrder: return L("默认排序")
+        case .popular: return L("最热门")
+        case .bestmatch: return L("最佳匹配")
+        case .date: return L("最近添加")
+        case .titleA: return L("标题 A–Z")
+        case .title: return L("标题 Z–A")
+        case .year: return L("年份")
+        case .filesize: return L("文件最大")
+        case .filesizeA: return L("文件最小")
         }
     }
 }
@@ -100,7 +148,13 @@ struct ZlibRunResult: Sendable {
 @MainActor
 final class ZlibStore: ObservableObject {
     @Published var query = ""
-    @Published var filter: ZlibFilter = .all
+    @Published var searchType: ZlibSearchType = .book
+    @Published var formats: Set<ZlibFormat> = []
+    @Published var languages: Set<ZlibLanguage> = []
+    @Published var fromYear = ""
+    @Published var toYear = ""
+    @Published var exactMatch = false
+    @Published var sort: ZlibSort = .defaultOrder
     @Published var results: [ZlibBook] = []
     @Published var page = 1
     @Published var totalPages = 1
@@ -131,6 +185,7 @@ final class ZlibStore: ObservableObject {
     @Published var downloadDirPath: String
 
     private var started = false
+    private var autoSearchTask: Task<Void, Never>?
 
     init() {
         let downloads = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
@@ -214,6 +269,19 @@ final class ZlibStore: ObservableObject {
                 cont.resume(returning: ZlibRunResult(status: p.terminationStatus, out: outText, err: errText))
             }
         }
+    }
+
+    /// Demo state for screenshots and QA: runs a real search with several active filters.
+    func loadDemo() {
+        query = "dune"
+        searchType = .book
+        formats = [.epub]
+        languages = [.english]
+        fromYear = "2000"
+        toYear = "2025"
+        exactMatch = false
+        sort = .popular
+        Task { await search() }
     }
 
     // MARK: lifecycle
@@ -304,22 +372,137 @@ final class ZlibStore: ObservableObject {
         lastDownloadedPath = nil
         lastDownloadedName = nil
         errorMessage = nil
+        resetFilters()
         await loadDomains()
     }
 
     // MARK: search
 
+    var activeFilterCount: Int {
+        var n = 0
+        if searchType == .article { n += 1 }
+        if searchType == .book && !formats.isEmpty { n += 1 }
+        if !languages.isEmpty { n += 1 }
+        if !fromYear.trimmingCharacters(in: .whitespaces).isEmpty || !toYear.trimmingCharacters(in: .whitespaces).isEmpty { n += 1 }
+        if exactMatch { n += 1 }
+        if sort != .defaultOrder { n += 1 }
+        return n
+    }
+
+    var formatsLabel: String {
+        formats.isEmpty ? L("全部格式") : ZlibFormat.allCases.filter { formats.contains($0) }.map(\.title).joined(separator: "、")
+    }
+
+    var languagesLabel: String {
+        languages.isEmpty ? L("全部语言") : ZlibLanguage.allCases.filter { languages.contains($0) }.map(\.title).joined(separator: "、")
+    }
+
+    var yearLabel: String {
+        let f = fromYear.trimmingCharacters(in: .whitespaces)
+        let t = toYear.trimmingCharacters(in: .whitespaces)
+        if f.isEmpty && t.isEmpty { return L("不限年份") }
+        if t.isEmpty { return LF("%@ 年及以后", f) }
+        if f.isEmpty { return LF("%@ 年及以前", t) }
+        return "\(f)–\(t)"
+    }
+
+    var searchPlaceholder: String {
+        searchType == .article ? L("输入标题、作者或 DOI") : L("输入书名、作者或 ISBN")
+    }
+
+    func toggleFormat(_ f: ZlibFormat) {
+        if formats.contains(f) { formats.remove(f) } else { formats.insert(f) }
+        scheduleSearch()
+    }
+
+    func toggleLanguage(_ l: ZlibLanguage) {
+        if languages.contains(l) { languages.remove(l) } else { languages.insert(l) }
+        scheduleSearch()
+    }
+
+    func resetFilters() {
+        searchType = .book
+        formats = []
+        languages = []
+        fromYear = ""
+        toYear = ""
+        exactMatch = false
+        sort = .defaultOrder
+        errorMessage = nil
+    }
+
+    /// Debounced auto-search after filter controls change; year fields wait for Return / 搜索.
+    func scheduleSearch() {
+        autoSearchTask?.cancel()
+        guard hasSearched else { return }
+        autoSearchTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 350_000_000)
+            guard !Task.isCancelled else { return }
+            guard let self else { return }
+            await self.search(reset: true)
+        }
+    }
+
+    private func yearValidationError() -> String? {
+        let f = fromYear.trimmingCharacters(in: .whitespaces)
+        let t = toYear.trimmingCharacters(in: .whitespaces)
+        var fv: Int?
+        var tv: Int?
+        if !f.isEmpty {
+            guard f.count == 4, let v = Int(f), (1000...9999).contains(v) else {
+                return L("起始年份格式有误，请输入 1000–9999 的四位年份")
+            }
+            fv = v
+        }
+        if !t.isEmpty {
+            guard t.count == 4, let v = Int(t), (1000...9999).contains(v) else {
+                return L("截止年份格式有误，请输入 1000–9999 的四位年份")
+            }
+            tv = v
+        }
+        if let fv, let tv, fv > tv {
+            return L("起始年份不能晚于截止年份")
+        }
+        return nil
+    }
+
+    private func makeSearchArgs(query q: String, page target: Int) -> [String] {
+        var args = ["search", q, "--json", "--count", "20", "--page", String(target)]
+        if searchType == .article {
+            args += ["--type", "article"]
+        } else {
+            for f in ZlibFormat.allCases where formats.contains(f) {
+                args += ["--ext", f.rawValue]
+            }
+        }
+        for l in ZlibLanguage.allCases where languages.contains(l) {
+            args += ["--language", l.rawValue]
+        }
+        let f = fromYear.trimmingCharacters(in: .whitespaces)
+        let t = toYear.trimmingCharacters(in: .whitespaces)
+        if let v = Int(f), !f.isEmpty { args += ["--from-year", String(v)] }
+        if let v = Int(t), !t.isEmpty { args += ["--to-year", String(v)] }
+        if exactMatch { args.append("--exact") }
+        if !sort.rawValue.isEmpty { args += ["--order", sort.rawValue] }
+        return args
+    }
+
     func search(reset: Bool = true) async {
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !q.isEmpty else { errorMessage = L("请输入书名、作者或 ISBN"); return }
-        guard profile != nil else { needsLogin = true; return }
-        let target = reset ? 1 : page + 1
+        if let bad = yearValidationError() {
+            errorMessage = bad
+            return
+        }
+        await performSearch(query: q, target: reset ? 1 : page + 1, reset: reset)
+    }
+
+    private func performSearch(query q: String, target: Int, reset: Bool) async {
+        let args = makeSearchArgs(query: q, page: target)
         isSearching = true
         errorMessage = nil
         hasSearched = true
         if reset { results = [] }
-        var args = ["search", q, "--json", "--count", "20", "--page", String(target)]
-        if filter != .all { args += ["--ext", filter.rawValue] }
         let res = await Self.run(args, timeout: 90)
         isSearching = false
         if res.status == 0, let data = res.out.data(using: .utf8),
@@ -346,23 +529,10 @@ final class ZlibStore: ObservableObject {
 
     func previousPage() async {
         guard page > 1, !isSearching else { return }
-        page -= 1
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !q.isEmpty, profile != nil else { return }
-        isSearching = true
-        errorMessage = nil
-        var args = ["search", q, "--json", "--count", "20", "--page", String(page)]
-        if filter != .all { args += ["--ext", filter.rawValue] }
-        let res = await Self.run(args, timeout: 90)
-        isSearching = false
-        if res.status == 0, let data = res.out.data(using: .utf8),
-           let decoded = try? JSONDecoder().decode(ZlibSearchResponse.self, from: data) {
-            results = decoded.books
-            totalPages = max(1, decoded.total_pages ?? 1)
-            totalLabel = LF("第 %@ / %@ 页 · 共 %@ 条", String(page), String(totalPages), String(results.count))
-        } else {
-            errorMessage = Self.cleanError(res.combined)
-        }
+        guard !q.isEmpty else { return }
+        if let bad = yearValidationError() { errorMessage = bad; return }
+        await performSearch(query: q, target: page - 1, reset: false)
     }
 
     // MARK: download

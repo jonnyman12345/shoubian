@@ -6,6 +6,7 @@ struct ZlibView: View {
     @ObservedObject var store: ZlibStore
     @FocusState private var searchFocused: Bool
     @FocusState private var loginFocus: LoginField?
+    @State private var showLogin = false
 
     private enum LoginField { case domain, email, password }
 
@@ -21,6 +22,9 @@ struct ZlibView: View {
         }
         .background(Color.white)
         .onAppear { store.start() }
+        .onChange(of: store.profile != nil) { _, loggedIn in
+            if loggedIn { showLogin = false }
+        }
         .onChange(of: store.lastDownloadedPath) { _, path in
             guard let path, !path.isEmpty else { return }
             let name = store.lastDownloadedName ?? (path as NSString).lastPathComponent
@@ -37,7 +41,7 @@ struct ZlibView: View {
                 .font(.system(size: 12))
                 .foregroundColor(Theme.sub)
             Spacer()
-            ChipView(icon: "book.closed", text: "需自己的 Z-Library 账号")
+            ChipView(icon: "book.closed", text: "可先搜索 · 下载需登录")
             ChipView(icon: "internaldrive", text: "下载文件保存在本机")
         }
         .padding(.horizontal, 26)
@@ -50,13 +54,7 @@ struct ZlibView: View {
     private var leftArea: some View {
         if store.binaryMissing {
             missingView
-        } else if store.isCheckingSession && store.profile == nil && !store.needsLogin {
-            VStack(spacing: 10) {
-                ProgressView().controlSize(.small)
-                Text("正在检查登录状态…").font(.system(size: 12)).foregroundColor(Theme.sub)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-        } else if store.profile == nil {
+        } else if showLogin && store.profile == nil {
             loginView
         } else {
             searchArea
@@ -83,6 +81,24 @@ struct ZlibView: View {
     private var loginView: some View {
         ScrollView {
             VStack(spacing: 18) {
+                HStack {
+                    Button {
+                        showLogin = false
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "chevron.left").font(.system(size: 10, weight: .semibold))
+                            Text("返回搜索").font(.system(size: 11.5, weight: .medium))
+                        }
+                        .foregroundColor(Theme.sub)
+                        .padding(.horizontal, 9)
+                        .frame(height: 26)
+                        .background(Color(hex: 0xF4F4F6), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                    Spacer()
+                }
+                .padding(.horizontal, 26)
+                .padding(.top, 12)
                 VStack(spacing: 10) {
                     Image(systemName: "book.closed.fill")
                         .font(.system(size: 22))
@@ -224,10 +240,14 @@ struct ZlibView: View {
 
     private var searchArea: some View {
         VStack(spacing: 0) {
-            searchBar
-                .padding(.horizontal, 26)
-                .padding(.top, 16)
-                .padding(.bottom, 14)
+            VStack(spacing: 9) {
+                searchBar
+                filterBar
+                yearBar
+            }
+            .padding(.horizontal, 26)
+            .padding(.top, 16)
+            .padding(.bottom, 14)
             if let d = store.downloadError, !d.isEmpty {
                 errorBanner(d)
                     .padding(.horizontal, 26)
@@ -281,7 +301,7 @@ struct ZlibView: View {
                 Image(systemName: "magnifyingglass")
                     .font(.system(size: 13, weight: .medium))
                     .foregroundColor(searchFocused ? Color(hex: 0xC2703A) : Theme.sub)
-                TextField("输入书名、作者或 ISBN", text: $store.query)
+                TextField(store.searchPlaceholder, text: $store.query)
                     .textFieldStyle(.plain)
                     .font(.system(size: 13))
                     .focused($searchFocused)
@@ -297,18 +317,6 @@ struct ZlibView: View {
             .background(Theme.fieldBG, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).stroke(Color(hex: 0xE3E3E7), lineWidth: 1))
 
-            Picker("", selection: $store.filter) {
-                ForEach(ZlibFilter.allCases) { f in
-                    Text(f.title).tag(f)
-                }
-            }
-            .labelsHidden()
-            .pickerStyle(.menu)
-            .frame(width: 108)
-            .onChange(of: store.filter) { _, _ in
-                if store.hasSearched { Task { await store.search() } }
-            }
-
             Button {
                 Task { await store.search() }
             } label: {
@@ -321,6 +329,142 @@ struct ZlibView: View {
             .buttonStyle(PrimaryButtonStyle(height: 36))
             .disabled(store.isSearching)
         }
+    }
+
+    private var filterBar: some View {
+        HStack(spacing: 8) {
+            Picker("", selection: $store.searchType) {
+                ForEach(ZlibSearchType.allCases) { t in
+                    Text(t.title).tag(t)
+                }
+            }
+            .labelsHidden()
+            .pickerStyle(.segmented)
+            .frame(width: 114)
+            .onChange(of: store.searchType) { _, _ in
+                store.scheduleSearch()
+            }
+
+            if store.searchType == .book {
+                Menu {
+                    ForEach(ZlibFormat.allCases) { f in
+                        Toggle(f.title, isOn: Binding(
+                            get: { store.formats.contains(f) },
+                            set: { on in if on != store.formats.contains(f) { store.toggleFormat(f) } }
+                        ))
+                    }
+                } label: {
+                    filterChipLabel(L("格式"), store.formats.isEmpty ? L("全部") : (store.formats.count == 1 ? ZlibFormat.allCases.first(where: { store.formats.contains($0) })!.title : LF("%@ 项", String(store.formats.count))))
+                }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+            }
+
+            Menu {
+                ForEach(ZlibLanguage.allCases) { l in
+                    Toggle(l.title, isOn: Binding(
+                        get: { store.languages.contains(l) },
+                        set: { on in if on != store.languages.contains(l) { store.toggleLanguage(l) } }
+                    ))
+                }
+            } label: {
+                filterChipLabel(L("语言"), store.languages.isEmpty ? L("全部") : (store.languages.count == 1 ? ZlibLanguage.allCases.first(where: { store.languages.contains($0) })!.title : LF("%@ 项", String(store.languages.count))))
+            }
+            .menuStyle(.borderlessButton)
+            .fixedSize()
+
+            Menu {
+                ForEach(ZlibSort.allCases) { s in
+                    Button {
+                        if store.sort != s {
+                            store.sort = s
+                            store.scheduleSearch()
+                        }
+                    } label: {
+                        if store.sort == s {
+                            Label(s.title, systemImage: "checkmark")
+                        } else {
+                            Text(s.title)
+                        }
+                    }
+                }
+            } label: {
+                filterChipLabel(L("排序"), store.sort == .defaultOrder ? L("默认") : store.sort.title)
+            }
+            .menuStyle(.borderlessButton)
+            .fixedSize()
+
+            Button {
+                store.exactMatch.toggle()
+                store.scheduleSearch()
+            } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: store.exactMatch ? "checkmark.circle.fill" : "circle")
+                        .font(.system(size: 11, weight: .medium))
+                    Text("精确匹配").font(.system(size: 11.5, weight: .medium))
+                }
+                .foregroundColor(store.exactMatch ? Color(hex: 0x8A5A2B) : Color(hex: 0x55555A))
+                .padding(.horizontal, 9)
+                .frame(height: 28)
+                .background(store.exactMatch ? Color(hex: 0xFFF2E3) : Color(hex: 0xF7F7F8), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).stroke(store.exactMatch ? Color(hex: 0xE8C49E) : Color(hex: 0xE4E4E8), lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+            .help(L("只返回与输入完全匹配的结果"))
+
+            if store.activeFilterCount > 0 {
+                Button("重置") {
+                    store.resetFilters()
+                    store.scheduleSearch()
+                }
+                .buttonStyle(GhostButtonStyle(height: 28, horizontal: 9, fontSize: 11.5))
+                .help(L("清除格式、语言、年份、排序与精确匹配条件"))
+            }
+            Spacer(minLength: 0)
+        }
+        .frame(height: 30)
+    }
+
+    private var yearBar: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "calendar")
+                .font(.system(size: 11, weight: .medium))
+                .foregroundColor(Theme.sub)
+            Text("出版年份").font(.system(size: 11.5)).foregroundColor(Theme.sub)
+            yearField("起始", text: $store.fromYear)
+            Text("至").font(.system(size: 11.5)).foregroundColor(Theme.faint)
+            yearField("截止", text: $store.toYear)
+            Button("应用") {
+                Task { await store.search() }
+            }
+            .buttonStyle(GhostButtonStyle(height: 28, horizontal: 9, fontSize: 11.5))
+            .disabled(store.isSearching)
+            Text("四位年份，如 2010；留空表示不限").font(.system(size: 10.5)).foregroundColor(Theme.faint)
+            Spacer(minLength: 0)
+        }
+        .frame(height: 28)
+    }
+
+    private func yearField(_ placeholder: String, text: Binding<String>) -> some View {
+        TextField(placeholder, text: text)
+            .textFieldStyle(.plain)
+            .font(.system(size: 11.5))
+            .multilineTextAlignment(.center)
+            .frame(width: 60, height: 28)
+            .background(Theme.fieldBG, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).stroke(Color(hex: 0xE4E4E8), lineWidth: 1))
+            .onSubmit { Task { await store.search() } }
+    }
+
+    private func filterChipLabel(_ title: String, _ value: String) -> some View {
+        Text("\(title)：\(value)")
+            .font(.system(size: 11.5, weight: .medium))
+            .foregroundColor(Color(hex: 0x55555A))
+            .lineLimit(1)
+            .padding(.horizontal, 9)
+            .frame(height: 28)
+            .background(Color(hex: 0xF7F7F8), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).stroke(Color(hex: 0xE4E4E8), lineWidth: 1))
     }
 
     private var emptyResults: some View {
@@ -398,9 +542,15 @@ struct ZlibView: View {
                     }
                     .frame(height: 28)
                 } else {
-                    Button("下载") { Task { await store.download(book) } }
-                        .buttonStyle(PrimaryButtonStyle(height: 28, horizontal: 12, fontSize: 12))
-                        .disabled(store.downloadingID != nil)
+                    Button("下载") {
+                        if store.profile == nil {
+                            showLogin = true
+                        } else {
+                            Task { await store.download(book) }
+                        }
+                    }
+                    .buttonStyle(PrimaryButtonStyle(height: 28, horizontal: 12, fontSize: 12))
+                    .disabled(store.downloadingID != nil)
                 }
             }
         }
@@ -505,14 +655,17 @@ struct ZlibView: View {
                 Button("退出登录") { Task { await store.logout() } }
                     .buttonStyle(GhostButtonStyle(height: 28, horizontal: 10, fontSize: 11.5))
             } else {
-                Text("尚未登录").font(.system(size: 12)).foregroundColor(Theme.sub)
-                Text("登录后即可搜索和下载。登录状态保存在本机，不会上传。")
+                HStack(spacing: 5) {
+                    Image(systemName: "person.crop.circle").font(.system(size: 16)).foregroundColor(Theme.faint)
+                    Text("尚未登录").font(.system(size: 12)).foregroundColor(Theme.sub)
+                }
+                Text("现在就可以搜索书目；下载电子书前需要登录自己的 Z-Library 账号，登录状态只保存在本机。")
                     .font(.system(size: 11))
                     .foregroundColor(Theme.faint)
                     .lineSpacing(2)
-                if store.needsLogin && store.isCheckingSession {
-                    ProgressView().controlSize(.mini)
-                }
+                    .fixedSize(horizontal: false, vertical: true)
+                Button("登录 Z-Library") { showLogin = true }
+                    .buttonStyle(PrimaryButtonStyle(height: 28, horizontal: 11, fontSize: 11.5))
             }
         }
         .padding(14)

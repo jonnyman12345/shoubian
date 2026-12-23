@@ -151,6 +151,10 @@ struct ContentView: View {
                 app.tool = .markdown
                 app.markdown.loadSample()
             }
+            .onReceive(NotificationCenter.default.publisher(for: .shoubianZlibDemo)) { _ in
+                app.tool = .ebook
+                app.ebook.loadDemo()
+            }
             .onReceive(NotificationCenter.default.publisher(for: .shoubianHealthDemo)) { _ in
                 app.tool = .health
                 app.health.loadDemo()
