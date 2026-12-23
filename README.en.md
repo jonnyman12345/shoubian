@@ -2,7 +2,7 @@
 
 [English](README.en.md) | [简体中文](README.md)
 
-A native SwiftUI toolbox for macOS (Apple silicon, macOS 14+). Current tools: **OFD reader / printing**, **Images to PDF**, **ID photo**, **Parcel tracking**, **Archive compress / extract**, **Video download**, **Video cutter**, **Meeting notes**, **Markdown editor**, **Currency converter**, **System info**, **System Optimize**, **Calculator**, **Calendar**, **Health Assistant**, **PDF tools**, **OCR**, **Image convert**, **Color picker**, **QR code**, **Batch rename**. Files are processed locally; parcel tracking sends only the tracking number to Kuaidi100 / ApiZero; currency conversion makes a network request for live rates; Video cutter uses the local ffmpeg; Meeting notes transcribes locally with Whisper and translates online; Health Assistant sends uploaded reports and questions to the medical model API.
+A native SwiftUI toolbox for macOS (Apple silicon, macOS 14+). Current tools: **OFD reader / printing**, **Images to PDF**, **ID photo**, **Parcel tracking**, **Archive compress / extract**, **Video download**, **Video cutter**, **Meeting notes**, **Markdown editor**, **Currency converter**, **System info**, **System Optimize**, **Calculator**, **Calendar**, **Health Assistant**, **E-Books**, **PDF tools**, **OCR**, **Image convert**, **Color picker**, **QR code**, **Batch rename**. Files are processed locally; parcel tracking sends only the tracking number to Kuaidi100 / ApiZero; currency conversion makes a network request for live rates; Video cutter uses the local ffmpeg; Meeting notes transcribes locally with Whisper and translates online; Health Assistant sends uploaded reports and questions to the medical model API; E-Books talks to Z-Library through the bundled zlib CLI and requires your own account.
 
 ## Download
 
@@ -253,6 +253,18 @@ Month-view calendar:
 - All calculations are local and offline
 - CLI: `--calendar-test`
 
+### E-Books (Z-Library)
+Open **E-Books** in the sidebar. It wraps [heartleo/zlib](https://github.com/heartleo/zlib) (v0.0.19, MIT) as a bundled CLI:
+
+- **Sign in**: on open it runs `zlib doctor --json` to find reachable domains and pre-fills the login domain; enter your email and password. The session is stored locally by zlib in `~/.config/zlib`; Shoubian does not save your password
+- **Search**: by title, author or ISBN; filter All formats / EPUB / PDF / MOBI; 20 results per page with cover, authors, year, publisher, format and size
+- **Download**: choose a folder (default `~/Downloads/电子书`); runs `zlib download <id:hash> --dir <folder> --json`, shows progress and a completion banner, and can reveal the file in Finder
+- **Account**: shows name, email, Premium and today's remaining quota; sign out when needed
+- **Notes**: searching and downloading require your own Z-Library account; the session and files stay on this Mac; downloaded content is for personal study only and must comply with local copyright rules
+- CLI: `--zlib-test` checks the bundled binary and available domains; `--zlib-test "dune"` verifies search (when signed in) and prints the first 3 books
+
+![E-Books](docs/screenshots/ebook.png)
+
 ### Health Assistant
 
 Medical LLM-powered Q&A and report interpretation:
@@ -352,6 +364,7 @@ Uses the system `NSColorSampler`: click “Start screen picker”, then click an
 - **Video download**: bundled yt-dlp (`vendor/ytdlp/yt-dlp`, Unlicense); system ffmpeg for merging; Douyin cookie-free detail channel (`ttwid`, `x-tt-argus`, `bit_rate` direct URLs)
 - **OFD → PDF**: Java 21 project in `ofdconverter/` using ofdrw-converter 2.3.7 with the iText engine; bundled jlink runtime
 - **Markdown**: custom block/inline parser, CoreGraphics + CoreText A4 PDF renderer, OOXML `.docx` writer, `/usr/bin/zip` packaging
+- **E-Books**: bundled `zlib` v0.0.19 (Go CLI, MIT, `vendor/zlib/zlib` + `zlib-LICENSE.txt`), invoked via `Process` as `profile` / `doctor` / `login` / `search` / `download` / `logout` with `--json`; search and download JSON decoded with `Codable`, download progress read from stderr; `--zlib-test`
 - **Health Assistant**: URLSession SSE streaming (`stream:true`, parsing `choices[0].delta.content`); `HealthMarkdownView` reuses `MDParser`; JPG/PNG/HEIC/PDF (text or scanned pages)/MD/TXT attachments; `--health-test` / `--health-test-image`
 - **Currency**: ExchangeRate-API `https://open.er-api.com/v6/latest/USD`; cache in UserDefaults (`shoubian.currency.cache.v1`)
 - **Meeting notes**: ffmpeg audio chunking, `mlx_whisper` (or Apple Speech fallback), AVAudioRecorder / AVAudioEngine, LLM translation with Google → MyMemory fallback, `MarkdownDocx`
@@ -411,6 +424,7 @@ Other CLI checks:
 "build/手边.app/Contents/MacOS/Shoubian" --calendar-test               # calendar grid / lunar dates / ISO week
 "build/手边.app/Contents/MacOS/Shoubian" --health-test                 # Health Assistant streaming Q&A
 "build/手边.app/Contents/MacOS/Shoubian" --health-test-image report.md # with MD/PDF/image attachment
+"build/手边.app/Contents/MacOS/Shoubian" --zlib-test                 # E-Books: bundled zlib version + available domains (add a title to test search)
 "build/手边.app/Contents/MacOS/Shoubian" --pdf-tools-test input.pdf /tmp/out
 "build/手边.app/Contents/MacOS/Shoubian" --pdf-translate-test input.pdf zh-CN
 "build/手边.app/Contents/MacOS/Shoubian" --ocr-test image.png
@@ -447,6 +461,7 @@ Sources/Shoubian/
   CalculatorStore.swift / CalculatorView.swift                      Calculator
   CalendarStore.swift / CalendarView.swift                          Calendar (Gregorian + lunar)
   HealthEngine.swift / HealthStore.swift / HealthView.swift / HealthMarkdownView.swift  Health Assistant (SSE streaming + report reading)
+  ZlibStore.swift / ZlibView.swift                                  E-Books (bundled zlib CLI: login / search / download / quota)
   SystemInfoStore.swift / SystemInfoView.swift / SystemInfoDetailView.swift / SystemProcessSampler.swift / DisplayFPSMonitor.swift  System info (dashboard + 6 detail pages)
   SystemOptimizeStore.swift / SystemOptimizeView.swift              System Optimize (three levels + quarantine)
   PDFToolsStore.swift / PDFToolsView.swift                          PDF tools (page edit / to Word / translate)
@@ -460,6 +475,7 @@ vendor/7zip/              Bundled 7zz and License.txt (LGPL / unRAR)
 vendor/ytdlp/             Bundled yt-dlp and LICENSE (Unlicense)
 vendor/smartctl/          Bundled smartctl and COPYING (GPL, for disk SMART)
 vendor/macmon/            Bundled macmon and LICENSE (MIT, for CPU frequency / temperature / fan / ANE)
+vendor/zlib/              Bundled zlib v0.0.19 and LICENSE (MIT, for Z-Library search and download)
 scripts/gen-assets.swift  Icon and test asset generation
 samples/images/           Synthetic images for self-test
 samples/invoice.ofd       (not committed; add your own OFD for verification)
@@ -479,6 +495,7 @@ Info.plist / Package.swift / build.command
 - Video download only handles content you are allowed to save; DRM / paid / private content is unsupported. Some platforms require browser cookies, and reading browser cookies may need Full Disk Access.
 - System Optimize: all cleanups move items into `~/Library/Application Support/Shoubian/Quarantine` first (48 hours by default; 24 h / 48 h / 7 days / 30 days selectable) and keep using disk space until quarantine is emptied or items expire. Locked paths (system files, SSH/GPG keys, Keychain, iCloud Drive, Mail/Messages, Photos library, `.git`, `.env`, Docker.raw and more) are never moved; protected paths and symlinks are re-checked before cleanup. Close running Xcode builds, downloads and model runs before cleaning.
 - System info: reads local interfaces only (no network). GPU utilization comes from IOAccelerator, FPS from CVDisplayLink, CPU frequency/temperature/fan and ANE power from bundled macmon (MIT), disk SMART from bundled smartctl (GPL). Some fields may be unavailable on other macOS versions or VMs; per-process GPU usage needs extra privileges and is not shown.
+- E-Books: talks to Z-Library through the bundled zlib CLI and requires your own Z-Library account. The session lives in `~/.config/zlib`; the password is passed to the CLI only for sign-in and is not saved by Shoubian. Search and download depend on the network and working Z-Library domains (mirrors can change); downloaded files stay in the chosen local folder and are for personal study only.
 - Health Assistant: uploaded reports/images/PDFs and questions are sent to the configured medical model API for analysis; the conversation stays in the current session. Default endpoint settings are pre-bundled (`Resources/health-defaults.json` is git-ignored) and can be replaced on the right; cover ID numbers and phone numbers first. AI output is for reference only and is not a diagnosis; seek emergency care for urgent symptoms.
 - Currency rates are indicative only; actual bank or card rates may include spreads.
 - This project is not yet released under an open-source license; all rights reserved.

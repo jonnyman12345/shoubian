@@ -2,7 +2,7 @@
 
 [简体中文](README.md) | [English](README.en.md)
 
-macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包含工具：**OFD 阅读 / 打印**、**图片转 PDF**、**证件照**、**快递查询**、**压缩解压**、**视频下载**、**视频快剪**、**会议纪要**、**MD文档编辑器**、**全球货币换算**、**系统信息**、**系统优化**、**计算器**、**日历**、**健康小助手**、**PDF 工具**、**截图识字**、**图片压缩转换**、**屏幕取色**、**二维码工具**、**批量重命名**。文件只在本机处理；快递查询仅将单号发送至快递100（部分单号回退极数本源）；货币换算会联网获取实时汇率；视频快剪调用本机 ffmpeg；会议纪要本地用 Whisper 转写，翻译时联网；健康小助手会把上传的报告和问题发送到医学大模型接口。
+macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包含工具：**OFD 阅读 / 打印**、**图片转 PDF**、**证件照**、**快递查询**、**压缩解压**、**视频下载**、**视频快剪**、**会议纪要**、**MD文档编辑器**、**全球货币换算**、**系统信息**、**系统优化**、**计算器**、**日历**、**健康小助手**、**电子书**、**PDF 工具**、**截图识字**、**图片压缩转换**、**屏幕取色**、**二维码工具**、**批量重命名**。文件只在本机处理；快递查询仅将单号发送至快递100（部分单号回退极数本源）；货币换算会联网获取实时汇率；视频快剪调用本机 ffmpeg；会议纪要本地用 Whisper 转写，翻译时联网；健康小助手会把上传的报告和问题发送到医学大模型接口；电子书通过内置 zlib 命令行访问 Z-Library（需登录自己的账号）。
 
 ## 下载
 
@@ -270,6 +270,18 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 - 全部在本机计算，不联网
 - CLI 验证：`--calendar-test`
 
+### 电子书（Z-Library）
+侧栏「电子书」进入，集成 [heartleo/zlib](https://github.com/heartleo/zlib)（v0.0.19，MIT）作为内置命令行组件：
+
+- **登录**：打开时自动执行 `zlib doctor --json` 检测可用域名并填入登录域名；输入邮箱与密码即可登录。登录会话由 zlib 保存在本机 `~/.config/zlib`，手边不保存密码
+- **搜索**：按书名、作者或 ISBN 搜索；支持 全部格式 / EPUB / PDF / MOBI 筛选；每页 20 条，显示封面、作者、年份、出版社、格式和大小
+- **下载**：选择下载目录（默认 `~/Downloads/电子书`），调用 `zlib download <id:hash> --dir <目录> --json`；显示下载进度与完成提示，可直接在访达中显示
+- **账户**：右侧显示昵称、邮箱、Premium 与今日剩余下载额度，可退出登录
+- **说明**：搜索和下载需要自己的 Z-Library 账号；会话与下载文件只保存在本机；下载内容仅供个人学习，请遵守所在地区版权规定
+- CLI 验证：`--zlib-test` 验证内置二进制与可用域名；`--zlib-test "dune"` 在已登录时验证搜索并打印前 3 条书目
+
+![电子书](docs/screenshots/ebook.png)
+
 ### 健康小助手
 侧栏「健康小助手」进入，接入医学大模型的健康问答与报告解读：
 - 支持文字问答，也可以上传体检报告、化验单照片（JPG / PNG / HEIC）、PDF 或 Markdown / TXT 文档；文字版 PDF 自动提取文字，扫描版自动转成图片交给视觉模型
@@ -352,6 +364,7 @@ HEIC / PNG / WebP / JPG 批量互转，可调质量与尺寸。
 - **应用**：SwiftUI + AppKit + PDFKit + CoreGraphics / ImageIO + CoreText（Markdown→PDF）+ Vision（人脸检测 `VNDetectFaceRectanglesRequest`、主体抠图 `VNGenerateForegroundInstanceMaskRequest`）+ CoreImage（蒙版合成）
 - **系统信息**：Darwin `host_processor_info` / `host_statistics64` / `sysctl`、`IOKit.ps`（电池）、`IOKit` `IOAccelerator` / `IOBlockStorageDriver` / `AppleSmartBattery`、`FileManager`（磁盘）、CVDisplayLink（FPS）、内置 `macmon`（IOReport：CPU/GPU 频率、温度、风扇、ANE 功耗）与 `smartctl`（NVMe SMART）；`--sysinfo-test`/`--sysinfo-detail`
 - **系统优化**：三级安全（安全 / 需确认 / 锁定）+ 硬编码保护路径 + 隔离区（`Quarantine/index.json` + `<uuid>/<name>`，可恢复/清空/到期自动清理）+ 新增 Homebrew / pnpm / uv / LM Studio / Adobe / Final Cut / DaVinci 扫描项；`--optimize-test` / `--optimize-quarantine-test`
+- **电子书**：内置 `zlib` v0.0.19（Go CLI，MIT，`vendor/zlib/zlib` + `zlib-LICENSE.txt`），通过 `Process` 调用 `profile` / `doctor` / `login` / `search` / `download` / `logout` 的 `--json` 输出；搜索/下载结果用 `Codable` 解析，下载进度从 stderr 读取；`--zlib-test`
 - **健康小助手**：URLSession SSE 流式 `stream:true` 解析 `choices[0].delta.content`，`HealthMarkdownView` 复用 `MDParser` 渲染；支持 JPG/PNG/HEIC/PDF（文字层/扫描页）/MD/TXT 附件；`--health-test` / `--health-test-image`
 - **快递查询**：URLSession 调用快递100 公共接口（`autonumber/autoComNum` 自动识别 + `query` 查询轨迹），不依赖第三方 SDK；应用内通过 `connectionProxyDictionary` 固定直连
 - **压缩解压**：内置 7-Zip 23.01 命令行 `7zz`（`vendor/7zip/7zz`，LGPL / unRAR 许可，许可证见 `vendor/7zip/License.txt`，打包时放到 `Contents/Resources/bin/7zz`）；tar 系列打包/解包调用系统 `/usr/bin/tar`（bsdtar），其余格式压缩/解压/列表调用 7zz
@@ -486,6 +499,7 @@ Markdown 导出命令行验证：
 "build/手边.app/Contents/MacOS/Shoubian" --calendar-test               # 日历月历 / 农历 / ISO 周数
 "build/手边.app/Contents/MacOS/Shoubian" --health-test                 # 健康小助手：医学大模型流式问答
 "build/手边.app/Contents/MacOS/Shoubian" --health-test-image /tmp/health-report.md  # 带 MD/PDF/图片附件
+"build/手边.app/Contents/MacOS/Shoubian" --zlib-test                 # 电子书：内置 zlib 版本 + 可用域名（已登录可加书名搜索）
 "build/手边.app/Contents/MacOS/Shoubian" --pdf-tools-test 输入.pdf /tmp/out  # PDF 工具：打开/旋转/转 Word/翻译
 "build/手边.app/Contents/MacOS/Shoubian" --ocr-test 图片.png           # Vision OCR
 "build/手边.app/Contents/MacOS/Shoubian" --img-convert-test in.heic /tmp/out jpeg 1920 0.82  # 图片转换
@@ -516,6 +530,7 @@ Sources/Shoubian/
   CalculatorStore.swift / CalculatorView.swift                      计算器
   CalendarStore.swift / CalendarView.swift                          日历（公历 + 农历）
   HealthEngine.swift / HealthStore.swift / HealthView.swift / HealthMarkdownView.swift  健康小助手（SSE 流式 + 报告解读）
+  ZlibStore.swift / ZlibView.swift                                  电子书（内置 zlib CLI：登录 / 搜索 / 下载 / 额度）
   SystemInfoStore.swift / SystemInfoView.swift / SystemInfoDetailView.swift / SystemProcessSampler.swift / DisplayFPSMonitor.swift  系统信息（仪表盘 + 6 个详情页）
   SystemOptimizeStore.swift / SystemOptimizeView.swift              系统优化（三级安全 + 隔离区）
   PDFToolsStore.swift / PDFToolsView.swift                          PDF 工具（编辑页面 / 转 Word / 翻译）
@@ -529,6 +544,7 @@ vendor/7zip/              内置 7zz 与 License.txt（LGPL / unRAR）
 vendor/ytdlp/             内置 yt-dlp 与 LICENSE（Unlicense）
 vendor/smartctl/          内置 smartctl 与 COPYING（GPL，用于磁盘 SMART）
 vendor/macmon/            内置 macmon 与 LICENSE（MIT，用于 CPU 频率/温度/风扇/ANE）
+vendor/zlib/              内置 zlib v0.0.19 与 LICENSE（MIT，用于 Z-Library 搜索下载）
 scripts/gen-assets.swift  图标与测试图片生成脚本
 samples/images/           自测用合成图片
 samples/invoice.ofd       （不提交；自备真实 OFD 用于验证）
@@ -554,6 +570,7 @@ Info.plist / Package.swift / build.command
 - 视频快剪：依赖本机 ffmpeg（`brew install ffmpeg`）；实现去停顿、分割、混剪、字幕、水印、转 MP4 / 提取音频、审片七个工序，其余（加壳、运镜、整理、觅音、机位、补录 / 去口误）在后续版本加入。音频解码为 16 kHz 单声道做停顿分析，成品画面用 libx264 veryfast crf 20–21 重新编码（1080p 长视频会比源文件慢，属正常）。处理时请保持窗口打开，可随时点「停止」。字幕的「视频转字幕」读取当前加载的视频（不是麦克风，只识别第一条视频）：优先用本机 Whisper 模型（需要 `~/.whisper_venv/bin/mlx_whisper` 与 HuggingFace 缓存的 `mlx-community/whisper-large-v3-turbo`，界面会显示模型是否就绪；1 小时视频大约要几分钟，5 分钟一段一段识别），模型不可用时退回 Apple 语音识别（`NSSpeechRecognitionUsageDescription`，首次使用需在系统弹窗点「允许」；中文 / English 本机离线，日本語 / 한국어 走 Apple 在线识别，需联网；Apple 对没人声的片段会报 No speech detected，程序会跳过该段继续）；识别失败时弹窗会给出分段诊断（切音频失败 / Whisper 出错 / 空字幕各几段），详细日志在 `~/Library/Logs/Shoubian-whisper.log`（含加载文件路径、语言、每段耗时与错误）。没有 Whisper 环境时：右栏「语音识别模型」→「一键安装 Whisper 环境」（需要本机有 uv 或 python3，仅 Apple 芯片 Mac；联网下载约 1.6 GB，优先用 hf-mirror，失败再试官方源；日志实时显示在右栏，可停止）。不安装也能用 Apple 语音识别（中文 / English 离线，日本語 / 한국어 需联网）。也可以在文本框直接编辑或导入自己的 SRT，不需要识别权限。「翻译字幕」优先走「大模型翻译」（右栏可开关、改接口地址 / 模型 / API Key，保存在本机 UserDefaults；兼容 OpenAI 接口，默认 `http://127.0.0.1:18500/v1` 并自动读取本机 Strata 的 api_key，也可填 DeepSeek / Ollama / LM Studio 等）：整批 24 条翻译、编号行数对不上会重试一次，失败自动回退免费翻译（Google 翻译被限流 429 时改用 MyMemory），都连不上时保留原字幕并提示；国内网络使用远程接口时可能需要先打开系统代理。
 - 系统信息：全部读取本机接口（`host_processor_info` / `host_statistics64` / IOKit / sysctl），不联网；GPU 利用率来自 IOAccelerator，FPS 由 CVDisplayLink 统计，CPU 频率/温度/风扇与 ANE 功耗读取内置 macmon（MIT），磁盘 SMART 读取内置 smartctl（GPL）；不同 macOS 版本或虚拟机可能没有部分数据。进程级 GPU 占用需额外系统权限，未显示。
 - 系统优化：所有清理都会先移入 `~/Library/Application Support/Shoubian/Quarantine`（默认 48 小时，可选 24 小时 / 48 小时 / 7 天 / 30 天），隔离期间仍占用磁盘空间；清空隔离区或到期后才真正释放。锁定路径（系统文件、SSH/GPG、Keychain、iCloud Drive、Mail/Messages、Photos、.git、.env、Docker.raw 等）永不移动；清理前会再次校验受保护路径与符号链接。请在清理前关闭正在运行的 Xcode 构建、下载或模型任务。
+- 电子书：通过内置 zlib 命令行访问 Z-Library，需要自己的 Z-Library 账号；登录会话保存在 `~/.config/zlib`，密码只在登录时传给 CLI、不保存在手边。搜索与下载依赖网络和 Z-Library 可用域名，镜像可能变化；下载文件保存在本机所选目录，内容仅供个人学习，请遵守版权规定。
 - 健康小助手：会把本次上传的报告/图片/PDF 与问题发送到所配置的医学大模型接口；对话仅保存在本次会话。默认接入信息已随包预置（`Resources/health-defaults.json` 未入库），也可在右侧改为自己的接口 / Key；请先遮挡身份证号、手机号等敏感信息。AI 结果仅供参考，不替代医生诊断，急症请立即就医。
 - 系统信息中的项目文件名/进程名可能包含空格或中文，复制报告时已是纯文本；macOS 权限不足时部分进程/网络字段会显示「—」。
 - 暂未添加开源许可证（默认保留所有权利）。

@@ -45,6 +45,8 @@ struct ContentView: View {
                     CalendarToolView(store: app.calendar)
                 case .health:
                     HealthView(store: app.health)
+                case .ebook:
+                    ZlibView(store: app.ebook)
                 case .pdfTools:
                     PDFToolsView(store: app.pdfTools)
                 case .ocr:

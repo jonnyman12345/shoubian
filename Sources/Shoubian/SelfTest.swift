@@ -93,6 +93,61 @@ enum SelfTest {
         return 1
     }
 
+    /// CLI: --zlib-test [query] — verify bundled zlib binary, mirror doctor and optional logged-in search.
+    @MainActor
+    static func zlibTestCLI(query: String?) -> Int32 {
+        guard let path = ZlibStore.binaryPath() else {
+            print("ZLIB FAIL binary not found")
+            return 1
+        }
+        print("ZLIB binary=\(path)")
+        var done = false
+        var code: Int32 = 1
+        Task { @MainActor in
+            let v = await ZlibStore.run(["version"], timeout: 30)
+            let version = v.combined.trimmingCharacters(in: .whitespacesAndNewlines)
+            print("ZLIB version status=\(v.status) \(version)")
+            if v.status != 0 || !version.contains("v0.0.") {
+                print("ZLIB FAIL version")
+                done = true; code = 1; return
+            }
+            let doc = await ZlibStore.run(["doctor", "--json"], timeout: 60)
+            var healthy = 0
+            if let data = doc.out.data(using: .utf8),
+               let arr = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] {
+                healthy = arr.filter { ($0["status"] as? String) == "healthy" }.count
+                print("ZLIB doctor domains=\(arr.count) healthy=\(healthy)")
+            }
+            if let q = query, !q.isEmpty {
+                let res = await ZlibStore.run(["search", q, "--json", "--count", "3"], timeout: 90)
+                if res.status == 0, let data = res.out.data(using: .utf8),
+                   let decoded = try? JSONDecoder().decode(ZlibSearchResponse.self, from: data) {
+                    print("ZLIB search query=\(q) books=\(decoded.books.count) total_pages=\(decoded.total_pages ?? 0)")
+                    for b in decoded.books.prefix(3) {
+                        print("ZLIB book \(b.id) | \(b.name) | \(b.authorsText) | \(b.year ?? "-") | \(b.extText) | \(b.size ?? "-")")
+                    }
+                    print("ZLIB OK")
+                    done = true; code = 0; return
+                }
+                print("ZLIB search failed: \(ZlibStore.cleanError(res.combined))")
+                done = true; code = 1; return
+            }
+            if healthy > 0 {
+                print("ZLIB OK")
+                done = true; code = 0
+            } else {
+                print("ZLIB FAIL no healthy domain (check network)")
+                done = true; code = 1
+            }
+        }
+        let start = Date()
+        while !done && Date().timeIntervalSince(start) < 160 {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+        }
+        if !done { print("ZLIB FAIL timeout"); return 1 }
+        return code
+    }
+
     /// CLI: --sysinfo-test — print a live system snapshot for verification.
     @MainActor
     static func sysinfoTestCLI() -> Int32 {

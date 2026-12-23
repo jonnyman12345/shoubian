@@ -4,7 +4,7 @@ set -eu
 cd "${0:A:h}"
 
 APP_NAME="手边"
-VERSION="0.28.0"
+VERSION="0.29.0"
 
 if [ -z "${JAVA_HOME:-}" ]; then
   JAVA_HOME="$(/usr/libexec/java_home -v 21 2>/dev/null || true)"
@@ -57,6 +57,9 @@ chmod +x "$APP/Contents/Resources/bin/smartctl"
 cp vendor/smartctl/COPYING "$APP/Contents/Resources/smartctl-COPYING.txt"
 cp vendor/macmon/macmon "$APP/Contents/Resources/bin/macmon"
 chmod +x "$APP/Contents/Resources/bin/macmon"
+cp vendor/zlib/zlib "$APP/Contents/Resources/bin/zlib"
+chmod +x "$APP/Contents/Resources/bin/zlib"
+cp vendor/zlib/LICENSE "$APP/Contents/Resources/zlib-LICENSE.txt"
 cp vendor/macmon/LICENSE "$APP/Contents/Resources/macmon-LICENSE.txt"
 cp ofdconverter/build/dist/lib/*.jar "$APP/Contents/Resources/ofd-helper/lib/"
 rm -rf "$APP/Contents/Resources/ofd-jre"

@@ -91,6 +91,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 NotificationCenter.default.post(name: .shoubianSystemDetail, object: raw)
             }
         }
+        if let i = args.firstIndex(of: "--zlib-test") {
+            let q: String? = (i + 1 < args.count && !args[i + 1].hasPrefix("-")) ? args[i + 1] : nil
+            exit(MainActor.assumeIsolated { SelfTest.zlibTestCLI(query: q) })
+        }
         if args.contains("--optimize-test") {
             exit(MainActor.assumeIsolated { SelfTest.optimizeTestCLI() })
         }

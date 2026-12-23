@@ -62,8 +62,8 @@ struct AboutView: View {
             .padding(.horizontal, 6)
             .padding(.top, 6)
             Text(app.language == .en
-                 ? "System Info · System Optimize · Calculator · Calendar · Health Assistant · PDF Tools · OCR · Image Convert · Color Picker · QR Code · Batch Rename · OFD · Images to PDF · ID Photo · Parcel · Archive · Video Download · Video Cut · Meeting Minutes · Markdown · Currency\nFiles stay local; parcel lookup sends only the tracking number to Kuaidi100; currency and translation use the network; video tools call local ffmpeg; the Health Assistant sends uploaded reports and questions to the medical model API."
-                 : "系统信息 · 系统优化 · 计算器 · 日历 · 健康小助手 · PDF 工具 · 截图识字 · 图片压缩转换 · 屏幕取色 · 二维码工具 · 批量重命名 · OFD 阅读 / 打印 · 图片转 PDF · 证件照 · 快递查询 · 压缩解压 · 视频下载 · 视频快剪 · 会议纪要 · MD文档编辑器 · 货币换算\n文件只在本机处理；快递查询仅将单号发送至快递100；货币换算会联网获取实时汇率；视频快剪调用本机 ffmpeg；健康小助手会把上传的报告和问题发送到医学大模型接口。")
+                 ? "System Info · System Optimize · Calculator · Calendar · Health Assistant · E-Books · PDF Tools · OCR · Image Convert · Color Picker · QR Code · Batch Rename · OFD · Images to PDF · ID Photo · Parcel · Archive · Video Download · Video Cut · Meeting Minutes · Markdown · Currency\nFiles stay local; parcel lookup sends only the tracking number to Kuaidi100; currency and translation use the network; video tools call local ffmpeg; the Health Assistant sends uploaded reports and questions to the medical model API; the E-Books tool talks to Z-Library via the bundled zlib CLI and requires your own account."
+                 : "系统信息 · 系统优化 · 计算器 · 日历 · 健康小助手 · 电子书 · PDF 工具 · 截图识字 · 图片压缩转换 · 屏幕取色 · 二维码工具 · 批量重命名 · OFD 阅读 / 打印 · 图片转 PDF · 证件照 · 快递查询 · 压缩解压 · 视频下载 · 视频快剪 · 会议纪要 · MD文档编辑器 · 货币换算\n文件只在本机处理；快递查询仅将单号发送至快递100；货币换算会联网获取实时汇率；视频快剪调用本机 ffmpeg；健康小助手会把上传的报告和问题发送到医学大模型接口；电子书通过内置 zlib 命令行访问 Z-Library，需要登录自己的账号。")
                 .font(.system(size: 12))
                 .foregroundColor(Theme.sub)
                 .multilineTextAlignment(.center)

@@ -15,6 +15,7 @@ struct HomeView: View {
                         calculatorCard
                         calendarCard
                         healthCard
+                        ebookCard
                         pdfToolsCard
                         ocrCard
                         imageConvertCard
@@ -322,6 +323,19 @@ struct HomeView: View {
         )
     }
 
+    private var ebookCard: some View {
+        ToolCard(
+            title: "电子书",
+            desc: "搜索 Z-Library 电子书与文章，查看作者、年份、格式和大小，一键下载到本机。",
+            icon: "book.closed.fill",
+            iconColors: [Color(hex: 0xF0B27A), Color(hex: 0xC2703A)],
+            glow: Color(hex: 0xC2703A).opacity(0.11),
+            dropHint: "输入书名或作者搜索",
+            buttonTitle: "打开电子书",
+            action: { app.tool = .ebook }
+        )
+    }
+
     private var pdfToolsCard: some View {
         ToolCard(
             title: "PDF 工具",
@@ -416,6 +430,7 @@ struct HomeView: View {
         case "calculator": return "plus.forwardslash.minus"
         case "calendar": return "calendar"
         case "health": return "cross.case.fill"
+        case "ebook": return "book.closed.fill"
         case "pdfTools": return "doc.on.doc"
         case "ocr": return "viewfinder"
         case "imageConvert": return "photo.stack"
@@ -442,6 +457,7 @@ struct HomeView: View {
         case "calculator": return Color(hex: 0x475569)
         case "calendar": return Color(hex: 0xE11D48)
         case "health": return Color(hex: 0x0E9F6E)
+        case "ebook": return Color(hex: 0xC2703A)
         case "pdfTools": return Color(hex: 0x4051D6)
         case "ocr": return Color(hex: 0xE07A1F)
         case "imageConvert": return Color(hex: 0x0F8A5F)
@@ -468,6 +484,7 @@ struct HomeView: View {
         case "calculator": return Color(hex: 0xEEF1F5)
         case "calendar": return Color(hex: 0xFFE9EE)
         case "health": return Color(hex: 0xE7F8F1)
+        case "ebook": return Color(hex: 0xFFF2E3)
         case "pdfTools": return Color(hex: 0xEEF0FF)
         case "ocr": return Color(hex: 0xFFF3E3)
         case "imageConvert": return Color(hex: 0xE9F7EF)
@@ -494,6 +511,7 @@ struct HomeView: View {
         case "calculator": return "计算器"
         case "calendar": return "日历"
         case "health": return "健康小助手"
+        case "ebook": return "电子书"
         case "pdfTools": return "PDF 工具"
         case "ocr": return "截图识字"
         case "imageConvert": return "图片压缩转换"
