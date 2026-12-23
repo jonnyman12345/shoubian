@@ -85,6 +85,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if args.contains("--optimize-test") {
             exit(MainActor.assumeIsolated { SelfTest.optimizeTestCLI() })
         }
+        if args.contains("--calculator-test") {
+            exit(MainActor.assumeIsolated { SelfTest.calculatorTestCLI() })
+        }
+        if args.contains("--calendar-test") {
+            exit(MainActor.assumeIsolated { SelfTest.calendarTestCLI() })
+        }
         if let i = args.firstIndex(of: "--parcel-query"), i + 1 < args.count {
             let code = MainActor.assumeIsolated { SelfTest.parcelQueryCLI(number: args[i + 1]) }
             exit(code)

@@ -2,13 +2,13 @@
 
 [English](README.en.md) | [简体中文](README.md)
 
-A native SwiftUI toolbox for macOS (Apple silicon, macOS 14+). Current tools: **OFD reader / printing**, **Images to PDF**, **ID photo**, **Parcel tracking**, **Archive compress / extract**, **Video download**, **Video cutter**, **Meeting notes**, **Markdown editor**, **Currency converter**, **System info**, **System Optimize**, **PDF tools**, **OCR**, **Image convert**, **Color picker**, **QR code**, **Batch rename**. Files are processed locally; parcel tracking sends only the tracking number to Kuaidi100 / ApiZero; currency conversion makes a network request for live rates; Video cutter uses the local ffmpeg; Meeting notes transcribes locally with Whisper and translates online.
+A native SwiftUI toolbox for macOS (Apple silicon, macOS 14+). Current tools: **OFD reader / printing**, **Images to PDF**, **ID photo**, **Parcel tracking**, **Archive compress / extract**, **Video download**, **Video cutter**, **Meeting notes**, **Markdown editor**, **Currency converter**, **System info**, **System Optimize**, **Calculator**, **Calendar**, **PDF tools**, **OCR**, **Image convert**, **Color picker**, **QR code**, **Batch rename**. Files are processed locally; parcel tracking sends only the tracking number to Kuaidi100 / ApiZero; currency conversion makes a network request for live rates; Video cutter uses the local ffmpeg; Meeting notes transcribes locally with Whisper and translates online.
 
 ## Download
 
 - GitHub Releases: https://github.com/jonnyman12345/shoubian/releases/latest
-- Mirror 1 (gh-proxy.org): https://gh-proxy.org/https://github.com/jonnyman12345/shoubian/releases/download/v0.23.1/Shoubian-0.23.1-arm64.dmg
-- Mirror 2 (ghproxy.net): https://ghproxy.net/https://github.com/jonnyman12345/shoubian/releases/download/v0.23.1/Shoubian-0.23.1-arm64.dmg
+- Mirror 1 (gh-proxy.org): https://gh-proxy.org/https://github.com/jonnyman12345/shoubian/releases/download/v0.24.0/Shoubian-0.24.0-arm64.dmg
+- Mirror 2 (ghproxy.net): https://ghproxy.net/https://github.com/jonnyman12345/shoubian/releases/download/v0.24.0/Shoubian-0.24.0-arm64.dmg
 
 > Mirror usage: prepend the mirror prefix directly to the original GitHub URL. Mirrors only accelerate Release downloads and repository clones; GitHub web pages and Issues still need a proxy.
 
@@ -182,6 +182,31 @@ Scans common macOS “System Data” locations, classifies each item as **Safe /
 - Never deletes automatically; all scanning and cleanup are local
 - Skips media-library folders (Music / Photos / TV / Podcasts / MobileSync) to avoid triggering macOS Media Library permission prompts
 - CLI: `--optimize-test` prints counts, totals and top items, then `OPTIMIZE OK`
+
+### Calculator and Calendar CLI
+
+- `--calculator-test` verifies expression evaluation and history
+- `--calendar-test` verifies the month grid and lunar date
+
+### Calculator
+
+A native light calculator:
+
+- Supports +, −, ×, ÷, decimals, percentages and sign changes, with a live result while typing
+- Press **=** to calculate and add to history (last 30 items); click a history item to reuse its result
+- Keyboard input works for digits and operators; Backspace deletes, Esc clears
+- All calculations are local and offline
+- CLI: `--calculator-test`
+
+### Calendar
+
+Month-view calendar:
+
+- Month grid starting on Monday; previous / next month and back to today; click any date for details
+- Each date shows its lunar date (初一, 初二…) or festival: New Year's Day, Spring Festival, Lantern Festival, Dragon Boat, Qixi, Mid-Autumn, Double Ninth, Laba, New Year's Eve, Women's Day, Labour Day, Children's Day, National Day and more
+- Right panel shows the full date, lunar date, ISO date, weekday, days in month, day of year and week number, with one-click copy
+- All calculations are local and offline
+- CLI: `--calendar-test`
 
 ### PDF tools
 

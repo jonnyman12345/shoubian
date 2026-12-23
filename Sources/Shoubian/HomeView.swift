@@ -12,6 +12,8 @@ struct HomeView: View {
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: 16), GridItem(.flexible(), spacing: 16)], spacing: 16) {
                         systemCard
                         optimizeCard
+                        calculatorCard
+                        calendarCard
                         pdfToolsCard
                         ocrCard
                         imageConvertCard
@@ -280,6 +282,32 @@ struct HomeView: View {
         )
     }
 
+    private var calculatorCard: some View {
+        ToolCard(
+            title: "计算器",
+            desc: "基础四则运算、百分比、小数与正负号，实时显示结果并保留计算历史。",
+            icon: "plus.forwardslash.minus",
+            iconColors: [Color(hex: 0x94A3B8), Color(hex: 0x475569)],
+            glow: Color(hex: 0x475569).opacity(0.10),
+            dropHint: "本机计算 · 键盘可用",
+            buttonTitle: "打开计算器",
+            action: { app.tool = .calculator }
+        )
+    }
+
+    private var calendarCard: some View {
+        ToolCard(
+            title: "日历",
+            desc: "月历视图，显示农历日期与常见节日，可快速切换月份、查看日期详情。",
+            icon: "calendar",
+            iconColors: [Color(hex: 0xFB7185), Color(hex: 0xE11D48)],
+            glow: Color(hex: 0xE11D48).opacity(0.10),
+            dropHint: "本机计算 · 不联网",
+            buttonTitle: "打开日历",
+            action: { app.tool = .calendar }
+        )
+    }
+
     private var pdfToolsCard: some View {
         ToolCard(
             title: "PDF 工具",
@@ -371,6 +399,8 @@ struct HomeView: View {
         case "meeting": return "mic.fill"
         case "systemInfo": return "cpu"
         case "systemOptimize": return "sparkles"
+        case "calculator": return "plus.forwardslash.minus"
+        case "calendar": return "calendar"
         case "pdfTools": return "doc.on.doc"
         case "ocr": return "viewfinder"
         case "imageConvert": return "photo.stack"
@@ -394,6 +424,8 @@ struct HomeView: View {
         case "meeting": return Color(hex: 0xBE185D)
         case "systemInfo": return Color(hex: 0x0F766E)
         case "systemOptimize": return Color(hex: 0xB45309)
+        case "calculator": return Color(hex: 0x475569)
+        case "calendar": return Color(hex: 0xE11D48)
         case "pdfTools": return Color(hex: 0x4051D6)
         case "ocr": return Color(hex: 0xE07A1F)
         case "imageConvert": return Color(hex: 0x0F8A5F)
@@ -417,6 +449,8 @@ struct HomeView: View {
         case "meeting": return Color(hex: 0xFDEFF6)
         case "systemInfo": return Color(hex: 0xE6FFFA)
         case "systemOptimize": return Color(hex: 0xFFF4E0)
+        case "calculator": return Color(hex: 0xEEF1F5)
+        case "calendar": return Color(hex: 0xFFE9EE)
         case "pdfTools": return Color(hex: 0xEEF0FF)
         case "ocr": return Color(hex: 0xFFF3E3)
         case "imageConvert": return Color(hex: 0xE9F7EF)
@@ -440,6 +474,8 @@ struct HomeView: View {
         case "meeting": return "会议纪要"
         case "systemInfo": return "系统信息"
         case "systemOptimize": return "系统优化"
+        case "calculator": return "计算器"
+        case "calendar": return "日历"
         case "pdfTools": return "PDF 工具"
         case "ocr": return "截图识字"
         case "imageConvert": return "图片压缩转换"

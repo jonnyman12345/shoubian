@@ -2,13 +2,13 @@
 
 [简体中文](README.md) | [English](README.en.md)
 
-macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包含工具：**OFD 阅读 / 打印**、**图片转 PDF**、**证件照**、**快递查询**、**压缩解压**、**视频下载**、**视频快剪**、**会议纪要**、**MD文档编辑器**、**全球货币换算**、**系统信息**、**系统优化**、**PDF 工具**、**截图识字**、**图片压缩转换**、**屏幕取色**、**二维码工具**、**批量重命名**。文件只在本机处理；快递查询仅将单号发送至快递100（部分单号回退极数本源）；货币换算会联网获取实时汇率；视频快剪调用本机 ffmpeg；会议纪要本地用 Whisper 转写，翻译时联网。
+macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包含工具：**OFD 阅读 / 打印**、**图片转 PDF**、**证件照**、**快递查询**、**压缩解压**、**视频下载**、**视频快剪**、**会议纪要**、**MD文档编辑器**、**全球货币换算**、**系统信息**、**系统优化**、**计算器**、**日历**、**PDF 工具**、**截图识字**、**图片压缩转换**、**屏幕取色**、**二维码工具**、**批量重命名**。文件只在本机处理；快递查询仅将单号发送至快递100（部分单号回退极数本源）；货币换算会联网获取实时汇率；视频快剪调用本机 ffmpeg；会议纪要本地用 Whisper 转写，翻译时联网。
 
 ## 下载
 
 - GitHub Release 页面：https://github.com/jonnyman12345/shoubian/releases/latest
-- 国内加速镜像 1（gh-proxy.org）：https://gh-proxy.org/https://github.com/jonnyman12345/shoubian/releases/download/v0.23.1/Shoubian-0.23.1-arm64.dmg
-- 国内加速镜像 2（ghproxy.net）：https://ghproxy.net/https://github.com/jonnyman12345/shoubian/releases/download/v0.23.1/Shoubian-0.23.1-arm64.dmg
+- 国内加速镜像 1（gh-proxy.org）：https://gh-proxy.org/https://github.com/jonnyman12345/shoubian/releases/download/v0.24.0/Shoubian-0.24.0-arm64.dmg
+- 国内加速镜像 2（ghproxy.net）：https://ghproxy.net/https://github.com/jonnyman12345/shoubian/releases/download/v0.24.0/Shoubian-0.24.0-arm64.dmg
 
 > 镜像用法：在 `https://` 后直接拼接原始 GitHub 下载地址；镜像仅加速 Release 文件下载与仓库克隆，GitHub 网页/Issues 仍需要代理。
 
@@ -234,6 +234,22 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 - **跳过媒体目录**：Music / Photos / TV / Podcasts / MobileSync 等目录不扫描，避免触发 macOS 媒体库权限弹窗
 - CLI 验证：`--optimize-test` 输出扫描项目数、总大小与分类统计 + `OPTIMIZE OK`
 
+### 计算器
+侧栏「计算器」进入，浅色原生计算器：
+- 支持加、减、乘、除、小数、百分比和正负号，输入时实时显示计算结果
+- 按「=」计算并加入历史记录（最近 30 条）；点击历史项可把结果填回输入框
+- 支持键盘输入数字和运算符，Backspace 退格，Esc 清除
+- 全部在本机计算，不联网
+- CLI 验证：`--calculator-test`
+
+### 日历
+侧栏「日历」进入，月历视图：
+- 月历网格，周一为一周开始；可切换上个月 / 下个月 / 回到今天，点击任意日期查看详情
+- 每个日期下方显示农历日期（初一、初二……）或节日：元旦、春节、元宵、端午、七夕、中秋、重阳、腊八、除夕、妇女节、劳动节、儿童节、国庆等
+- 右侧显示选中日期的完整日期、农历、ISO 日期、星期、本月天数、年中第几天、周数，可一键复制日期
+- 全部在本机计算，不联网
+- CLI 验证：`--calendar-test`
+
 ### PDF 工具
 侧栏「PDF 工具」进入，顶部三个页签：
 
@@ -293,7 +309,7 @@ HEIC / PNG / WebP / JPG 批量互转，可调质量与尺寸。
 ![批量重命名](docs/screenshots/rename.png)
 
 ### 其他
-- **首页**：2 列工具卡片网格（系统信息、系统优化、PDF 工具、截图识字、图片压缩转换、屏幕取色、二维码工具、批量重命名、OFD 阅读、图片转 PDF、证件照、快递查询、压缩解压、视频下载、视频快剪、会议纪要、MD文档编辑器、全球货币换算）；侧栏工具列表可滚动、最近使用（本地最多 12 条）、即将推出占位、隐私说明
+- **首页**：2 列工具卡片网格（系统信息、系统优化、计算器、日历、PDF 工具、截图识字、图片压缩转换、屏幕取色、二维码工具、批量重命名、OFD 阅读、图片转 PDF、证件照、快递查询、压缩解压、视频下载、视频快剪、会议纪要、MD文档编辑器、全球货币换算）；侧栏工具列表可滚动、最近使用（本地最多 12 条）、即将推出占位、隐私说明
 - 把 `.ofd` / 图片 / 视频 / 文件夹拖进窗口自动切换到对应工具
 - Finder 中双击 `.ofd` 可用手边打开（已注册 UTI `local.shoubian.ofd`）
 - 命令行：`手边.app/Contents/MacOS/Shoubian <文件…>` 或用 `open -a 手边.app xxx.ofd`
@@ -324,7 +340,7 @@ HEIC / PNG / WebP / JPG 批量互转，可调质量与尺寸。
 ./build.command
 ```
 
-产物：`build/手边.app` 和 `~/Downloads/手边-0.23.1-arm64.dmg`（约 120 MB）。
+产物：`build/手边.app` 和 `~/Downloads/手边-0.24.0-arm64.dmg`（约 120 MB）。
 
 > 若 Command Line Tools 被系统更新到 27.3 且缺少 `libSwiftUIMacros.dylib`（编译报 `plugin for module 'SwiftUIMacros' not found`），`build.command` 会自动回退使用 `MacOSX26.5.sdk`。
 

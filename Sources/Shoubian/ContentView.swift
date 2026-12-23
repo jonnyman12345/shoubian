@@ -39,6 +39,10 @@ struct ContentView: View {
                     SystemInfoView(store: app.systemInfo)
                 case .systemOptimize:
                     SystemOptimizeView(store: app.systemOptimize)
+                case .calculator:
+                    CalculatorView(store: app.calculator)
+                case .calendar:
+                    CalendarToolView(store: app.calendar)
                 case .pdfTools:
                     PDFToolsView(store: app.pdfTools)
                 case .ocr:

@@ -128,6 +128,51 @@ enum SelfTest {
         return ok ? 0 : 1
     }
 
+    /// CLI: --calculator-test — verify expression evaluation and store input handling.
+    @MainActor
+    static func calculatorTestCLI() -> Int32 {
+        let cases: [(String, Double?)] = [
+            ("1+2×3", 7),
+            ("(1+2)×3", 9),
+            ("8÷2", 4),
+            ("50%", 0.5),
+            ("1÷0", nil),
+            ("−3+5", 2),
+            ("0.1+0.2", 0.3)
+        ]
+        var ok = true
+        for (expr, expected) in cases {
+            let v = CalculatorEngine.evaluate(expr)
+            let pass: Bool
+            if let expected, let v { pass = abs(v - expected) < 1e-9 } else { pass = (v == nil && expected == nil) }
+            print("CALC \(expr) = \(v.map { CalculatorEngine.format($0) } ?? "nil") \(pass ? "OK" : "FAIL")")
+            if !pass { ok = false }
+        }
+        let store = CalculatorStore()
+        store.tap("7"); store.tap("×"); store.tap("8"); store.tap("=")
+        let storePass = store.input == "56" && store.history.first?.result == "56"
+        print("CALC store input=\(store.input) history=\(store.history.count) \(storePass ? "OK" : "FAIL")")
+        ok = ok && storePass
+        print("CALCULATOR \(ok ? "OK" : "FAIL")")
+        return ok ? 0 : 1
+    }
+
+    /// CLI: --calendar-test — verify month grid, today selection and lunar/festival data.
+    @MainActor
+    static func calendarTestCLI() -> Int32 {
+        let store = CalendarStore()
+        let cells = store.days()
+        let today = Date()
+        let hasToday = cells.contains { Calendar(identifier: .gregorian).isDate($0.date, inSameDayAs: today) }
+        let curCount = cells.filter { $0.isInMonth }.count
+        let expected = Calendar(identifier: .gregorian).range(of: .day, in: .month, for: today)?.count ?? 0
+        let title = store.monthTitle(store.displayedMonth)
+        let lunar = store.lunarDescription(today)
+        let ok = hasToday && curCount == expected && !title.isEmpty && !lunar.isEmpty
+        print("CALENDAR title=\(title) cells=\(cells.count) daysInMonth=\(curCount) today=\(hasToday) lunar=\(lunar) \(ok ? "OK" : "FAIL")")
+        return ok ? 0 : 1
+    }
+
     static func ocrCLI(path: String) -> Int32 {
         switch OCRStore.recognizeFile(path) {
         case .success(let text):
