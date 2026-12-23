@@ -23,6 +23,7 @@ enum HealthAttachmentKind: String, Equatable {
     case image
     case pdfText
     case pdfImages
+    case text
 }
 
 struct HealthAttachment: Identifiable, Equatable {
@@ -48,6 +49,16 @@ struct HealthAttachment: Identifiable, Equatable {
     static func prepare(url: URL) -> Result<HealthAttachment, HealthError> {
         let ext = url.pathExtension.lowercased()
         let name = url.lastPathComponent
+        if ["md", "markdown", "txt", "text"].contains(ext) {
+            guard let data = try? Data(contentsOf: url),
+                  let raw = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .utf16) else {
+                return .failure(HealthError(message: LF("无法读取文档：%@", name)))
+            }
+            let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            let capped = trimmed.count > 14000 ? String(trimmed.prefix(14000)) + "\n…（内容较长，已截取前 14000 字）" : trimmed
+            return .success(HealthAttachment(name: name, kind: .text, text: capped, thumbnail: nil,
+                                             pageInfo: LF("%@ · %@ 字", L("Markdown 文档"), String(trimmed.count))))
+        }
         if ext == "pdf" || ext == "ofd" {
             guard let doc = PDFDocument(url: url), doc.pageCount > 0 else {
                 return .failure(HealthError(message: LF("无法读取 PDF：%@", name)))
@@ -85,7 +96,7 @@ struct HealthAttachment: Identifiable, Equatable {
         }
         // 图片（JPG / PNG / HEIC / TIFF…）
         guard let src = CGImageSourceCreateWithURL(url as CFURL, nil) else {
-            return .failure(HealthError(message: LF("不支持的文件类型：%@（支持 JPG/PNG/HEIC/PDF）", name)))
+            return .failure(HealthError(message: LF("不支持的文件类型：%@（支持 JPG/PNG/HEIC/PDF/MD/TXT）", name)))
         }
         let opts: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
@@ -147,6 +158,7 @@ enum HealthEngine {
     5. 不给出处方药的具体剂量或自行用药方案；用药问题请咨询医生或药师。
     6. 遇到危急情况（胸痛、呼吸困难、意识改变、大出血、严重过敏、高热不退等）明确提醒立即就医或拨打当地急救电话。
     7. 回答用简体中文（用户用英文提问时用英文），先给一句简要结论，再分点解释，最后给行动建议；不要制造恐慌，也不要轻描淡写。
+    8. 可以使用简洁的 Markdown 排版（小标题、加粗、列表、表格、引用）提升可读性，不要输出大段代码。
     """
 
     static func normalizedBase(_ raw: String) -> String {

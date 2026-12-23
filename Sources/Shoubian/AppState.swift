@@ -387,7 +387,7 @@ final class AppState: ObservableObject {
         }
         // 健康小助手页：拖入体检报告图片 / PDF 作为附件
         if tool == .health {
-            let docs = urls.filter { isImageURL($0) || $0.pathExtension.lowercased() == "pdf" }
+            let docs = urls.filter { isImageURL($0) || $0.pathExtension.lowercased() == "pdf" || isMarkdownURL($0) }
             if !docs.isEmpty {
                 health.addFiles(urls: docs)
                 return

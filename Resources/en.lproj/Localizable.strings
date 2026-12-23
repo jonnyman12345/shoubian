@@ -1720,3 +1720,10 @@
 "选择文件…" = "Choose files…";
 "隐私与安全" = "Privacy & safety";
 "上传体检报告、化验单照片或 PDF，也可以直接描述症状。\n医学大模型会帮你梳理异常指标、可能原因和下一步建议。" = "Upload medical reports, lab-result photos or PDFs, or simply describe your symptoms.\nThe medical model will help organize abnormal indicators, possible causes and next steps.";
+"%@ · %@ 字" = "%@ · %@ chars";
+"无法读取文档：%@" = "Cannot read document: %@";
+"不支持的文件类型：%@（支持 JPG/PNG/HEIC/PDF/MD/TXT）" = "Unsupported file type: %@ (JPG/PNG/HEIC/PDF/MD/TXT supported)";
+"上传体检报告、化验单照片、PDF 或 MD 文档，也可以直接描述症状。\n医学大模型会帮你梳理异常指标、可能原因和下一步建议。" = "Upload medical reports, lab-result photos, PDFs or MD documents, or simply describe your symptoms.\nThe medical model will help organize abnormal indicators, possible causes and next steps.";
+"JPG · PNG · HEIC · PDF / MD，最多 6 份" = "JPG · PNG · HEIC · PDF / MD, up to 6 files";
+"PDF / MD 报告" = "PDF / MD reports";
+"支持文字与图片问答，可上传体检报告、化验单照片、PDF 或 MD 文档做初步解读。" = "Text and image Q&A. Upload a medical report, lab photo, PDF or MD document for a preliminary interpretation.";

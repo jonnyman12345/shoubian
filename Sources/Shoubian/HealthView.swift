@@ -117,7 +117,7 @@ struct HealthView: View {
                 Text("读懂体检报告，先问健康小助手")
                     .font(.system(size: 23, weight: .semibold))
                     .foregroundColor(Color(hex: 0x1D1D1F))
-                Text("上传体检报告、化验单照片或 PDF，也可以直接描述症状。\n医学大模型会帮你梳理异常指标、可能原因和下一步建议。")
+                Text("上传体检报告、化验单照片、PDF 或 MD 文档，也可以直接描述症状。\n医学大模型会帮你梳理异常指标、可能原因和下一步建议。")
                     .font(.system(size: 12.5))
                     .foregroundColor(Color(hex: 0x6E6E73))
                     .multilineTextAlignment(.center)
@@ -147,7 +147,7 @@ struct HealthView: View {
 
                 HStack(spacing: 14) {
                     featureBadge(icon: "photo.on.rectangle", text: "JPG / PNG / HEIC")
-                    featureBadge(icon: "doc.text", text: "PDF 报告")
+                    featureBadge(icon: "doc.text", text: "PDF / MD 报告")
                     featureBadge(icon: "lock.fill", text: "对话只存本机")
                 }
                 .padding(.top, 2)
@@ -452,7 +452,7 @@ struct HealthView: View {
                     .background(Color(hex: 0xEAF8F2), in: Capsule())
                     .lineLimit(1)
             }
-            Text("支持文字与图片问答，可上传体检报告、化验单照片或 PDF 做初步解读。")
+            Text("支持文字与图片问答，可上传体检报告、化验单照片、PDF 或 MD 文档做初步解读。")
                 .font(.system(size: 11))
                 .foregroundColor(Color(hex: 0x7C7C84))
                 .lineSpacing(2.5)
@@ -518,7 +518,7 @@ struct HealthView: View {
                 Text("拖入报告，或点击选择")
                     .font(.system(size: 11.5, weight: .medium))
                     .foregroundColor(Color(hex: 0x3A3A3C))
-                Text("JPG · PNG · HEIC · PDF，最多 6 份")
+                Text("JPG · PNG · HEIC · PDF / MD，最多 6 份")
                     .font(.system(size: 10))
                     .foregroundColor(Color(hex: 0x9A9AA0))
             }
@@ -635,16 +635,16 @@ struct HealthThumb: View {
                     .font(.system(size: size * 0.32))
                     .foregroundColor(dark ? .white : Color(hex: 0x8A8A90))
             }
-            if attachment.kind != .image {
+            if attachment.kind == .pdfText || attachment.kind == .pdfImages || attachment.kind == .text {
                 VStack {
                     HStack {
                         Spacer()
-                        Text("PDF")
+                        Text(attachment.kind == .text ? "MD" : "PDF")
                             .font(.system(size: 7.5, weight: .bold))
                             .foregroundColor(.white)
                             .padding(.horizontal, 4)
                             .padding(.vertical, 1.5)
-                            .background(Color(hex: 0xD9534F), in: RoundedRectangle(cornerRadius: 3))
+                            .background(attachment.kind == .text ? Color(hex: 0x0E9F6E) : Color(hex: 0xD9534F), in: RoundedRectangle(cornerRadius: 3))
                             .padding(3)
                     }
                     Spacer()
@@ -720,12 +720,7 @@ struct HealthMessageRow: View {
                     .foregroundColor(.white)
             }
             VStack(alignment: .leading, spacing: 0) {
-                Text(message.text)
-                    .font(.system(size: 13.5))
-                    .foregroundColor(Color(hex: 0x1D1D1F))
-                    .lineSpacing(4.5)
-                    .textSelection(.enabled)
-                    .fixedSize(horizontal: false, vertical: true)
+                HealthMarkdownView(markdown: message.text)
                     .padding(.horizontal, 15)
                     .padding(.vertical, 12)
                     .background(Color.white, in: RoundedRectangle(cornerRadius: 15, style: .continuous))

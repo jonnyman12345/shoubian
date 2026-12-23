@@ -114,7 +114,7 @@ final class HealthStore: ObservableObject {
 
     func chooseFiles() {
         let p = NSOpenPanel()
-        p.allowedContentTypes = [.image, .pdf]
+        p.allowedContentTypes = [.image, .pdf, .plainText, UTType(filenameExtension: "md") ?? .plainText]
         p.allowsOtherFileTypes = true
         p.allowsMultipleSelection = true
         p.canChooseDirectories = false
@@ -270,6 +270,8 @@ final class HealthStore: ObservableObject {
                 let n = att.images.count
                 textParts.append("【附件：\(att.name)（\(att.pageInfo)，共 \(n) 张图片）】请逐页识别报告内容后解读。")
                 images.append(contentsOf: att.images)
+            case .text:
+                textParts.append("【附件文档：\(att.name)（\(att.pageInfo)）】\n\(att.text)")
             }
         }
         let fullText = textParts.joined(separator: "\n\n")
@@ -305,33 +307,39 @@ final class HealthStore: ObservableObject {
             : "帮我看看这份体检报告，有哪些指标需要注意？"
         messages.append(HealthMessage(role: .user, text: userText, attachments: [att], date: Date().addingTimeInterval(-120)))
         let reply = en ? """
-        Conclusion: this sample report has no critical values requiring immediate action, but 3 items are worth rechecking or improving.
+        ### Conclusion
+        This sample report has **no critical values** requiring immediate action, but **3 items** are worth rechecking or improving.
 
-        Key items in the report:
-        • Total cholesterol 6.1 mmol/L ↑ — slightly above the usual upper limit; may relate to diet, weight or genetics. Recheck lipids in 3 months.
-        • Uric acid 480 μmol/L ↑ — elevated. Drink plenty of water, limit alcohol and sugary drinks, and avoid high-purine foods.
-        • Fasting glucose 5.9 mmol/L — near the upper limit of normal. Consider HbA1c if there is family history or weight concerns.
+        ### Key results
+        | Item | Result | Reference | Note |
+        |---|---|---|---|
+        | Total cholesterol | 6.1 mmol/L ↑ | < 5.2 | Slightly high |
+        | Uric acid | 480 μmol/L ↑ | 208–428 | Elevated |
+        | Fasting glucose | 5.9 mmol/L | 3.9–6.1 | Near upper limit |
 
-        Next steps:
-        1. Bring the full report to a GP or internal medicine clinic so a doctor can interpret it together with your age, sex, symptoms and medical history.
+        ### Next steps
+        1. Bring the full report to a GP or internal medicine clinic so a doctor can interpret it with your age, sex, symptoms and history.
         2. Adjust diet and exercise for 2–3 months, then recheck lipids, uric acid and glucose.
-        3. Seek care immediately if you develop chest pain, tightness, breathing difficulty or obvious swelling.
+        3. Seek care immediately for chest pain, tightness, breathing difficulty or obvious swelling.
 
-        This is a health reference and cannot replace a doctor's in-person assessment.
+        > This is a health reference and cannot replace a doctor's in-person assessment.
         """ : """
-        结论：这份示例报告没有需要立即处理的危急值，但有 3 项建议复查或改善。
+        ### 结论
+        这份示例报告有 **3 项** 建议复查或改善，没有需要立即处理的危急值。
 
-        从报告里看到的主要项目：
-        • 总胆固醇 6.1 mmol/L ↑ —— 略高于常见参考上限，可能与饮食、体重、遗传等有关，建议 3 个月后复查血脂。
-        • 尿酸 480 μmol/L ↑ —— 偏高，注意多喝水、少喝酒和含糖饮料，避免高嘌呤饮食。
-        • 空腹血糖 5.9 mmol/L —— 接近正常上限，建议结合家族史和体重情况，必要时查糖化血红蛋白。
+        ### 重点指标
+        | 项目 | 结果 | 参考范围 | 提示 |
+        |---|---|---|---|
+        | 总胆固醇 | 6.1 mmol/L ↑ | < 5.2 | 略高 |
+        | 尿酸 | 480 μmol/L ↑ | 208–428 | 偏高 |
+        | 空腹血糖 | 5.9 mmol/L | 3.9–6.1 | 接近上限 |
 
-        下一步建议：
+        ### 下一步建议
         1. 带着完整报告去全科或内科门诊，由医生结合年龄、性别、症状和既往病史判断。
         2. 先通过饮食和运动调整 2–3 个月，再复查血脂、尿酸和血糖。
         3. 如果出现胸痛、胸闷、呼吸困难或明显水肿，请立即就医。
 
-        以上为健康参考，不能替代医生面诊。
+        > 以上为健康参考，不能替代医生面诊。
         """
         messages.append(HealthMessage(role: .assistant, text: reply, date: Date().addingTimeInterval(-60)))
     }
