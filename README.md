@@ -2,13 +2,13 @@
 
 [简体中文](README.md) | [English](README.en.md)
 
-macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包含工具：**OFD 阅读 / 打印**、**图片转 PDF**、**证件照**、**快递查询**、**压缩解压**、**视频下载**、**视频快剪**、**会议纪要**、**MD文档编辑器**、**全球货币换算**、**系统信息**、**系统优化**、**计算器**、**日历**、**PDF 工具**、**截图识字**、**图片压缩转换**、**屏幕取色**、**二维码工具**、**批量重命名**。文件只在本机处理；快递查询仅将单号发送至快递100（部分单号回退极数本源）；货币换算会联网获取实时汇率；视频快剪调用本机 ffmpeg；会议纪要本地用 Whisper 转写，翻译时联网。
+macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包含工具：**OFD 阅读 / 打印**、**图片转 PDF**、**证件照**、**快递查询**、**压缩解压**、**视频下载**、**视频快剪**、**会议纪要**、**MD文档编辑器**、**全球货币换算**、**系统信息**、**系统优化**、**计算器**、**日历**、**健康小助手**、**PDF 工具**、**截图识字**、**图片压缩转换**、**屏幕取色**、**二维码工具**、**批量重命名**。文件只在本机处理；快递查询仅将单号发送至快递100（部分单号回退极数本源）；货币换算会联网获取实时汇率；视频快剪调用本机 ffmpeg；会议纪要本地用 Whisper 转写，翻译时联网；健康小助手会把上传的报告和问题发送到医学大模型接口。
 
 ## 下载
 
 - GitHub Release 页面：https://github.com/jonnyman12345/shoubian/releases/latest
-- 国内加速镜像 1（gh-proxy.org）：https://gh-proxy.org/https://github.com/jonnyman12345/shoubian/releases/download/v0.24.0/Shoubian-0.24.0-arm64.dmg
-- 国内加速镜像 2（ghproxy.net）：https://ghproxy.net/https://github.com/jonnyman12345/shoubian/releases/download/v0.24.0/Shoubian-0.24.0-arm64.dmg
+- 国内加速镜像 1（gh-proxy.org）：https://gh-proxy.org/https://github.com/jonnyman12345/shoubian/releases/download/v0.25.0/Shoubian-0.25.0-arm64.dmg
+- 国内加速镜像 2（ghproxy.net）：https://ghproxy.net/https://github.com/jonnyman12345/shoubian/releases/download/v0.25.0/Shoubian-0.25.0-arm64.dmg
 
 > 镜像用法：在 `https://` 后直接拼接原始 GitHub 下载地址；镜像仅加速 Release 文件下载与仓库克隆，GitHub 网页/Issues 仍需要代理。
 
@@ -250,6 +250,15 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 - 全部在本机计算，不联网
 - CLI 验证：`--calendar-test`
 
+### 健康小助手
+侧栏「健康小助手」进入，接入医学大模型的健康问答与报告解读：
+- 支持文字问答，也可以上传体检报告、化验单照片（JPG / PNG / HEIC）或 PDF；文字版 PDF 自动提取文字，扫描版自动转成图片交给视觉模型
+- 模型先识别报告里的关键指标，再解释异常项目、常见可能原因，并给出建议就诊科室、可能需要复查的项目和生活方式建议
+- 对话只保存在本机本次会话；支持「新对话」清空、停止生成、失败重试；右侧可展开「接口设置」更换接口地址 / 模型 / API Key 并测试连接
+- 隐私：上传的报告图片/PDF 与问题会发送到医学大模型接口用于分析；请先遮住身份证号、手机号等敏感信息
+- AI 健康参考不替代医生诊断；遇到胸痛、呼吸困难等急症请立即就医
+- CLI 验证：`--health-test`；带报告图片或 PDF：`--health-test-image 报告.png`
+
 ### PDF 工具
 侧栏「PDF 工具」进入，顶部三个页签：
 
@@ -309,7 +318,7 @@ HEIC / PNG / WebP / JPG 批量互转，可调质量与尺寸。
 ![批量重命名](docs/screenshots/rename.png)
 
 ### 其他
-- **首页**：2 列工具卡片网格（系统信息、系统优化、计算器、日历、PDF 工具、截图识字、图片压缩转换、屏幕取色、二维码工具、批量重命名、OFD 阅读、图片转 PDF、证件照、快递查询、压缩解压、视频下载、视频快剪、会议纪要、MD文档编辑器、全球货币换算）；侧栏工具列表可滚动、最近使用（本地最多 12 条）、即将推出占位、隐私说明
+- **首页**：2 列工具卡片网格（系统信息、系统优化、计算器、日历、健康小助手、PDF 工具、截图识字、图片压缩转换、屏幕取色、二维码工具、批量重命名、OFD 阅读、图片转 PDF、证件照、快递查询、压缩解压、视频下载、视频快剪、会议纪要、MD文档编辑器、全球货币换算）；侧栏工具列表可滚动、最近使用（本地最多 12 条）、即将推出占位、隐私说明
 - 把 `.ofd` / 图片 / 视频 / 文件夹拖进窗口自动切换到对应工具
 - Finder 中双击 `.ofd` 可用手边打开（已注册 UTI `local.shoubian.ofd`）
 - 命令行：`手边.app/Contents/MacOS/Shoubian <文件…>` 或用 `open -a 手边.app xxx.ofd`
@@ -340,7 +349,7 @@ HEIC / PNG / WebP / JPG 批量互转，可调质量与尺寸。
 ./build.command
 ```
 
-产物：`build/手边.app` 和 `~/Downloads/手边-0.24.0-arm64.dmg`（约 120 MB）。
+产物：`build/手边.app` 和 `~/Downloads/手边-0.25.0-arm64.dmg`（约 120 MB）。
 
 > 若 Command Line Tools 被系统更新到 27.3 且缺少 `libSwiftUIMacros.dylib`（编译报 `plugin for module 'SwiftUIMacros' not found`），`build.command` 会自动回退使用 `MacOSX26.5.sdk`。
 

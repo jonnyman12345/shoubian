@@ -14,6 +14,7 @@ struct HomeView: View {
                         optimizeCard
                         calculatorCard
                         calendarCard
+                        healthCard
                         pdfToolsCard
                         ocrCard
                         imageConvertCard
@@ -308,6 +309,19 @@ struct HomeView: View {
         )
     }
 
+    private var healthCard: some View {
+        ToolCard(
+            title: "健康小助手",
+            desc: "医学大模型问答：上传体检报告、化验单照片或 PDF，帮你梳理异常指标和下一步建议。",
+            icon: "cross.case.fill",
+            iconColors: [Color(hex: 0x4ADE9B), Color(hex: 0x0E9F6E)],
+            glow: Color(hex: 0x0E9F6E).opacity(0.12),
+            dropHint: "支持上传报告图片 / PDF",
+            buttonTitle: "打开健康小助手",
+            action: { app.tool = .health }
+        )
+    }
+
     private var pdfToolsCard: some View {
         ToolCard(
             title: "PDF 工具",
@@ -401,6 +415,7 @@ struct HomeView: View {
         case "systemOptimize": return "sparkles"
         case "calculator": return "plus.forwardslash.minus"
         case "calendar": return "calendar"
+        case "health": return "cross.case.fill"
         case "pdfTools": return "doc.on.doc"
         case "ocr": return "viewfinder"
         case "imageConvert": return "photo.stack"
@@ -426,6 +441,7 @@ struct HomeView: View {
         case "systemOptimize": return Color(hex: 0xB45309)
         case "calculator": return Color(hex: 0x475569)
         case "calendar": return Color(hex: 0xE11D48)
+        case "health": return Color(hex: 0x0E9F6E)
         case "pdfTools": return Color(hex: 0x4051D6)
         case "ocr": return Color(hex: 0xE07A1F)
         case "imageConvert": return Color(hex: 0x0F8A5F)
@@ -451,6 +467,7 @@ struct HomeView: View {
         case "systemOptimize": return Color(hex: 0xFFF4E0)
         case "calculator": return Color(hex: 0xEEF1F5)
         case "calendar": return Color(hex: 0xFFE9EE)
+        case "health": return Color(hex: 0xE7F8F1)
         case "pdfTools": return Color(hex: 0xEEF0FF)
         case "ocr": return Color(hex: 0xFFF3E3)
         case "imageConvert": return Color(hex: 0xE9F7EF)
@@ -476,6 +493,7 @@ struct HomeView: View {
         case "systemOptimize": return "系统优化"
         case "calculator": return "计算器"
         case "calendar": return "日历"
+        case "health": return "健康小助手"
         case "pdfTools": return "PDF 工具"
         case "ocr": return "截图识字"
         case "imageConvert": return "图片压缩转换"

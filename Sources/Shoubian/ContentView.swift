@@ -43,6 +43,8 @@ struct ContentView: View {
                     CalculatorView(store: app.calculator)
                 case .calendar:
                     CalendarToolView(store: app.calendar)
+                case .health:
+                    HealthView(store: app.health)
                 case .pdfTools:
                     PDFToolsView(store: app.pdfTools)
                 case .ocr:
@@ -146,6 +148,10 @@ struct ContentView: View {
             .onReceive(NotificationCenter.default.publisher(for: .shoubianMarkdownDemo)) { _ in
                 app.tool = .markdown
                 app.markdown.loadSample()
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .shoubianHealthDemo)) { _ in
+                app.tool = .health
+                app.health.loadDemo()
             }
             .onReceive(NotificationCenter.default.publisher(for: .shoubianCurrencyDemo)) { _ in
                 app.tool = .currency

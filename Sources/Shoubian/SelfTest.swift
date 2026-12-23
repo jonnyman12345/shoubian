@@ -157,6 +157,51 @@ enum SelfTest {
         return ok ? 0 : 1
     }
 
+    /// CLI: --health-test / --health-test-image — verify medical model config, chat and report attachment flow.
+    @MainActor
+    static func healthTestCLI(imagePath: String?) -> Int32 {
+        let store = HealthStore()
+        var attachment: HealthAttachment?
+        var question = "请用一句话回答：感冒时应该多喝水吗？"
+        if let imagePath {
+            let url = URL(fileURLWithPath: imagePath)
+            switch HealthAttachment.prepare(url: url) {
+            case .success(let att):
+                attachment = att
+                question = "请用一句话说明这张图片/报告上的主要内容。"
+                print("HEALTH ATTACH kind=\(att.kind.rawValue) images=\(att.images.count) text=\(att.text.count) info=\(att.pageInfo)")
+            case .failure(let err):
+                print("HEALTH ATTACH FAIL \(err.message)")
+                return 1
+            }
+        }
+        let msgs = store.makeTestMessages(question: question, attachments: attachment.map { [$0] } ?? [])
+        let cfg = store.config
+        var done = false
+        var code: Int32 = 1
+        Task { @MainActor in
+            let result = await HealthEngine.send(messages: msgs, config: cfg)
+            switch result {
+            case .success(let reply):
+                let clean = reply.content.replacingOccurrences(of: "\n", with: " ")
+                let preview = clean.count > 160 ? String(clean.prefix(160)) + "…" : clean
+                print("HEALTH REPLY chars=\(reply.content.count) finish=\(reply.finishReason ?? "-") preview=\(preview)")
+                print("HEALTH OK")
+                code = 0
+            case .failure(let err):
+                print("HEALTH FAIL \(err.message)")
+                code = 1
+            }
+            done = true
+        }
+        let start = Date()
+        while !done && Date().timeIntervalSince(start) < 240 {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+        }
+        if !done { print("HEALTH FAIL timeout"); return 1 }
+        return code
+    }
+
     /// CLI: --calendar-test — verify month grid, today selection and lunar/festival data.
     @MainActor
     static func calendarTestCLI() -> Int32 {

@@ -1,0 +1,324 @@
+import Foundation
+import SwiftUI
+import AppKit
+import UniformTypeIdentifiers
+
+enum HealthRole: String {
+    case user
+    case assistant
+}
+
+struct HealthMessage: Identifiable, Equatable {
+    let id: UUID
+    let role: HealthRole
+    var text: String
+    var attachments: [HealthAttachment]
+    let date: Date
+    var isWelcome: Bool = false
+
+    init(id: UUID = UUID(), role: HealthRole, text: String, attachments: [HealthAttachment] = [], date: Date = Date(), isWelcome: Bool = false) {
+        self.id = id
+        self.role = role
+        self.text = text
+        self.attachments = attachments
+        self.date = date
+        self.isWelcome = isWelcome
+    }
+}
+
+@MainActor
+final class HealthStore: ObservableObject {
+    static let keyBaseURL = "shoubian.health.baseURL"
+    static let keyModel = "shoubian.health.model"
+    static let keyAPIKey = "shoubian.health.apiKey"
+
+    @Published var messages: [HealthMessage] = []
+    @Published var input: String = ""
+    @Published var pending: [HealthAttachment] = []
+    @Published var isSending = false
+    @Published var isPreparing = false
+    @Published var errorMessage: String?
+    @Published var attachmentError: String?
+    @Published var testMessage = ""
+    @Published var isTesting = false
+    @Published var showSettings = false
+
+    @Published var baseURL: String {
+        didSet { UserDefaults.standard.set(baseURL, forKey: Self.keyBaseURL) }
+    }
+    @Published var model: String {
+        didSet { UserDefaults.standard.set(model, forKey: Self.keyModel) }
+    }
+    @Published var apiKey: String {
+        didSet { UserDefaults.standard.set(apiKey, forKey: Self.keyAPIKey) }
+    }
+
+    private var requestTask: Task<Void, Never>?
+    private var requestSeq = 0
+
+    init() {
+        let d = UserDefaults.standard
+        baseURL = d.string(forKey: Self.keyBaseURL) ?? HealthEngine.defaultBaseURL
+        model = d.string(forKey: Self.keyModel) ?? HealthEngine.defaultModel
+        apiKey = d.string(forKey: Self.keyAPIKey) ?? ProcessInfo.processInfo.environment["SHOUBIAN_HEALTH_KEY"] ?? ""
+    }
+
+    var config: HealthConfig {
+        HealthConfig(baseURL: baseURL, model: model, apiKey: apiKey)
+    }
+
+    func saveSettings() {
+        let d = UserDefaults.standard
+        d.set(baseURL, forKey: Self.keyBaseURL)
+        d.set(model, forKey: Self.keyModel)
+        d.set(apiKey, forKey: Self.keyAPIKey)
+        testMessage = L("设置已保存")
+    }
+
+    func testConnection() {
+        guard !isTesting else { return }
+        isTesting = true
+        testMessage = L("正在测试连接…")
+        let cfg = config
+        Task { [weak self] in
+            let result = await HealthEngine.testConnection(config: cfg)
+            guard let self else { return }
+            self.isTesting = false
+            switch result {
+            case .success(let msg):
+                self.testMessage = "✓ " + msg
+            case .failure(let err):
+                self.testMessage = "✗ " + err.message
+            }
+        }
+    }
+
+    // MARK: - Attachments
+
+    func chooseFiles() {
+        let p = NSOpenPanel()
+        p.allowedContentTypes = [.image, .pdf]
+        p.allowsOtherFileTypes = true
+        p.allowsMultipleSelection = true
+        p.canChooseDirectories = false
+        p.title = L("选择体检报告或化验单")
+        p.prompt = L("添加")
+        if p.runModal() == .OK {
+            addFiles(urls: p.urls)
+        }
+    }
+
+    func addFiles(urls: [URL]) {
+        guard !urls.isEmpty else { return }
+        if pending.count >= 6 {
+            attachmentError = L("最多添加 6 个附件")
+            return
+        }
+        let room = 6 - pending.count
+        let toAdd = Array(urls.prefix(room))
+        if urls.count > room {
+            attachmentError = L("最多添加 6 个附件，多余的已忽略")
+        } else {
+            attachmentError = nil
+        }
+        isPreparing = true
+        Task { [weak self] in
+            let parsed = await Task.detached(priority: .userInitiated) { () -> [(URL, Result<HealthAttachment, HealthError>)] in
+                toAdd.map { ($0, HealthAttachment.prepare(url: $0)) }
+            }.value
+            guard let self else { return }
+            var errs: [String] = []
+            for (_, res) in parsed {
+                switch res {
+                case .success(let att): self.pending.append(att)
+                case .failure(let err): errs.append(err.message)
+                }
+            }
+            self.attachmentError = errs.isEmpty ? self.attachmentError : errs.joined(separator: "；")
+            self.isPreparing = false
+        }
+    }
+
+    func removePending(id: UUID) {
+        pending.removeAll { $0.id == id }
+        if pending.count < 6 { attachmentError = nil }
+    }
+
+    // MARK: - Sending
+
+    func send() {
+        let q = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        let atts = pending
+        if q.isEmpty && atts.isEmpty { return }
+        guard !isSending else { return }
+        input = ""
+        pending = []
+        attachmentError = nil
+        performSend(question: q, attachments: atts)
+    }
+
+    func retryLast() {
+        guard !isSending, let idx = messages.lastIndex(where: { $0.role == .user }) else { return }
+        let u = messages[idx]
+        messages.removeSubrange(idx..<messages.count)
+        errorMessage = nil
+        performSend(question: u.text, attachments: u.attachments)
+    }
+
+    private func performSend(question: String, attachments: [HealthAttachment]) {
+        errorMessage = nil
+        let userMessage = HealthMessage(role: .user, text: question, attachments: attachments)
+        messages.append(userMessage)
+        let apiMessages = buildAPIMessages(history: messages, currentUserID: userMessage.id)
+        let cfg = config
+        requestSeq += 1
+        let seq = requestSeq
+        isSending = true
+        requestTask = Task { [weak self] in
+            let result = await HealthEngine.send(messages: apiMessages, config: cfg)
+            guard let self, seq == self.requestSeq else { return }
+            self.isSending = false
+            self.requestTask = nil
+            switch result {
+            case .success(let reply):
+                self.messages.append(HealthMessage(role: .assistant, text: reply.content))
+            case .failure(let err):
+                if err.message == L("已停止生成") {
+                    self.messages.append(HealthMessage(role: .assistant, text: L("已停止生成。可以继续追问或重新发送。"), isWelcome: true))
+                } else {
+                    self.errorMessage = err.message
+                }
+            }
+        }
+    }
+
+    func cancel() {
+        guard isSending else { return }
+        requestSeq += 1
+        requestTask?.cancel()
+        requestTask = nil
+        isSending = false
+    }
+
+    func reset() {
+        requestSeq += 1
+        requestTask?.cancel()
+        requestTask = nil
+        isSending = false
+        messages = []
+        input = ""
+        pending = []
+        errorMessage = nil
+        attachmentError = nil
+    }
+
+    private func buildAPIMessages(history: [HealthMessage], currentUserID: UUID) -> [[String: Any]] {
+        var out: [[String: Any]] = [["role": "system", "content": HealthEngine.systemPrompt]]
+        for m in history.suffix(12) {
+            if m.role == .assistant {
+                out.append(["role": "assistant", "content": m.text])
+                continue
+            }
+            if m.id == currentUserID {
+                out.append(["role": "user", "content": buildUserContent(question: m.text, attachments: m.attachments)])
+            } else {
+                var text = m.text
+                if !m.attachments.isEmpty {
+                    let names = m.attachments.map { $0.name }.joined(separator: "、")
+                    text += (text.isEmpty ? "" : "\n") + "（上一条消息中用户曾上传附件：\(names)）"
+                }
+                out.append(["role": "user", "content": text])
+            }
+        }
+        return out
+    }
+
+    private func buildUserContent(question: String, attachments: [HealthAttachment]) -> Any {
+        var textParts: [String] = []
+        var images: [Data] = []
+        let trimmedQ = question.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmedQ.isEmpty {
+            textParts.append("请帮我解读这份体检报告或化验单，指出需要关注的异常指标，并给出下一步建议。")
+        } else {
+            textParts.append(trimmedQ)
+        }
+        for att in attachments {
+            switch att.kind {
+            case .pdfText:
+                textParts.append("【附件：\(att.name)（\(att.pageInfo)）】\n\(att.text)")
+            case .image:
+                textParts.append("【附件图片：\(att.name)】请先识别图片中的报告内容，再结合问题解读。")
+                if let d = att.images.first { images.append(d) }
+            case .pdfImages:
+                let n = att.images.count
+                textParts.append("【附件：\(att.name)（\(att.pageInfo)，共 \(n) 张图片）】请逐页识别报告内容后解读。")
+                images.append(contentsOf: att.images)
+            }
+        }
+        let fullText = textParts.joined(separator: "\n\n")
+        if images.isEmpty { return fullText }
+        var parts: [[String: Any]] = [["type": "text", "text": fullText]]
+        for data in images {
+            let b64 = data.base64EncodedString()
+            parts.append(["type": "image_url", "image_url": ["url": "data:image/jpeg;base64,\(b64)"]])
+        }
+        return parts
+    }
+
+    /// CLI / 自检用：构造与正常发送一致的 API 消息（含附件转图片/文字）。
+    func makeTestMessages(question: String, attachments: [HealthAttachment]) -> [[String: Any]] {
+        let m = HealthMessage(role: .user, text: question, attachments: attachments)
+        return buildAPIMessages(history: [m], currentUserID: m.id)
+    }
+
+    // MARK: - Demo
+
+    func fillQuick(_ q: String) {
+        input = q
+    }
+
+    func loadDemo() {
+        reset()
+        let thumb = makeDemoReportThumbnail()
+        let att = HealthAttachment(name: "年度体检报告-示例.pdf", kind: .pdfText, text: "", thumbnail: thumb, pageInfo: LF("%@ 页 · 已提取文字", "2"))
+        messages.append(HealthMessage(role: .user, text: "帮我看看这份体检报告，有哪些指标需要注意？", attachments: [att], date: Date().addingTimeInterval(-120)))
+        let reply = """
+        结论：这份示例报告没有需要立即处理的危急值，但有 3 项建议复查或改善。
+
+        从报告里看到的主要项目：
+        • 总胆固醇 6.1 mmol/L ↑ —— 略高于常见参考上限，可能与饮食、体重、遗传等有关，建议 3 个月后复查血脂。
+        • 尿酸 480 μmol/L ↑ —— 偏高，注意多喝水、少喝酒和含糖饮料，避免高嘌呤饮食。
+        • 空腹血糖 5.9 mmol/L —— 接近正常上限，建议结合家族史和体重情况，必要时查糖化血红蛋白。
+
+        下一步建议：
+        1. 带着完整报告去全科或内科门诊，由医生结合年龄、性别、症状和既往病史判断。
+        2. 先通过饮食和运动调整 2–3 个月，再复查血脂、尿酸和血糖。
+        3. 如果出现胸痛、胸闷、呼吸困难或明显水肿，请立即就医。
+
+        以上为健康参考，不能替代医生面诊。
+        """
+        messages.append(HealthMessage(role: .assistant, text: reply, date: Date().addingTimeInterval(-60)))
+    }
+
+    private func makeDemoReportThumbnail() -> Data? {
+        let size = NSSize(width: 180, height: 230)
+        let img = NSImage(size: size)
+        img.lockFocus()
+        NSColor(calibratedWhite: 0.98, alpha: 1).setFill()
+        NSRect(origin: .zero, size: size).fill()
+        NSColor(calibratedRed: 0.06, green: 0.62, blue: 0.43, alpha: 1).setFill()
+        NSRect(x: 0, y: 196, width: 180, height: 34).fill()
+        let title = "体检报告"
+        title.draw(at: NSPoint(x: 14, y: 204), withAttributes: [
+            .font: NSFont.systemFont(ofSize: 14, weight: .semibold),
+            .foregroundColor: NSColor.white
+        ])
+        let lines: [CGFloat] = [128, 96, 140, 112, 134, 88, 120, 102]
+        for (i, w) in lines.enumerated() {
+            NSColor(calibratedWhite: i % 3 == 1 ? 0.80 : 0.87, alpha: 1).setFill()
+            NSRect(x: 14, y: 166 - CGFloat(i) * 19, width: w, height: 5).fill()
+        }
+        img.unlockFocus()
+        return HealthAttachment.jpegData(from: img, maxEdge: 360, quality: 0.82)
+    }
+}

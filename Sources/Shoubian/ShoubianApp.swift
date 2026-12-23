@@ -91,6 +91,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if args.contains("--calendar-test") {
             exit(MainActor.assumeIsolated { SelfTest.calendarTestCLI() })
         }
+        if args.contains("--health-test") {
+            exit(MainActor.assumeIsolated { SelfTest.healthTestCLI(imagePath: nil) })
+        }
+        if let i = args.firstIndex(of: "--health-test-image"), i + 1 < args.count {
+            exit(MainActor.assumeIsolated { SelfTest.healthTestCLI(imagePath: args[i + 1]) })
+        }
+        if args.contains("--health-demo") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+                NotificationCenter.default.post(name: .shoubianHealthDemo, object: nil)
+            }
+        }
         if let i = args.firstIndex(of: "--parcel-query"), i + 1 < args.count {
             let code = MainActor.assumeIsolated { SelfTest.parcelQueryCLI(number: args[i + 1]) }
             exit(code)
@@ -363,6 +374,7 @@ extension Notification.Name {
     static let shoubianAbout = Notification.Name("shoubian.about")
     static let shoubianSelectTool = Notification.Name("shoubian.selectTool")
     static let shoubianCurrencyDemo = Notification.Name("shoubian.currencyDemo")
+    static let shoubianHealthDemo = Notification.Name("shoubian.healthDemo")
     static let shoubianCurrencyOpen = Notification.Name("shoubian.currencyOpen")
     static let shoubianCutDemo = Notification.Name("shoubian.cutDemo")
     static let shoubianCutOpen = Notification.Name("shoubian.cutOpen")

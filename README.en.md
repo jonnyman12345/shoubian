@@ -2,13 +2,13 @@
 
 [English](README.en.md) | [简体中文](README.md)
 
-A native SwiftUI toolbox for macOS (Apple silicon, macOS 14+). Current tools: **OFD reader / printing**, **Images to PDF**, **ID photo**, **Parcel tracking**, **Archive compress / extract**, **Video download**, **Video cutter**, **Meeting notes**, **Markdown editor**, **Currency converter**, **System info**, **System Optimize**, **Calculator**, **Calendar**, **PDF tools**, **OCR**, **Image convert**, **Color picker**, **QR code**, **Batch rename**. Files are processed locally; parcel tracking sends only the tracking number to Kuaidi100 / ApiZero; currency conversion makes a network request for live rates; Video cutter uses the local ffmpeg; Meeting notes transcribes locally with Whisper and translates online.
+A native SwiftUI toolbox for macOS (Apple silicon, macOS 14+). Current tools: **OFD reader / printing**, **Images to PDF**, **ID photo**, **Parcel tracking**, **Archive compress / extract**, **Video download**, **Video cutter**, **Meeting notes**, **Markdown editor**, **Currency converter**, **System info**, **System Optimize**, **Calculator**, **Calendar**, **Health Assistant**, **PDF tools**, **OCR**, **Image convert**, **Color picker**, **QR code**, **Batch rename**. Files are processed locally; parcel tracking sends only the tracking number to Kuaidi100 / ApiZero; currency conversion makes a network request for live rates; Video cutter uses the local ffmpeg; Meeting notes transcribes locally with Whisper and translates online; Health Assistant sends uploaded reports and questions to the medical model API.
 
 ## Download
 
 - GitHub Releases: https://github.com/jonnyman12345/shoubian/releases/latest
-- Mirror 1 (gh-proxy.org): https://gh-proxy.org/https://github.com/jonnyman12345/shoubian/releases/download/v0.24.0/Shoubian-0.24.0-arm64.dmg
-- Mirror 2 (ghproxy.net): https://ghproxy.net/https://github.com/jonnyman12345/shoubian/releases/download/v0.24.0/Shoubian-0.24.0-arm64.dmg
+- Mirror 1 (gh-proxy.org): https://gh-proxy.org/https://github.com/jonnyman12345/shoubian/releases/download/v0.25.0/Shoubian-0.25.0-arm64.dmg
+- Mirror 2 (ghproxy.net): https://ghproxy.net/https://github.com/jonnyman12345/shoubian/releases/download/v0.25.0/Shoubian-0.25.0-arm64.dmg
 
 > Mirror usage: prepend the mirror prefix directly to the original GitHub URL. Mirrors only accelerate Release downloads and repository clones; GitHub web pages and Issues still need a proxy.
 
@@ -207,6 +207,17 @@ Month-view calendar:
 - Right panel shows the full date, lunar date, ISO date, weekday, days in month, day of year and week number, with one-click copy
 - All calculations are local and offline
 - CLI: `--calendar-test`
+
+### Health Assistant
+
+Medical LLM-powered Q&A and report interpretation:
+
+- Ask health questions by text, or upload medical reports and lab-result photos (JPG / PNG / HEIC) or PDFs; text PDFs are extracted, scanned PDFs are converted to images for the vision model
+- The model first reads key indicators, then explains abnormal items and common possibilities, suggests which department to visit, what to recheck and lifestyle changes
+- The conversation stays only in this session on this Mac. "New chat" clears it; you can stop generation or retry a failed request. Expand API settings on the right to change the endpoint, model or API key and test the connection
+- Privacy: uploaded report images/PDFs and questions are sent to the medical model API for analysis; cover ID numbers, phone numbers and other sensitive details first
+- AI health reference only — not a substitute for a doctor's diagnosis; seek emergency care for chest pain, breathing difficulty or other urgent symptoms
+- CLI: `--health-test`; with a report image or PDF: `--health-test-image report.png`
 
 ### PDF tools
 

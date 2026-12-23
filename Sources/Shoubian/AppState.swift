@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 import PDFKit
 
 enum Tool: String, CaseIterable, Identifiable {
-    case home, systemInfo, systemOptimize, calculator, calendar, pdfTools, ocr, imageConvert, colorPicker, qrCode, rename, ofd, images, idphoto, parcel, archive, video, videoCut, markdown, currency, meeting
+    case home, systemInfo, systemOptimize, calculator, calendar, health, pdfTools, ocr, imageConvert, colorPicker, qrCode, rename, ofd, images, idphoto, parcel, archive, video, videoCut, markdown, currency, meeting
     var id: String { rawValue }
 }
 
@@ -219,6 +219,7 @@ final class AppState: ObservableObject {
     let systemOptimize = SystemOptimizeStore()
     let calculator = CalculatorStore()
     let calendar = CalendarStore()
+    let health = HealthStore()
     let pdfTools = PDFToolsStore()
     let ocr = OCRStore()
     let imageConvert = ImageConvertStore()
@@ -383,6 +384,14 @@ final class AppState: ObservableObject {
         if let audio = urls.first(where: { isAudioURL($0) }) {
             openMeeting(audio)
             return
+        }
+        // 健康小助手页：拖入体检报告图片 / PDF 作为附件
+        if tool == .health {
+            let docs = urls.filter { isImageURL($0) || $0.pathExtension.lowercased() == "pdf" }
+            if !docs.isEmpty {
+                health.addFiles(urls: docs)
+                return
+            }
         }
         // 当前所在的新工具：按上下文路由拖入文件
         if tool == .pdfTools, let pdf = urls.first(where: { $0.pathExtension.lowercased() == "pdf" }) {
