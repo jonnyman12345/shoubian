@@ -621,6 +621,9 @@ struct SystemInfoDetailView: View {
                             Text("由 macOS 内核的内存压力等级读取，正常 / 警告 / 紧张。")
                                 .font(.system(size: 11)).foregroundColor(Color(hex: 0x8A8A90))
                                 .fixedSize(horizontal: false, vertical: true)
+                            SystemSparkline(values: store.history(for: range).map(\.pressureLevel), maxValue: 4,
+                                            color: Color(hex: 0x18A08B))
+                                .frame(height: 34)
                         }
                         Spacer(minLength: 0)
                     }

@@ -26,7 +26,8 @@ final class SystemProcessSampler: @unchecked Sendable {
             all.append(ProcessSample(pid: pid, name: name.isEmpty ? comm : name, cpu: cpu, memory: rssKB * 1024))
         }
         snap.cpu = Array(all.sorted { $0.cpu > $1.cpu }.prefix(8))
-        snap.memory = Array(all.sorted { $0.memory > $1.memory }.prefix(8))
+        let footprint = sampleMemoryProcesses()
+        snap.memory = footprint.isEmpty ? Array(all.sorted { $0.memory > $1.memory }.prefix(8)) : footprint
         snap.network = sampleNetwork()
         snap.disk = sampleDisk()
         return snap
@@ -61,6 +62,28 @@ final class SystemProcessSampler: @unchecked Sendable {
             rows.append(ProcessSample(pid: pid, name: cur.name, cpu: 0, memory: 0, upRate: up, downRate: down))
         }
         return Array(rows.sorted { ($0.upRate + $0.downRate) > ($1.upRate + $1.downRate) }.prefix(8))
+    }
+
+    private func sampleMemoryProcesses() -> [ProcessSample] {
+        var pids = [pid_t](repeating: 0, count: 8192)
+        let bytes = proc_listpids(UInt32(PROC_ALL_PIDS), 0, &pids, Int32(pids.count * MemoryLayout<pid_t>.size))
+        let count = Int(bytes) / MemoryLayout<pid_t>.size
+        var rows: [ProcessSample] = []
+        for pid in pids.prefix(count) where pid > 0 {
+            var info = rusage_info_v2()
+            let kr = withUnsafeMutablePointer(to: &info) { ptr in
+                ptr.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { rp in
+                    proc_pid_rusage(pid, RUSAGE_INFO_V2, rp)
+                }
+            }
+            guard kr == 0, info.ri_phys_footprint > 0 else { continue }
+            var buf = [Int8](repeating: 0, count: 256)
+            proc_name(pid, &buf, 256)
+            let name = String(cString: buf)
+            if name.isEmpty { continue }
+            rows.append(ProcessSample(pid: Int32(pid), name: name, cpu: 0, memory: info.ri_phys_footprint))
+        }
+        return Array(rows.sorted { $0.memory > $1.memory }.prefix(8))
     }
 
     private func sampleDisk() -> [ProcessSample] {

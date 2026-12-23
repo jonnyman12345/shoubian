@@ -178,6 +178,7 @@ struct SystemHistoryPoint: Identifiable {
     let netTx: Double
     let swapUsed: Double
     let gpuMemory: Double
+    let pressureLevel: Double
 }
 
 enum SystemFormat {
@@ -452,7 +453,8 @@ final class SystemInfoStore: ObservableObject {
                                        netRx: s.network?.rxRate ?? 0,
                                        netTx: s.network?.txRate ?? 0,
                                        swapUsed: Double(s.swapUsed),
-                                       gpuMemory: Double(s.gpu?.memoryUsed ?? 0))
+                                       gpuMemory: Double(s.gpu?.memoryUsed ?? 0),
+                                       pressureLevel: Double(s.memoryPressureLevel))
         history.append(point)
         if history.count > 90000 {
             history.removeFirst(history.count - 90000)
