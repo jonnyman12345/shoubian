@@ -7,8 +7,8 @@ A native SwiftUI toolbox for macOS (Apple silicon, macOS 14+). Current tools: **
 ## Download
 
 - GitHub Releases: https://github.com/jonnyman12345/shoubian/releases/latest
-- Mirror 1 (gh-proxy.org): https://gh-proxy.org/https://github.com/jonnyman12345/shoubian/releases/download/v0.25.5/Shoubian-0.25.5-arm64.dmg
-- Mirror 2 (ghproxy.net): https://ghproxy.net/https://github.com/jonnyman12345/shoubian/releases/download/v0.25.5/Shoubian-0.25.5-arm64.dmg
+- Mirror 1 (gh-proxy.org): https://gh-proxy.org/https://github.com/jonnyman12345/shoubian/releases/download/v0.26.0/Shoubian-0.26.0-arm64.dmg
+- Mirror 2 (ghproxy.net): https://ghproxy.net/https://github.com/jonnyman12345/shoubian/releases/download/v0.26.0/Shoubian-0.26.0-arm64.dmg
 
 > Mirror usage: prepend the mirror prefix directly to the original GitHub URL. Mirrors only accelerate Release downloads and repository clones; GitHub web pages and Issues still need a proxy.
 
@@ -157,18 +157,21 @@ Turn recordings into text, record live from the microphone, recognize many langu
 - **Export Word**: `.docx` via `MarkdownDocx`, containing generated time, source, recognition language, translation language, original transcript and translation
 
 
-### System info (CPU / memory / disk / battery / network)
+### System info (Stats-inspired live dashboard)
 
-First item under Tools, updating in real time and entirely local:
+First item under Tools, redesigned after [exelban/stats](https://github.com/exelban/stats), updating in real time and entirely local:
 
-- **CPU**: total usage, logical cores, 1 / 5 / 15-minute load averages
-- **Memory**: used / total (Activity Monitor formula: App Memory + wired + compressed), plus swap
-- **Disk**: root volume used / available / total
-- **Battery**: level, charging state, time to full / empty; shows “no built-in battery” on desktops or VMs
-- **Network info**: active interface, interface type, IPv4/IPv6, netmask, gateway, DNS servers, MAC address, live upload/download rates and cumulative traffic
-- **Overview**: host name, chip, model identifier, physical/logical cores, macOS version, uptime, load, sample time, network interface, local IPv4, default gateway, DNS servers
-- **Right rail**: refresh interval 1 / 2 / 5 s, auto-refresh, refresh now, copy system info
-- CLI: `--sysinfo-test` prints a live snapshot and `SYSINFO OK`
+- **CPU**: total usage, per-logical-core bars, 1 / 5 / 15-minute load averages and a live history graph
+- **GPU**: utilization, core count, unified memory use and history (from IOAccelerator)
+- **Memory**: used / total (Activity Monitor formula: App Memory + wired + compressed), memory pressure, swap and history
+- **Disk**: root volume capacity and used / available, plus live read/write rate graphs (IOBlockStorageDriver)
+- **Battery**: level, charging state, time to full / empty, plus health, cycle count and temperature when available
+- **Sensors / thermal**: macOS thermal state (Normal / Warm / Hot / Overheating), memory pressure, uptime and recorded samples
+- **Network info**: active interface, IP/netmask, gateway, DNS, MAC, upload/download throughput graph and cumulative traffic
+- **Overview**: host name, chip, GPU, model, cores, macOS version, uptime, load, network details, memory pressure and thermal state
+- **History**: keeps the last 180 samples; cards show the last 60; refresh interval 1 / 2 / 5 s
+- **Right rail**: refresh interval, auto-refresh, refresh now, copy system info (including GPU, disk I/O, battery details and thermal state)
+- CLI: `--sysinfo-test` prints CPU / GPU / memory / disk I/O / thermal / network / history and `SYSINFO OK`
 
 
 ### System Optimize

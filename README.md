@@ -7,8 +7,8 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 ## 下载
 
 - GitHub Release 页面：https://github.com/jonnyman12345/shoubian/releases/latest
-- 国内加速镜像 1（gh-proxy.org）：https://gh-proxy.org/https://github.com/jonnyman12345/shoubian/releases/download/v0.25.5/Shoubian-0.25.5-arm64.dmg
-- 国内加速镜像 2（ghproxy.net）：https://ghproxy.net/https://github.com/jonnyman12345/shoubian/releases/download/v0.25.5/Shoubian-0.25.5-arm64.dmg
+- 国内加速镜像 1（gh-proxy.org）：https://gh-proxy.org/https://github.com/jonnyman12345/shoubian/releases/download/v0.26.0/Shoubian-0.26.0-arm64.dmg
+- 国内加速镜像 2（ghproxy.net）：https://ghproxy.net/https://github.com/jonnyman12345/shoubian/releases/download/v0.26.0/Shoubian-0.26.0-arm64.dmg
 
 > 镜像用法：在 `https://` 后直接拼接原始 GitHub 下载地址；镜像仅加速 Release 文件下载与仓库克隆，GitHub 网页/Issues 仍需要代理。
 
@@ -208,18 +208,21 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 ![会议纪要](docs/screenshots/meeting-minutes.png)
 ![会议纪要 · 英文界面](docs/screenshots/meeting-minutes-en.png)
 
-### 系统信息（CPU / 内存 / 磁盘 / 电池）
-侧栏「工具」第一项「系统信息」进入，实时展示这台 Mac 的运行状态，全部在本机读取，不联网、不上传。
+### 系统信息（参考 Stats 的实时监控面板）
+侧栏「工具」第一项「系统信息」进入，参照 [exelban/stats](https://github.com/exelban/stats) 的监控模块重新设计，全部在本机读取，不联网、不上传。
 
-- **CPU**：总占用百分比、逻辑核心数、1/5/15 分钟系统负载
-- **内存**：物理内存已用 / 总量（按活动监视器口径：App 内存 + 联动 + 压缩内存），另显示交换区
-- **磁盘**：系统根卷已用 / 可用 / 总容量（macOS 可清除空间计入可用）
-- **电池**：电量、充电状态、预计充满 / 可用时间；台式 Mac 或虚拟机无内置电池时显示「未检测到内置电池」
-- **网络信息**：活动网卡、接口类型、IPv4/IPv6、子网掩码、默认网关、DNS、MAC、实时上行 / 下行速率与累计流量
-- **系统概况**：主机名、芯片、机型标识、处理器核心数、macOS 版本、运行时间、系统负载、采样时间、网络接口、本机 IPv4、默认网关、DNS 服务器
-- **右栏**：刷新间隔 1 / 2 / 5 秒、自动刷新开关、「立即刷新」、「复制系统信息」（纯文本摘要复制到剪贴板）
-- 实现：`SystemInfoStore.swift`（`host_processor_info` CPU 差值、`host_statistics64` 内存、`sysctlbyname` 芯片/机型/交换区、`FileManager` 磁盘容量、`IOKit.ps` 电池）、`SystemInfoView.swift`
-- CLI 验证：`--sysinfo-test` 打印实时 CPU / 内存 / 磁盘 / 芯片 / 系统版本等并输出 `SYSINFO OK`
+- **CPU**：总占用、每逻辑核心柱状占用、1/5/15 分钟负载与实时趋势曲线
+- **GPU**：利用率、GPU 核心数、统一内存占用与趋势（读取自 IOAccelerator）
+- **内存**：已用 / 总量（活动监视器口径：App 内存 + 联动 + 压缩内存）、内存压力、交换区与趋势
+- **磁盘**：根卷容量、已用 / 可用，以及实时读写速率曲线（IOBlockStorageDriver）
+- **电池**：电量、充电状态、预计时间；支持时显示健康度、循环次数与温度
+- **传感器 / 热状态**：macOS 热状态（正常 / 偏热 / 较热 / 过热）、内存压力、运行时间与已记录采样点
+- **网络信息**：活动网卡、IP/掩码、网关、DNS、MAC、上下行实时吞吐曲线、累计流量
+- **系统概况**：主机名、芯片、GPU、机型、核心数、macOS 版本、运行时间、负载、网络信息、内存压力与热状态
+- **历史曲线**：保留最近 180 个采样点，卡片显示最近 60 个点；刷新间隔 1 / 2 / 5 秒
+- **右栏**：刷新间隔、自动刷新、立即刷新、复制系统信息（含 GPU / 磁盘读写 / 电池详情 / 热状态）
+- 实现：`SystemInfoStore.swift`（`host_processor_info`、`host_statistics64`、IOKit `IOAccelerator` / `IOBlockStorageDriver` / `AppleSmartBattery`、`IOKit.ps`、`sysctlbyname`）、`SystemInfoView.swift`（Canvas 趋势图、每核心柱状图）
+- CLI 验证：`--sysinfo-test` 打印 CPU / GPU / 内存 / 磁盘读写 / 热状态 / 网络 / 历史点数并输出 `SYSINFO OK`
 
 ![系统信息](docs/screenshots/system-info.png)
 ![系统信息 · 英文界面](docs/screenshots/system-info-en.png)
@@ -353,7 +356,7 @@ HEIC / PNG / WebP / JPG 批量互转，可调质量与尺寸。
 ./build.command
 ```
 
-产物：`build/手边.app` 和 `~/Downloads/手边-0.25.5-arm64.dmg`（约 120 MB）。
+产物：`build/手边.app` 和 `~/Downloads/手边-0.26.0-arm64.dmg`（约 120 MB）。
 
 > 若 Command Line Tools 被系统更新到 27.3 且缺少 `libSwiftUIMacros.dylib`（编译报 `plugin for module 'SwiftUIMacros' not found`），`build.command` 会自动回退使用 `MacOSX26.5.sdk`。
 

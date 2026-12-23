@@ -106,7 +106,12 @@ enum SelfTest {
         let memPct = s.memoryTotal > 0 ? Double(s.memoryUsed) / Double(s.memoryTotal) * 100 : 0
         let net = s.network
         print("SYSINFO cpu=\(cpu) cores=\(s.coreCount) load=\(String(format: "%.2f", s.loadAverage.first ?? 0)) mem=\(SystemFormat.memory(s.memoryUsed))/\(SystemFormat.memory(s.memoryTotal)) (\(String(format: "%.1f", memPct))%) disk=\(SystemFormat.storage(s.diskTotal > s.diskFree ? s.diskTotal - s.diskFree : 0))/\(SystemFormat.storage(s.diskTotal)) battery=\(s.battery.map { SystemFormat.percent($0.level) } ?? "none") chip=\(s.chip) model=\(s.model) os=\(s.osVersion) uptime=\(SystemFormat.uptime(s.uptime)) net=\(net?.interfaceName ?? "none") ipv4=\(net?.ipv4 ?? "") router=\(net?.router ?? "") dns=\(net?.dns.joined(separator: ",") ?? "") mac=\(net?.mac ?? "") rxRate=\(String(format: "%.0f", net?.rxRate ?? 0)) txRate=\(String(format: "%.0f", net?.txRate ?? 0))")
-        let ok = s.memoryTotal > 0 && s.diskTotal > 0 && s.coreCount > 0 && !s.chip.isEmpty && !s.osVersion.isEmpty && (net?.isConnected == true) && !(net?.ipv4.isEmpty ?? true)
+        let gpu = s.gpu
+        let gpuUsage = gpu?.usage.map { String(format: "%.0f%%", $0 * 100) } ?? "nil"
+        print("SYSINFO EXTRA gpuUsage=\(gpuUsage) gpuName=\(gpu?.name ?? "") gpuCores=\(gpu?.coreCount ?? 0) gpuMem=\(gpu?.memoryUsed.map { SystemFormat.memory($0) } ?? "nil") diskRead=\(String(format: "%.0f", s.diskReadRate)) diskWrite=\(String(format: "%.0f", s.diskWriteRate)) pressure=\(s.memoryPressureLevel) thermal=\(SystemFormat.thermal(s.thermalState)) history=\(store.history.count) perCore=\(s.perCoreUsage.count)")
+        let batteryExtra = s.battery.map { b in "health=\(b.health.map { String(format: "%.0f%%", $0 * 100) } ?? "nil") cycles=\(b.cycleCount.map(String.init) ?? "nil") temp=\(b.temperature.map { String(format: "%.1f", $0) } ?? "nil")" } ?? "none"
+        print("SYSINFO BATTERY \(batteryExtra)")
+        let ok = s.memoryTotal > 0 && s.diskTotal > 0 && s.coreCount > 0 && !s.chip.isEmpty && !s.osVersion.isEmpty && (net?.isConnected == true) && !(net?.ipv4.isEmpty ?? true) && gpu != nil && s.perCoreUsage.count == s.coreCount && store.history.count >= 1
         print("SYSINFO \(ok ? "OK" : "FAIL")")
         return ok ? 0 : 1
     }

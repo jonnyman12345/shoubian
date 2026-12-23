@@ -1,6 +1,7 @@
 import Foundation
 import SwiftUI
 import Darwin
+import IOKit
 import IOKit.ps
 
 struct CPUUsageSample {
@@ -14,6 +15,19 @@ struct BatteryStatus: Equatable {
     var isPluggedIn: Bool
     var timeRemainingMinutes: Int?
     var isCharged: Bool
+    var cycleCount: Int? = nil
+    var health: Double? = nil
+    var temperature: Double? = nil
+    var designCapacity: Int? = nil
+    var maxCapacity: Int? = nil
+}
+
+struct GPUInfo: Equatable {
+    var usage: Double? = nil
+    var memoryUsed: UInt64? = nil
+    var memoryAllocated: UInt64? = nil
+    var name: String = ""
+    var coreCount: Int = 0
 }
 
 struct NetworkInfo: Equatable {
@@ -39,10 +53,14 @@ struct SystemSnapshot {
     var loadAverage: [Double] = [0, 0, 0]
     var memoryTotal: UInt64 = 0
     var memoryUsed: UInt64 = 0
+    var memoryPressureLevel: Int = 1
     var swapTotal: UInt64 = 0
     var swapUsed: UInt64 = 0
     var diskTotal: UInt64 = 0
     var diskFree: UInt64 = 0
+    var diskReadRate: Double = 0
+    var diskWriteRate: Double = 0
+    var gpu: GPUInfo? = nil
     var battery: BatteryStatus? = nil
     var network: NetworkInfo? = nil
     var uptime: TimeInterval = 0
@@ -52,6 +70,19 @@ struct SystemSnapshot {
     var coreCount: Int = 0
     var physicalCoreCount: Int = 0
     var osVersion: String = ""
+    var thermalState: ProcessInfo.ThermalState = .nominal
+}
+
+struct SystemHistoryPoint: Identifiable {
+    let id = UUID()
+    let date: Date
+    let cpu: Double
+    let memory: Double
+    let gpu: Double
+    let diskRead: Double
+    let diskWrite: Double
+    let netRx: Double
+    let netTx: Double
 }
 
 enum SystemFormat {
@@ -87,6 +118,10 @@ enum SystemFormat {
         String(format: "%.0f%%", max(0, min(1, value)) * 100)
     }
 
+    static func temperature(_ celsius: Double) -> String {
+        String(format: "%.1f°C", celsius)
+    }
+
     static func uptime(_ t: TimeInterval) -> String {
         let total = max(0, Int(t))
         let days = total / 86400
@@ -111,20 +146,40 @@ enum SystemFormat {
     static func time(_ date: Date) -> String {
         let f = DateFormatter()
         f.locale = Locale(identifier: isEnglishUI ? "en_US" : "zh_CN")
-        f.dateFormat = isEnglishUI ? "HH:mm:ss" : "HH:mm:ss"
+        f.dateFormat = "HH:mm:ss"
         return f.string(from: date)
+    }
+
+    static func pressure(_ level: Int) -> String {
+        switch level {
+        case 2: return L("警告")
+        case 4: return L("紧张")
+        default: return L("正常")
+        }
+    }
+
+    static func thermal(_ state: ProcessInfo.ThermalState) -> String {
+        switch state {
+        case .nominal: return L("正常")
+        case .fair: return L("偏热")
+        case .serious: return L("较热")
+        case .critical: return L("过热")
+        @unknown default: return L("正常")
+        }
     }
 }
 
 @MainActor
 final class SystemInfoStore: ObservableObject {
     @Published var snapshot = SystemSnapshot()
+    @Published var history: [SystemHistoryPoint] = []
     @Published var interval: Double = 2
     @Published var autoRefresh: Bool = true
 
     private var previousCPU: [CPUUsageSample]?
     private var didBootstrapCPU = false
     private var previousTraffic: (rx: UInt64, tx: UInt64, date: Date)?
+    private var previousDisk: (read: UInt64, write: UInt64, date: Date)?
     private var networkCache: NetworkCache?
     private var networkCacheDate = Date.distantPast
 
@@ -196,6 +251,7 @@ final class SystemInfoStore: ObservableObject {
         if let vm = sampleMemory() {
             s.memoryUsed = vm
         }
+        s.memoryPressureLevel = sampleMemoryPressure()
 
         // 交换区
         var swap = xsw_usage()
@@ -217,6 +273,19 @@ final class SystemInfoStore: ObservableObject {
                 s.diskFree = UInt64(max(0, avail))
             }
         }
+        if let io = sampleDiskIO() {
+            if let prev = previousDisk {
+                let dt = now.timeIntervalSince(prev.date)
+                if dt > 0.1 {
+                    if io.read >= prev.read { s.diskReadRate = Double(io.read - prev.read) / dt }
+                    if io.write >= prev.write { s.diskWriteRate = Double(io.write - prev.write) / dt }
+                }
+            }
+            previousDisk = (io.read, io.write, now)
+        }
+
+        // GPU
+        s.gpu = sampleGPU()
 
         // 电池
         s.battery = sampleBattery()
@@ -234,8 +303,23 @@ final class SystemInfoStore: ObservableObject {
         s.physicalCoreCount = sysctlInt("hw.physicalcpu")
         let v = ProcessInfo.processInfo.operatingSystemVersion
         s.osVersion = "macOS \(v.majorVersion).\(v.minorVersion).\(v.patchVersion)"
+        s.thermalState = ProcessInfo.processInfo.thermalState
 
         snapshot = s
+
+        let memPct = s.memoryTotal > 0 ? Double(s.memoryUsed) / Double(s.memoryTotal) : 0
+        let point = SystemHistoryPoint(date: now,
+                                       cpu: s.cpuUsage ?? 0,
+                                       memory: memPct,
+                                       gpu: s.gpu?.usage ?? 0,
+                                       diskRead: s.diskReadRate,
+                                       diskWrite: s.diskWriteRate,
+                                       netRx: s.network?.rxRate ?? 0,
+                                       netTx: s.network?.txRate ?? 0)
+        history.append(point)
+        if history.count > 180 {
+            history.removeFirst(history.count - 180)
+        }
     }
 
     private func sampleCPU() -> [CPUUsageSample]? {
@@ -287,11 +371,21 @@ final class SystemInfoStore: ObservableObject {
         return app + wired + compressed
     }
 
+    private func sampleMemoryPressure() -> Int {
+        var level: Int32 = 1
+        var size = MemoryLayout<Int32>.size
+        if sysctlbyname("kern.memorystatus_vm_pressure_level", &level, &size, nil, 0) == 0 {
+            return Int(level)
+        }
+        return 1
+    }
+
     private func sampleBattery() -> BatteryStatus? {
         guard let info = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
               let list = IOPSCopyPowerSourcesList(info)?.takeRetainedValue() as? [CFTypeRef] else {
             return nil
         }
+        let extra = sampleBatteryDetails()
         for source in list {
             guard let desc = IOPSGetPowerSourceDescription(info, source)?.takeUnretainedValue() as? [String: Any] else { continue }
             let type = desc[kIOPSTypeKey as String] as? String ?? ""
@@ -315,9 +409,117 @@ final class SystemInfoStore: ObservableObject {
                                  isCharging: charging,
                                  isPluggedIn: plugged,
                                  timeRemainingMinutes: remain,
-                                 isCharged: charged)
+                                 isCharged: charged,
+                                 cycleCount: extra.cycle,
+                                 health: extra.health,
+                                 temperature: extra.temperature,
+                                 designCapacity: extra.design,
+                                 maxCapacity: extra.max)
         }
         return nil
+    }
+
+    private func sampleBatteryDetails() -> (cycle: Int?, health: Double?, temperature: Double?, design: Int?, max: Int?) {
+        var iterator: io_iterator_t = 0
+        guard IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("AppleSmartBattery"), &iterator) == KERN_SUCCESS else {
+            return (nil, nil, nil, nil, nil)
+        }
+        defer { IOObjectRelease(iterator) }
+        while true {
+            let service = IOIteratorNext(iterator)
+            if service == 0 { break }
+            let props = ioProperties(service)
+            IOObjectRelease(service)
+            guard !props.isEmpty else { continue }
+            let cycle = (props["CycleCount"] as? NSNumber)?.intValue
+            let design = (props["DesignCapacity"] as? NSNumber)?.intValue
+            let rawMax = (props["AppleRawMaxCapacity"] as? NSNumber)?.intValue
+                ?? (props["FullChargeCapacity"] as? NSNumber)?.intValue
+            var health: Double? = nil
+            if let d = design, d > 0, let m = rawMax, m > 0 {
+                health = min(1.2, Double(m) / Double(d))
+            }
+            var tempC: Double? = nil
+            if let raw = (props["Temperature"] as? NSNumber)?.doubleValue, raw > 0 {
+                let c = raw / 10.0 - 273.15
+                if c > 0 && c < 110 { tempC = c }
+            }
+            return (cycle, health, tempC, design, rawMax)
+        }
+        return (nil, nil, nil, nil, nil)
+    }
+
+    // MARK: GPU / Disk I/O (IOKit)
+
+    private func ioProperties(_ service: io_registry_entry_t) -> [String: Any] {
+        var ref: Unmanaged<CFMutableDictionary>?
+        guard IORegistryEntryCreateCFProperties(service, &ref, kCFAllocatorDefault, 0) == KERN_SUCCESS,
+              let dict = ref?.takeRetainedValue() as? [String: Any] else { return [:] }
+        return dict
+    }
+
+    private func sampleGPU() -> GPUInfo? {
+        var iterator: io_iterator_t = 0
+        guard IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("IOAccelerator"), &iterator) == KERN_SUCCESS else {
+            return nil
+        }
+        defer { IOObjectRelease(iterator) }
+        var fallback: GPUInfo? = nil
+        while true {
+            let service = IOIteratorNext(iterator)
+            if service == 0 { break }
+            let props = ioProperties(service)
+            IOObjectRelease(service)
+            let name = props["model"] as? String ?? ""
+            let cores = (props["gpu-core-count"] as? NSNumber)?.intValue ?? 0
+            guard let perf = props["PerformanceStatistics"] as? [String: Any] else {
+                if fallback == nil && (!name.isEmpty || cores > 0) {
+                    fallback = GPUInfo(usage: nil, memoryUsed: nil, memoryAllocated: nil, name: name, coreCount: cores)
+                }
+                continue
+            }
+            let dev = (perf["Device Utilization %"] as? NSNumber)?.doubleValue
+            let usage = dev.map { max(0, min(1, $0 / 100.0)) }
+            let memUsed = (perf["In use system memory"] as? NSNumber)?.uint64Value
+            let memAlloc = (perf["Alloc system memory"] as? NSNumber)?.uint64Value
+            return GPUInfo(usage: usage, memoryUsed: memUsed, memoryAllocated: memAlloc, name: name, coreCount: cores)
+        }
+        return fallback
+    }
+
+    private func sampleDiskIO() -> (read: UInt64, write: UInt64)? {
+        var iterator: io_iterator_t = 0
+        guard IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("IOBlockStorageDriver"), &iterator) == KERN_SUCCESS else {
+            return nil
+        }
+        defer { IOObjectRelease(iterator) }
+        var preferred: (read: UInt64, write: UInt64)? = nil
+        var fallback: (read: UInt64, write: UInt64)? = nil
+        while true {
+            let service = IOIteratorNext(iterator)
+            if service == 0 { break }
+            let props = ioProperties(service)
+            var bsd = ""
+            var whole = false
+            var child: io_registry_entry_t = 0
+            if IORegistryEntryGetChildEntry(service, kIOServicePlane, &child) == KERN_SUCCESS {
+                let childProps = ioProperties(child)
+                IOObjectRelease(child)
+                bsd = childProps["BSD Name"] as? String ?? ""
+                if let w = childProps["Whole"] as? NSNumber { whole = w.boolValue }
+                else if let w = childProps["Whole"] as? Bool { whole = w }
+            }
+            IOObjectRelease(service)
+            guard let stats = props["Statistics"] as? [String: Any] else { continue }
+            let r = (stats["Bytes (Read)"] as? NSNumber)?.uint64Value ?? 0
+            let w = (stats["Bytes (Write)"] as? NSNumber)?.uint64Value ?? 0
+            if bsd == "disk0" {
+                preferred = (r, w)
+            } else if fallback == nil && whole && (r > 0 || w > 0) {
+                fallback = (r, w)
+            }
+        }
+        return preferred ?? fallback
     }
 
     // MARK: Network
@@ -519,18 +721,32 @@ final class SystemInfoStore: ObservableObject {
         } else {
             lines.append(LF("CPU：采样中（%@ 核）", String(s.coreCount)))
         }
+        if let gpu = s.gpu {
+            var parts = ["GPU"]
+            if let u = gpu.usage { parts.append(SystemFormat.percent(u)) }
+            if let m = gpu.memoryUsed { parts.append(LF("占用内存 %@", SystemFormat.memory(m))) }
+            if gpu.coreCount > 0 { parts.append(LF("%@ 核", String(gpu.coreCount))) }
+            lines.append(parts.joined(separator: " · "))
+        }
         let memPct = s.memoryTotal > 0 ? Double(s.memoryUsed) / Double(s.memoryTotal) : 0
-        lines.append(LF("内存：%@（已用 %@ / 共 %@）", SystemFormat.percent(memPct),
-                        SystemFormat.memory(s.memoryUsed), SystemFormat.memory(s.memoryTotal)))
+        lines.append(LF("内存：%@（已用 %@ / 共 %@ · 压力%@）", SystemFormat.percent(memPct),
+                        SystemFormat.memory(s.memoryUsed), SystemFormat.memory(s.memoryTotal),
+                        SystemFormat.pressure(s.memoryPressureLevel)))
         if s.diskTotal > 0 {
             let diskUsed = s.diskTotal > s.diskFree ? s.diskTotal - s.diskFree : 0
             let diskPct = Double(diskUsed) / Double(s.diskTotal)
             lines.append(LF("磁盘：%@（已用 %@ / 共 %@，可用 %@）", SystemFormat.percent(diskPct),
                             SystemFormat.storage(diskUsed), SystemFormat.storage(s.diskTotal), SystemFormat.storage(s.diskFree)))
+            lines.append(LF("磁盘读写：读 %@ / 写 %@", SystemFormat.rate(s.diskReadRate), SystemFormat.rate(s.diskWriteRate)))
         }
         if let b = s.battery {
             let state = b.isCharging ? L("充电中") : (b.isPluggedIn ? L("已接通电源") : L("使用电池"))
             lines.append(LF("电池：%@ · %@", SystemFormat.percent(b.level), state))
+            var detail: [String] = []
+            if let health = b.health { detail.append(LF("健康度 %@", SystemFormat.percent(health))) }
+            if let c = b.cycleCount { detail.append(LF("循环 %@ 次", String(c))) }
+            if let t = b.temperature { detail.append(LF("温度 %@", SystemFormat.temperature(t))) }
+            if !detail.isEmpty { lines.append(LF("电池详情：%@", detail.joined(separator: " · "))) }
         } else {
             lines.append(LF("电池：%@", L("未检测到内置电池")))
         }
@@ -548,6 +764,7 @@ final class SystemInfoStore: ObservableObject {
         lines.append(LF("机型：%@", s.model))
         lines.append(LF("系统：%@", s.osVersion))
         lines.append(LF("运行时间：%@", SystemFormat.uptime(s.uptime)))
+        lines.append(LF("热状态：%@", SystemFormat.thermal(s.thermalState)))
         lines.append(LF("主机名：%@", s.hostName))
         return lines.joined(separator: "\n")
     }
