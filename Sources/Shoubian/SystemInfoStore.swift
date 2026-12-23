@@ -7,6 +7,72 @@ import IOKit.ps
 struct CPUUsageSample {
     var busy: UInt64
     var total: UInt64
+    var user: UInt64
+    var system: UInt64
+    var nice: UInt64
+    var idle: UInt64
+}
+
+struct WiFiInfo: Equatable {
+    var ssid: String = ""
+    var phyMode: String = ""
+    var security: String = ""
+    var channel: String = ""
+    var signalDbm: Int? = nil
+    var noiseDbm: Int? = nil
+    var rateMbps: Double? = nil
+}
+
+struct DiskVolumeInfo: Identifiable, Equatable {
+    var id: String
+    var name: String
+    var total: UInt64
+    var free: UInt64
+    var isRoot: Bool
+    var fs: String
+}
+
+struct DiskDetailInfo: Equatable {
+    var volumeName: String = ""
+    var deviceIdentifier: String = ""
+    var filesystem: String = ""
+    var busProtocol: String = ""
+    var mediaName: String = ""
+    var smartStatus: String = ""
+    var isSolidState: Bool = true
+}
+
+struct ProcessSample: Identifiable, Equatable {
+    let pid: Int32
+    let name: String
+    var cpu: Double = 0
+    var memory: UInt64 = 0
+    var upRate: Double = 0
+    var downRate: Double = 0
+    var id: Int32 { pid }
+}
+
+enum HistoryRange: String, CaseIterable, Identifiable {
+    case live, h1, h6, h12, h24
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .live: return L("实时")
+        case .h1: return "1h"
+        case .h6: return "6h"
+        case .h12: return "12h"
+        case .h24: return "24h"
+        }
+    }
+    var seconds: TimeInterval {
+        switch self {
+        case .live: return 600
+        case .h1: return 3600
+        case .h6: return 21600
+        case .h12: return 43200
+        case .h24: return 86400
+        }
+    }
 }
 
 struct BatteryStatus: Equatable {
@@ -49,10 +115,16 @@ struct NetworkInfo: Equatable {
 struct SystemSnapshot {
     var timestamp = Date()
     var cpuUsage: Double? = nil
+    var cpuUser: Double = 0
+    var cpuSystem: Double = 0
+    var cpuIdle: Double = 0
     var perCoreUsage: [Double] = []
     var loadAverage: [Double] = [0, 0, 0]
     var memoryTotal: UInt64 = 0
     var memoryUsed: UInt64 = 0
+    var memoryApp: UInt64 = 0
+    var memoryWired: UInt64 = 0
+    var memoryCompressed: UInt64 = 0
     var memoryPressureLevel: Int = 1
     var swapTotal: UInt64 = 0
     var swapUsed: UInt64 = 0
@@ -60,6 +132,8 @@ struct SystemSnapshot {
     var diskFree: UInt64 = 0
     var diskReadRate: Double = 0
     var diskWriteRate: Double = 0
+    var diskTotalRead: UInt64 = 0
+    var diskTotalWrite: UInt64 = 0
     var gpu: GPUInfo? = nil
     var battery: BatteryStatus? = nil
     var network: NetworkInfo? = nil
@@ -69,6 +143,8 @@ struct SystemSnapshot {
     var chip: String = ""
     var coreCount: Int = 0
     var physicalCoreCount: Int = 0
+    var perfCoreCount: Int = 0
+    var effCoreCount: Int = 0
     var osVersion: String = ""
     var thermalState: ProcessInfo.ThermalState = .nominal
 }
@@ -83,6 +159,8 @@ struct SystemHistoryPoint: Identifiable {
     let diskWrite: Double
     let netRx: Double
     let netTx: Double
+    let swapUsed: Double
+    let gpuMemory: Double
 }
 
 enum SystemFormat {
@@ -175,6 +253,15 @@ final class SystemInfoStore: ObservableObject {
     @Published var history: [SystemHistoryPoint] = []
     @Published var interval: Double = 2
     @Published var autoRefresh: Bool = true
+    @Published var wifiInfo: WiFiInfo? = nil
+    @Published var latencyMs: Double? = nil
+    @Published var jitterMs: Double? = nil
+    @Published var connectionHistory: [Bool] = []
+    @Published var diskInfo: DiskDetailInfo? = nil
+    @Published var volumes: [DiskVolumeInfo] = []
+    @Published var topCPUProcesses: [ProcessSample] = []
+    @Published var topMemoryProcesses: [ProcessSample] = []
+    @Published var topNetworkProcesses: [ProcessSample] = []
 
     private var previousCPU: [CPUUsageSample]?
     private var didBootstrapCPU = false
@@ -182,6 +269,14 @@ final class SystemInfoStore: ObservableObject {
     private var previousDisk: (read: UInt64, write: UInt64, date: Date)?
     private var networkCache: NetworkCache?
     private var networkCacheDate = Date.distantPast
+    private var wifiFetching = false
+    private var wifiFetchDate = Date.distantPast
+    private var pingFetching = false
+    private var pingFetchDate = Date.distantPast
+    private var diskInfoDate = Date.distantPast
+    private let processSampler = SystemProcessSampler()
+    private var processFetching = false
+    private var processFetchDate = Date.distantPast
 
     private struct NetLink {
         var ipv4 = ""
@@ -221,6 +316,9 @@ final class SystemInfoStore: ObservableObject {
             if let prev = previousCPU, prev.count == ticks.count {
                 var busyDelta: UInt64 = 0
                 var totalDelta: UInt64 = 0
+                var userDelta: UInt64 = 0
+                var systemDelta: UInt64 = 0
+                var idleDelta: UInt64 = 0
                 var perCore: [Double] = []
                 for (i, t) in ticks.enumerated() {
                     let p = prev[i]
@@ -229,9 +327,18 @@ final class SystemInfoStore: ObservableObject {
                     perCore.append(dt > 0 ? Double(db) / Double(dt) : 0)
                     busyDelta += db
                     totalDelta += dt
+                    if t.user >= p.user { userDelta += t.user - p.user }
+                    if t.nice >= p.nice { userDelta += t.nice - p.nice }
+                    if t.system >= p.system { systemDelta += t.system - p.system }
+                    if t.idle >= p.idle { idleDelta += t.idle - p.idle }
                 }
                 s.perCoreUsage = perCore
                 s.cpuUsage = totalDelta > 0 ? Double(busyDelta) / Double(totalDelta) : nil
+                if totalDelta > 0 {
+                    s.cpuUser = Double(userDelta) / Double(totalDelta)
+                    s.cpuSystem = Double(systemDelta) / Double(totalDelta)
+                    s.cpuIdle = Double(idleDelta) / Double(totalDelta)
+                }
             } else if !didBootstrapCPU {
                 didBootstrapCPU = true
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
@@ -248,8 +355,11 @@ final class SystemInfoStore: ObservableObject {
 
         // 内存
         s.memoryTotal = ProcessInfo.processInfo.physicalMemory
-        if let vm = sampleMemory() {
-            s.memoryUsed = vm
+        if let vm = sampleMemoryBreakdown() {
+            s.memoryUsed = vm.used
+            s.memoryApp = vm.app
+            s.memoryWired = vm.wired
+            s.memoryCompressed = vm.compressed
         }
         s.memoryPressureLevel = sampleMemoryPressure()
 
@@ -274,6 +384,8 @@ final class SystemInfoStore: ObservableObject {
             }
         }
         if let io = sampleDiskIO() {
+            s.diskTotalRead = io.read
+            s.diskTotalWrite = io.write
             if let prev = previousDisk {
                 let dt = now.timeIntervalSince(prev.date)
                 if dt > 0.1 {
@@ -301,6 +413,8 @@ final class SystemInfoStore: ObservableObject {
         if s.chip.isEmpty { s.chip = sysctlString("hw.machine") }
         s.coreCount = ProcessInfo.processInfo.processorCount
         s.physicalCoreCount = sysctlInt("hw.physicalcpu")
+        s.perfCoreCount = sysctlInt("hw.perflevel0.physicalcpu")
+        s.effCoreCount = sysctlInt("hw.perflevel1.physicalcpu")
         let v = ProcessInfo.processInfo.operatingSystemVersion
         s.osVersion = "macOS \(v.majorVersion).\(v.minorVersion).\(v.patchVersion)"
         s.thermalState = ProcessInfo.processInfo.thermalState
@@ -315,11 +429,21 @@ final class SystemInfoStore: ObservableObject {
                                        diskRead: s.diskReadRate,
                                        diskWrite: s.diskWriteRate,
                                        netRx: s.network?.rxRate ?? 0,
-                                       netTx: s.network?.txRate ?? 0)
+                                       netTx: s.network?.txRate ?? 0,
+                                       swapUsed: Double(s.swapUsed),
+                                       gpuMemory: Double(s.gpu?.memoryUsed ?? 0))
         history.append(point)
-        if history.count > 180 {
-            history.removeFirst(history.count - 180)
+        if history.count > 90000 {
+            history.removeFirst(history.count - 90000)
         }
+        if let n = s.network {
+            connectionHistory.append(n.isConnected)
+            if connectionHistory.count > 60 { connectionHistory.removeFirst(connectionHistory.count - 60) }
+        }
+        refreshWiFiIfNeeded()
+        refreshDiskInfoIfNeeded()
+        refreshPingIfNeeded()
+        refreshProcessesIfNeeded()
     }
 
     private func sampleCPU() -> [CPUUsageSample]? {
@@ -346,12 +470,13 @@ final class SystemInfoStore: ObservableObject {
             let nice = val(Int(CPU_STATE_NICE))
             let idle = val(Int(CPU_STATE_IDLE))
             out.append(CPUUsageSample(busy: user + system + nice,
-                                      total: user + system + nice + idle))
+                                      total: user + system + nice + idle,
+                                      user: user, system: system, nice: nice, idle: idle))
         }
         return out
     }
 
-    private func sampleMemory() -> UInt64? {
+    private func sampleMemoryBreakdown() -> (used: UInt64, app: UInt64, wired: UInt64, compressed: UInt64)? {
         var stats = vm_statistics64()
         var count = mach_msg_type_number_t(MemoryLayout<vm_statistics64_data_t>.stride / MemoryLayout<integer_t>.stride)
         let kr = withUnsafeMutablePointer(to: &stats) { ptr -> kern_return_t in
@@ -368,7 +493,7 @@ final class SystemInfoStore: ObservableObject {
         let app = appPages * page
         let wired = UInt64(stats.wire_count) * page
         let compressed = UInt64(stats.compressor_page_count) * page
-        return app + wired + compressed
+        return (app + wired + compressed, app, wired, compressed)
     }
 
     private func sampleMemoryPressure() -> Int {
@@ -704,6 +829,182 @@ final class SystemInfoStore: ObservableObject {
         var size64 = MemoryLayout<Int64>.size
         if sysctlbyname(name, &v64, &size64, nil, 0) == 0 { return Int(v64) }
         return 0
+    }
+
+    // MARK: 历史区间
+
+    func history(for range: HistoryRange) -> [SystemHistoryPoint] {
+        switch range {
+        case .live:
+            return Array(history.suffix(180))
+        default:
+            let cutoff = Date().addingTimeInterval(-range.seconds)
+            let filtered = history.filter { $0.date >= cutoff }
+            guard filtered.count > 180 else { return filtered }
+            let stride = max(1, filtered.count / 180)
+            var out: [SystemHistoryPoint] = []
+            for (i, p) in filtered.enumerated() where i % stride == 0 { out.append(p) }
+            if let last = filtered.last, out.last?.id != last.id { out.append(last) }
+            return out
+        }
+    }
+
+    // MARK: 异步采集（Wi-Fi / 磁盘信息 / 延迟 / 进程）
+
+    private func refreshWiFiIfNeeded() {
+        guard !wifiFetching, Date().timeIntervalSince(wifiFetchDate) > 30 else { return }
+        wifiFetching = true
+        wifiFetchDate = Date()
+        Task.detached(priority: .utility) { [weak self] in
+            let info = Self.fetchWiFiInfo()
+            await MainActor.run {
+                self?.wifiInfo = info
+                self?.wifiFetching = false
+            }
+        }
+    }
+
+    private nonisolated static func fetchWiFiInfo() -> WiFiInfo? {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/sbin/system_profiler")
+        p.arguments = ["SPAirPortDataType", "-json"]
+        let pipe = Pipe()
+        p.standardOutput = pipe
+        p.standardError = FileHandle.nullDevice
+        p.standardInput = FileHandle.nullDevice
+        do { try p.run() } catch { return nil }
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        p.waitUntilExit()
+        guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let list = root["SPAirPortDataType"] as? [[String: Any]] else { return nil }
+        for item in list {
+            guard let interfaces = item["spairport_airport_interfaces"] as? [[String: Any]] else { continue }
+            for iface in interfaces {
+                guard let cur = iface["spairport_current_network_information"] as? [String: Any] else { continue }
+                let status = iface["spairport_status_information"] as? String ?? ""
+                if !status.isEmpty && status != "spairport_status_connected" { continue }
+                var info = WiFiInfo()
+                let rawName = cur["_name"] as? String ?? ""
+                if !rawName.isEmpty && !rawName.contains("redacted") { info.ssid = rawName }
+                info.phyMode = cur["spairport_network_phymode"] as? String ?? ""
+                info.channel = cur["spairport_network_channel"] as? String ?? ""
+                if let r = cur["spairport_network_rate"] as? NSNumber { info.rateMbps = r.doubleValue }
+                let sec = cur["spairport_security_mode"] as? String ?? ""
+                info.security = wifiSecurityName(sec)
+                if let sn = cur["spairport_signal_noise"] as? String {
+                    let nums = sn.split(whereSeparator: { !"-0123456789".contains($0) }).compactMap { Int($0) }
+                    if nums.count >= 1 { info.signalDbm = nums[0] }
+                    if nums.count >= 2 { info.noiseDbm = nums[1] }
+                }
+                return info
+            }
+        }
+        return nil
+    }
+
+    private nonisolated static func wifiSecurityName(_ raw: String) -> String {
+        if raw.contains("wpa3") { return raw.contains("personal") ? "WPA3 Personal" : "WPA3" }
+        if raw.contains("wpa2") { return raw.contains("personal") ? "WPA2 Personal" : "WPA2" }
+        if raw.contains("wpa") { return "WPA" }
+        if raw.contains("none") { return "Open" }
+        return raw
+    }
+
+    private func refreshDiskInfoIfNeeded() {
+        guard Date().timeIntervalSince(diskInfoDate) > 15 else { return }
+        diskInfoDate = Date()
+        var info = DiskDetailInfo()
+        if let rootPlist = parsePlist(runTool("/usr/sbin/diskutil", ["info", "-plist", "/"])) {
+            info.volumeName = rootPlist["VolumeName"] as? String ?? ""
+            info.deviceIdentifier = rootPlist["DeviceIdentifier"] as? String ?? ""
+            info.filesystem = (rootPlist["FilesystemType"] as? String ?? "apfs").uppercased()
+            info.busProtocol = rootPlist["BusProtocol"] as? String ?? ""
+            info.smartStatus = rootPlist["SMARTStatus"] as? String ?? ""
+        }
+        if let diskPlist = parsePlist(runTool("/usr/sbin/diskutil", ["info", "-plist", "disk0"])) {
+            info.mediaName = diskPlist["MediaName"] as? String ?? ""
+            if let ss = diskPlist["SolidState"] as? Bool { info.isSolidState = ss }
+        }
+        diskInfo = info
+
+        var vols: [DiskVolumeInfo] = []
+        let keys: [URLResourceKey] = [.volumeNameKey, .volumeTotalCapacityKey, .volumeAvailableCapacityKey, .volumeAvailableCapacityForImportantUsageKey, .volumeLocalizedFormatDescriptionKey]
+        if let urls = FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: keys, options: []) {
+            for url in urls {
+                let isRoot = url.path == "/"
+                // 只显示系统盘和可写的外接卷，过滤安装 DMG 等只读宗卷
+                guard isRoot || (url.path.hasPrefix("/Volumes/") && FileManager.default.isWritableFile(atPath: url.path)) else { continue }
+                guard let vals = try? url.resourceValues(forKeys: Set(keys)), let total = vals.volumeTotalCapacity, total > 0 else { continue }
+                let name = vals.volumeName ?? url.lastPathComponent
+                let free: Int64 = vals.volumeAvailableCapacityForImportantUsage ?? Int64(vals.volumeAvailableCapacity ?? 0)
+                vols.append(DiskVolumeInfo(id: url.path, name: name, total: UInt64(total), free: UInt64(max(0, free)), isRoot: isRoot, fs: vals.volumeLocalizedFormatDescription ?? "APFS"))
+            }
+        }
+        volumes = vols.sorted { a, b in
+            if a.isRoot != b.isRoot { return a.isRoot }
+            return a.name.localizedCaseInsensitiveCompare(b.name) == .orderedAscending
+        }
+    }
+
+    private nonisolated func parsePlist(_ text: String) -> [String: Any]? {
+        guard let data = text.data(using: .utf8) else { return nil }
+        return (try? PropertyListSerialization.propertyList(from: data, options: [], format: nil)) as? [String: Any]
+    }
+
+    private func refreshPingIfNeeded() {
+        guard !pingFetching, Date().timeIntervalSince(pingFetchDate) > 6,
+              let router = snapshot.network?.router, !router.isEmpty else { return }
+        pingFetching = true
+        pingFetchDate = Date()
+        Task.detached(priority: .utility) { [weak self] in
+            let result = Self.pingHost(router)
+            await MainActor.run {
+                self?.latencyMs = result.latency
+                self?.jitterMs = result.jitter
+                self?.pingFetching = false
+            }
+        }
+    }
+
+    private nonisolated static func pingHost(_ host: String) -> (latency: Double?, jitter: Double?) {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/sbin/ping")
+        p.arguments = ["-c", "2", "-W", "900", host]
+        let pipe = Pipe()
+        p.standardOutput = pipe
+        p.standardError = FileHandle.nullDevice
+        p.standardInput = FileHandle.nullDevice
+        do { try p.run() } catch { return (nil, nil) }
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        p.waitUntilExit()
+        let text = String(data: data, encoding: .utf8) ?? ""
+        var times: [Double] = []
+        for line in text.split(separator: "\n") {
+            if let r = line.range(of: "time=") {
+                let rest = line[r.upperBound...]
+                let digits = rest.prefix(while: { $0.isNumber || $0 == "." })
+                if let v = Double(digits) { times.append(v) }
+            }
+        }
+        guard let last = times.last else { return (nil, nil) }
+        if times.count >= 2 { return (last, abs(last - times[0])) }
+        return (last, nil)
+    }
+
+    private func refreshProcessesIfNeeded() {
+        guard !processFetching, Date().timeIntervalSince(processFetchDate) > 4 else { return }
+        processFetching = true
+        processFetchDate = Date()
+        let sampler = processSampler
+        Task.detached(priority: .utility) { [weak self] in
+            let snap = sampler.sample()
+            await MainActor.run {
+                self?.topCPUProcesses = snap.cpu
+                self?.topMemoryProcesses = snap.memory
+                self?.topNetworkProcesses = snap.network
+                self?.processFetching = false
+            }
+        }
     }
 
     var reportText: String {

@@ -97,7 +97,7 @@ enum SelfTest {
     @MainActor
     static func sysinfoTestCLI() -> Int32 {
         let store = SystemInfoStore()
-        let deadline = Date().addingTimeInterval(1.6)
+        let deadline = Date().addingTimeInterval(4.2)
         while Date() < deadline {
             RunLoop.main.run(until: Date().addingTimeInterval(0.1))
         }
@@ -111,6 +111,11 @@ enum SelfTest {
         print("SYSINFO EXTRA gpuUsage=\(gpuUsage) gpuName=\(gpu?.name ?? "") gpuCores=\(gpu?.coreCount ?? 0) gpuMem=\(gpu?.memoryUsed.map { SystemFormat.memory($0) } ?? "nil") diskRead=\(String(format: "%.0f", s.diskReadRate)) diskWrite=\(String(format: "%.0f", s.diskWriteRate)) pressure=\(s.memoryPressureLevel) thermal=\(SystemFormat.thermal(s.thermalState)) history=\(store.history.count) perCore=\(s.perCoreUsage.count)")
         let batteryExtra = s.battery.map { b in "health=\(b.health.map { String(format: "%.0f%%", $0 * 100) } ?? "nil") cycles=\(b.cycleCount.map(String.init) ?? "nil") temp=\(b.temperature.map { String(format: "%.1f", $0) } ?? "nil")" } ?? "none"
         print("SYSINFO BATTERY \(batteryExtra)")
+        let w = store.wifiInfo
+        print("SYSINFO WIFI phy=\(w?.phyMode ?? "nil") sec=\(w?.security ?? "nil") channel=\(w?.channel ?? "nil") signal=\(w?.signalDbm.map(String.init) ?? "nil") noise=\(w?.noiseDbm.map(String.init) ?? "nil") rate=\(w?.rateMbps.map { String(format: "%.0f", $0) } ?? "nil")")
+        let di = store.diskInfo
+        print("SYSINFO DISKINFO model=\(di?.mediaName ?? "nil") bus=\(di?.busProtocol ?? "nil") bsd=\(di?.deviceIdentifier ?? "nil") smart=\(di?.smartStatus ?? "nil") volumes=\(store.volumes.count) totalRead=\(SystemFormat.storage(s.diskTotalRead)) totalWrite=\(SystemFormat.storage(s.diskTotalWrite))")
+        print("SYSINFO PROCS cpu=\(store.topCPUProcesses.count) mem=\(store.topMemoryProcesses.count) net=\(store.topNetworkProcesses.count) topCPU=\(store.topCPUProcesses.first?.name ?? "-") \(String(format: "%.1f", store.topCPUProcesses.first?.cpu ?? 0))% latency=\(store.latencyMs.map { String(format: "%.0f", $0) } ?? "nil") jitter=\(store.jitterMs.map { String(format: "%.0f", $0) } ?? "nil") cpuParts=\(String(format: "%.0f/%.0f/%.0f", s.cpuSystem * 100, s.cpuUser * 100, s.cpuIdle * 100)) memApp=\(SystemFormat.memory(s.memoryApp)) memWired=\(SystemFormat.memory(s.memoryWired)) memComp=\(SystemFormat.memory(s.memoryCompressed))")
         let ok = s.memoryTotal > 0 && s.diskTotal > 0 && s.coreCount > 0 && !s.chip.isEmpty && !s.osVersion.isEmpty && (net?.isConnected == true) && !(net?.ipv4.isEmpty ?? true) && gpu != nil && s.perCoreUsage.count == s.coreCount && store.history.count >= 1
         print("SYSINFO \(ok ? "OK" : "FAIL")")
         return ok ? 0 : 1

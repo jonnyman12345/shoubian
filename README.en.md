@@ -7,8 +7,8 @@ A native SwiftUI toolbox for macOS (Apple silicon, macOS 14+). Current tools: **
 ## Download
 
 - GitHub Releases: https://github.com/jonnyman12345/shoubian/releases/latest
-- Mirror 1 (gh-proxy.org): https://gh-proxy.org/https://github.com/jonnyman12345/shoubian/releases/download/v0.26.0/Shoubian-0.26.0-arm64.dmg
-- Mirror 2 (ghproxy.net): https://ghproxy.net/https://github.com/jonnyman12345/shoubian/releases/download/v0.26.0/Shoubian-0.26.0-arm64.dmg
+- Mirror 1 (gh-proxy.org): https://gh-proxy.org/https://github.com/jonnyman12345/shoubian/releases/download/v0.27.0/Shoubian-0.27.0-arm64.dmg
+- Mirror 2 (ghproxy.net): https://ghproxy.net/https://github.com/jonnyman12345/shoubian/releases/download/v0.27.0/Shoubian-0.27.0-arm64.dmg
 
 > Mirror usage: prepend the mirror prefix directly to the original GitHub URL. Mirrors only accelerate Release downloads and repository clones; GitHub web pages and Issues still need a proxy.
 
@@ -172,6 +172,15 @@ First item under Tools, redesigned after [exelban/stats](https://github.com/exel
 - **History**: keeps the last 180 samples; cards show the last 60; refresh interval 1 / 2 / 5 s
 - **Right rail**: refresh interval, auto-refresh, refresh now, copy system info (including GPU, disk I/O, battery details and thermal state)
 - CLI: `--sysinfo-test` prints CPU / GPU / memory / disk I/O / thermal / network / history and `SYSINFO OK`
+
+**Module detail pages** (click any dashboard card; switch between CPU / GPU / Memory / Disk / Sensors / Network at the top; time ranges Live / 1h / 6h / 12h / 24h):
+
+- **CPU**: usage ring, system/user/idle bar, 1/5/15-minute load, history graph, per-core bars (performance vs efficiency), top CPU processes
+- **GPU**: usage ring, cores/memory/allocated memory, utilization and memory graphs
+- **Memory**: App / wired / compressed segments, available memory, history graph, memory pressure, swap and history, top memory processes
+- **Disk**: capacity ring, all mounted volumes, read/write history, details (rates, totals, model, connection, BSD name), SMART health
+- **Sensors / thermal**: thermal state ring, memory pressure, battery temperature, sample count and sensor notes
+- **Network**: upload/download rates, latency/jitter, throughput history, connection history grid, details and interface (Wi-Fi standard, security, channel, signal, rate), addresses, top network processes (nettop)
 
 
 ### System Optimize

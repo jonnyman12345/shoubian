@@ -71,6 +71,7 @@ struct SystemInfoView: View {
     @ObservedObject var store: SystemInfoStore
     private let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
     @State private var copied = false
+    @State private var detail: SystemModule? = nil
 
     private var recent: [SystemHistoryPoint] { Array(store.history.suffix(60)) }
 
@@ -78,15 +79,25 @@ struct SystemInfoView: View {
         VStack(spacing: 0) {
             topbar
             Rectangle().fill(Theme.hairline).frame(height: 1)
-            HStack(spacing: 0) {
-                leftArea
-                Rectangle().fill(Color(hex: 0xEDEDF0)).frame(width: 1)
-                rightRail
+            if let detail {
+                SystemInfoDetailView(store: store, module: $detail)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                HStack(spacing: 0) {
+                    leftArea
+                    Rectangle().fill(Color(hex: 0xEDEDF0)).frame(width: 1)
+                    rightRail
+                }
             }
         }
         .background(Color.white)
         .onAppear { store.refresh() }
         .onReceive(timer) { _ in store.tick() }
+        .onReceive(NotificationCenter.default.publisher(for: .shoubianSystemDetail)) { note in
+            if let raw = note.object as? String, let m = SystemModule(rawValue: raw) {
+                detail = m
+            }
+        }
     }
 
     // MARK: top bar
@@ -105,6 +116,10 @@ struct SystemInfoView: View {
         .frame(height: 58)
     }
 
+    private func openable(_ module: SystemModule) -> some ViewModifier {
+        SystemCardOpenModifier(module: module, detail: $detail)
+    }
+
     private var subtitleText: String {
         let t = SystemFormat.time(store.snapshot.timestamp)
         return store.autoRefresh ? LF("实时监控 · 更新于 %@", t) : LF("已暂停 · 更新于 %@", t)
@@ -116,14 +131,14 @@ struct SystemInfoView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)], spacing: 14) {
-                    cpuCard
-                    gpuCard
-                    memoryCard
-                    diskCard
-                    batteryCard
-                    statusCard
+                    cpuCard.modifier(openable(.cpu))
+                    gpuCard.modifier(openable(.gpu))
+                    memoryCard.modifier(openable(.memory))
+                    diskCard.modifier(openable(.disk))
+                    batteryCard.modifier(openable(.sensors))
+                    statusCard.modifier(openable(.sensors))
                 }
-                networkCard
+                networkCard.modifier(openable(.network))
                 overviewCard
                 footnote
             }
@@ -393,6 +408,12 @@ struct SystemInfoView: View {
         .background(Color.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color(hex: 0xE8E8EC), lineWidth: 1))
         .shadow(color: Color.black.opacity(0.03), radius: 8, x: 0, y: 3)
+        .overlay(alignment: .bottomTrailing) {
+            Image(systemName: "chevron.right")
+                .font(.system(size: 9, weight: .semibold))
+                .foregroundColor(Color(hex: 0xB0B0B8))
+                .padding(12)
+        }
     }
 
     private func progressBar(_ progress: Double, colors: [Color]) -> some View {
@@ -646,5 +667,20 @@ struct SystemInfoView: View {
                 .lineSpacing(2.5)
                 .fixedSize(horizontal: false, vertical: true)
         }
+    }
+}
+
+
+private struct SystemCardOpenModifier: ViewModifier {
+    let module: SystemModule
+    @Binding var detail: SystemModule?
+
+    func body(content: Content) -> some View {
+        content
+            .contentShape(Rectangle())
+            .onTapGesture { detail = module }
+            .onHover { inside in
+                if inside { NSCursor.pointingHand.push() } else { NSCursor.pop() }
+            }
     }
 }

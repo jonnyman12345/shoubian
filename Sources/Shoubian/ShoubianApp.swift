@@ -82,6 +82,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if args.contains("--sysinfo-test") {
             exit(MainActor.assumeIsolated { SelfTest.sysinfoTestCLI() })
         }
+        if let i = args.firstIndex(of: "--sysinfo-detail"), i + 1 < args.count {
+            let raw = args[i + 1]
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) {
+                NotificationCenter.default.post(name: .shoubianSelectTool, object: "systemInfo")
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) {
+                NotificationCenter.default.post(name: .shoubianSystemDetail, object: raw)
+            }
+        }
         if args.contains("--optimize-test") {
             exit(MainActor.assumeIsolated { SelfTest.optimizeTestCLI() })
         }
@@ -375,6 +384,7 @@ extension Notification.Name {
     static let shoubianSelectTool = Notification.Name("shoubian.selectTool")
     static let shoubianCurrencyDemo = Notification.Name("shoubian.currencyDemo")
     static let shoubianHealthDemo = Notification.Name("shoubian.healthDemo")
+    static let shoubianSystemDetail = Notification.Name("shoubian.systemDetail")
     static let shoubianCurrencyOpen = Notification.Name("shoubian.currencyOpen")
     static let shoubianCutDemo = Notification.Name("shoubian.cutDemo")
     static let shoubianCutOpen = Notification.Name("shoubian.cutOpen")
