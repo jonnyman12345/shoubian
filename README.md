@@ -110,7 +110,7 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 - 物流时间轴：最新一条高亮显示，包含时间、地点、快递员/网点描述；状态标签（已签收 / 派件中 / 运输中 / 已揽收 / 疑难件 / 退签 / 退回 / 转投 / 拒签）
 - 结果操作：刷新查询、复制物流信息、复制单号
 - 最近查询历史（最多 12 条，仅保存在本机）+ 备注名称；点击历史重新查询；首页「最近使用」也能一键再查
-- 数据来源：主源快递100 公共查询接口（免 Key，应用内固定直连直连，先访问首页取 WWWID/csrf Cookie 再查）；**当快递100 返回「查无结果」/被限流时自动用备用源极数本源（`v1.apizero.cn/api/express`，免费版支持圆通/申通/顺丰/中通/极兔）重查**并展示真实轨迹
+- 数据来源：主源快递100 公共查询接口（免 Key，应用内固定直连直连，先访问首页取 WWWID/csrf Cookie 再查）；**当快递100 返回「查无结果」/被限流时自动用备用源极数本源（`v1.apizero.cn/api/express`，免费版支持圆通/申通/顺丰/中通/极兔/韵达）重查**并展示真实轨迹
 - 修正：快递100 对查不到的单号会返回 `state=3 + 单条「查无结果」`，以前被误判为「已签收」；现在识别为查无结果并走备用源/给出明确提示，不再伪造签收
 - 手机号尾号只用于本次查询参数，不保存；查询需联网，仅单号发送至快递100 / 极数本源
 
@@ -219,7 +219,7 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 - **传感器 / 热状态**：macOS 热状态（正常 / 偏热 / 较热 / 过热）、内存压力、运行时间与已记录采样点
 - **网络信息**：活动网卡、IP/掩码、网关、DNS、MAC、上下行实时吞吐曲线、累计流量
 - **系统概况**：主机名、芯片、GPU、机型、核心数、macOS 版本、运行时间、负载、网络信息、内存压力与热状态
-- **历史曲线**：保留最近 180 个采样点，卡片显示最近 60 个点；刷新间隔 1 / 2 / 5 秒
+- **历史曲线**：最多保留 90000 个采样点，支持 实时 / 1h / 6h / 12h / 24h 区间；卡片显示最近 60 个点；刷新间隔 1 / 2 / 5 秒
 - **右栏**：刷新间隔、自动刷新、立即刷新、复制系统信息（含 GPU / 磁盘读写 / 电池详情 / 热状态）
 - 实现：`SystemInfoStore.swift`（`host_processor_info`、`host_statistics64`、IOKit `IOAccelerator` / `IOBlockStorageDriver` / `AppleSmartBattery`、`IOKit.ps`、`sysctlbyname`）、`SystemInfoView.swift`（Canvas 趋势图、每核心柱状图）
 - CLI 验证：`--sysinfo-test` 打印 CPU / GPU / 内存 / 磁盘读写 / 热状态 / 网络 / 历史点数并输出 `SYSINFO OK`
@@ -237,6 +237,8 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 ![系统信息 · 英文界面](docs/screenshots/system-info-en.png)
 ![系统信息 · CPU 详情页](docs/screenshots/system-info-cpu.png)
 ![系统信息 · 磁盘详情页](docs/screenshots/system-info-disk.png)
+![系统信息 · 内存详情页](docs/screenshots/system-info-memory.png)
+![系统信息 · 传感器详情页](docs/screenshots/system-info-sensors.png)
 
 ### 系统优化
 侧栏「系统优化」进入，参照 Pruneo / System Data Unpacked 的思路，扫描 macOS 常见占用并安全清理（全部在本机）：
@@ -249,6 +251,8 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 - **确认与结果**：清理前确认框逐项列出大小；完成后显示隔离数量、大小与日志，并可在隔离区恢复/清空
 - **跳过媒体目录**：Music / Photos / TV / Podcasts / MobileSync 等目录不扫描，避免触发 macOS 媒体库权限弹窗
 - CLI 验证：`--optimize-test` 输出扫描统计 + `OPTIMIZE OK`；`--optimize-quarantine-test` 验证隔离、索引、恢复与受保护路径拦截 + `QUARANTINE OK`
+
+![系统优化](docs/screenshots/system-optimize.png)
 
 ### 计算器
 侧栏「计算器」进入，浅色原生计算器：
@@ -346,7 +350,9 @@ HEIC / PNG / WebP / JPG 批量互转，可调质量与尺寸。
 ## 技术栈
 
 - **应用**：SwiftUI + AppKit + PDFKit + CoreGraphics / ImageIO + CoreText（Markdown→PDF）+ Vision（人脸检测 `VNDetectFaceRectanglesRequest`、主体抠图 `VNGenerateForegroundInstanceMaskRequest`）+ CoreImage（蒙版合成）
-- **系统信息**：Darwin `host_processor_info` / `host_statistics64` / `sysctl`、`IOKit.ps`（电池）、`FileManager`（磁盘）
+- **系统信息**：Darwin `host_processor_info` / `host_statistics64` / `sysctl`、`IOKit.ps`（电池）、`IOKit` `IOAccelerator` / `IOBlockStorageDriver` / `AppleSmartBattery`、`FileManager`（磁盘）、CVDisplayLink（FPS）、内置 `macmon`（IOReport：CPU/GPU 频率、温度、风扇、ANE 功耗）与 `smartctl`（NVMe SMART）；`--sysinfo-test`/`--sysinfo-detail`
+- **系统优化**：三级安全（安全 / 需确认 / 锁定）+ 硬编码保护路径 + 隔离区（`Quarantine/index.json` + `<uuid>/<name>`，可恢复/清空/到期自动清理）+ 新增 Homebrew / pnpm / uv / LM Studio / Adobe / Final Cut / DaVinci 扫描项；`--optimize-test` / `--optimize-quarantine-test`
+- **健康小助手**：URLSession SSE 流式 `stream:true` 解析 `choices[0].delta.content`，`HealthMarkdownView` 复用 `MDParser` 渲染；支持 JPG/PNG/HEIC/PDF（文字层/扫描页）/MD/TXT 附件；`--health-test` / `--health-test-image`
 - **快递查询**：URLSession 调用快递100 公共接口（`autonumber/autoComNum` 自动识别 + `query` 查询轨迹），不依赖第三方 SDK；应用内通过 `connectionProxyDictionary` 固定直连
 - **压缩解压**：内置 7-Zip 23.01 命令行 `7zz`（`vendor/7zip/7zz`，LGPL / unRAR 许可，许可证见 `vendor/7zip/License.txt`，打包时放到 `Contents/Resources/bin/7zz`）；tar 系列打包/解包调用系统 `/usr/bin/tar`（bsdtar），其余格式压缩/解压/列表调用 7zz
 - **视频下载**：内置 yt-dlp 独立二进制（`vendor/ytdlp/yt-dlp` 2026.12.12，Unlicense；打包到 `Contents/Resources/bin/yt-dlp`），通过 `--print` 模板解析视频信息与进度、`after_move:filepath` 取最终文件；系统代理通过 `CFNetworkCopySystemProxySettings` 读取；合并依赖系统 ffmpeg（`--ffmpeg-location`）。抖音额外内置免 Cookie 通道：curl 获取 `ttwid` 访客 Cookie → `/aweme/v1/web/aweme/detail/`（带 `x-tt-argus: 1`）→ 取 `video.bit_rate` 最高档 `douyinvod.com` 直链 → URLSession 直接下载（参考 gdSHAY/douyin-wm-downloader 的公开研究）
@@ -469,51 +475,65 @@ Markdown 导出命令行验证：
 
 > 大模型翻译默认读 `shoubian.llm.*`（视频快剪右栏配置），CLI 也可用 `SHOUBIAN_LLM_URL` / `SHOUBIAN_LLM_MODEL` / `SHOUBIAN_LLM_KEY` 覆盖。
 
+系统信息 / 系统优化 / 计算器 / 日历 / 健康小助手 / PDF / OCR 等命令行验证：
+
+```bash
+"build/手边.app/Contents/MacOS/Shoubian" --sysinfo-test                 # 系统信息：CPU/GPU/内存/磁盘/Wi-Fi/进程 + SYSINFO OK
+"build/手边.app/Contents/MacOS/Shoubian" --sysinfo-detail cpu           # 直接打开系统信息 CPU 详情页（cpu/gpu/memory/disk/sensors/network）
+"build/手边.app/Contents/MacOS/Shoubian" --optimize-test               # 系统优化：扫描统计（不清理）+ OPTIMIZE OK
+"build/手边.app/Contents/MacOS/Shoubian" --optimize-quarantine-test    # 隔离区：移入/恢复/受保护路径拦截 + QUARANTINE OK
+"build/手边.app/Contents/MacOS/Shoubian" --calculator-test             # 计算器表达式与存储
+"build/手边.app/Contents/MacOS/Shoubian" --calendar-test               # 日历月历 / 农历 / ISO 周数
+"build/手边.app/Contents/MacOS/Shoubian" --health-test                 # 健康小助手：医学大模型流式问答
+"build/手边.app/Contents/MacOS/Shoubian" --health-test-image /tmp/health-report.md  # 带 MD/PDF/图片附件
+"build/手边.app/Contents/MacOS/Shoubian" --pdf-tools-test 输入.pdf /tmp/out  # PDF 工具：打开/旋转/转 Word/翻译
+"build/手边.app/Contents/MacOS/Shoubian" --ocr-test 图片.png           # Vision OCR
+"build/手边.app/Contents/MacOS/Shoubian" --img-convert-test in.heic /tmp/out jpeg 1920 0.82  # 图片转换
+"build/手边.app/Contents/MacOS/Shoubian" --qr-test "https://example.com" /tmp/qr.png  # 生成二维码
+"build/手边.app/Contents/MacOS/Shoubian" --qr-scan-test /tmp/qr.png     # 识别二维码
+"build/手边.app/Contents/MacOS/Shoubian" --rename-test /tmp/dir        # 批量重命名预览/执行/撤销
+```
+
 ## 目录结构
 
 ```
 Sources/Shoubian/
-  ShoubianApp.swift      入口 / AppDelegate（openURLs、--selftest、命令行文件参数）
-  AppState.swift         AppState、OFDStore、OFDConverter、最近使用
-  ImageStore.swift       图片列表状态、元数据/缩略图加载、生成队列
-  PDFBuilder.swift       CoreGraphics 图片→PDF（页面尺寸/方向/适配/边距/每页张数/旋转）
-  HomeView.swift         首页
-  SidebarView.swift      侧边栏
-  OFDReaderView.swift    OFD 阅读页
-  PDFKitView.swift       PDFView 封装 + 缩放/旋转/翻页/打印控制
-  ImagesToPDFView.swift  图片转 PDF 页
-  IDPhotoStore.swift     证件照：规格、抠图/人脸检测、渲染、导出、6 寸排版
-  IDPhotoView.swift      证件照页
-  IDPhotoSheetView.swift 证件照排版打印弹窗（6 寸 8 张一寸 / 4 张二寸、打印）
-  ParcelStore.swift      快递查询：快递公司、快递100 接口、历史记录
-  ParcelView.swift       快递查询页（搜索栏 / 结果 / 时间轴 / 历史）
-  ArchiveStore.swift     压缩解压：7zz / tar 引擎、压缩列表、解压与列表解析
-  ArchiveView.swift      压缩解压页（压缩 / 解压两个标签页）
-  VideoDownloadStore.swift 视频下载：yt-dlp 引擎、清晰度、进度与错误解析
-  VideoDownloadView.swift视频下载页
-  MarkdownEngine.swift  Markdown 解析（块级/行内）与 HTML 输出
-  MarkdownDocx.swift    Markdown → Word .docx（OOXML）
-  MarkdownPDF.swift     Markdown → A4 PDF（CoreGraphics + CoreText 分页）
-  MarkdownStore.swift   MD文档编辑器状态、打开/保存、导出
-  MarkdownView.swift    MD文档编辑器页面与原生预览
-  CurrencyStore.swift   全球货币换算：牌价接口、缓存、交叉汇率与格式化
-  CurrencyView.swift    全球货币换算页（换算卡片 / 牌价表 / 设置栏）
-  MeetingEngine.swift   会议纪要：语言目录（识别/翻译）、段落整理、翻译（大模型/免费回退）、Word 文档
-  MeetingStore.swift    会议纪要状态：实时录音（AVAudioEngine 5 秒分片）、Whisper 实时/整段转写、独立大模型配置、翻译、导出 Word
-  MeetingView.swift     会议纪要页（录音卡片 / 原文译文编辑 / 侧栏设置）
-  VideoCutEngine.swift  视频快剪：ffmpeg 调用、停顿分析、分割/混剪/转换/审片
-  VideoCutStore.swift   视频快剪状态、批量任务、进度与取消
-  VideoCutView.swift    视频快剪页（标签 / 文件列表 / 三档卡片 / 审片结果）
-  Components.swift / Theme.swift
-  SelfTest.swift         --selftest
-ofdconverter/            Java 21 + Gradle：OFD→PDF 转换器（local.shoubian.OfdConvert）
-vendor/7zip/             内置 7-Zip 命令行 7zz 与 License.txt（压缩解压引擎）
-vendor/ytdlp/            内置 yt-dlp 独立二进制与 LICENSE（视频下载引擎）
-scripts/gen-assets.swift 图标与测试图片生成脚本
-samples/images/          自测用合成图片
-samples/invoice.ofd      （不提交；自备真实 OFD 用于验证）
-docs/screenshots/        README 截图（OFD 页为界面设计稿）
-assets/                  应用图标
+  ShoubianApp.swift       入口 / AppDelegate（命令行参数、--selftest、--tool、--sysinfo-detail 等）
+  AppState.swift          AppState、工具枚举、最近使用、Store 实例
+  ContentView.swift       主内容区 / 工具路由 / 拖入路由
+  HomeView.swift / SidebarView.swift / Components.swift / Theme.swift / Localization.swift
+  UpdateStore.swift       自动更新（GitHub Releases、SHA-256 校验、替换重启）
+  OFDReaderView.swift / PDFKitView.swift、ofdconverter/（Java 21 + Gradle OFD→PDF）、build/ofd-jre
+  ImageStore.swift / PDFBuilder.swift / ImagesToPDFView.swift       图片转 PDF
+  IDPhotoStore.swift / IDPhotoView.swift / IDPhotoSheetView.swift   证件照与 6 寸排版
+  ParcelStore.swift / ParcelView.swift                              快递查询（快递100 + 极数本源回退）
+  ArchiveStore.swift / ArchiveView.swift                            压缩解压（7zz / tar）
+  VideoDownloadStore.swift / VideoDownloadView.swift                视频下载（yt-dlp + 抖音通道）
+  VideoCutEngine.swift / VideoCutStore.swift / VideoCutView.swift   视频快剪（去停顿/分割/混剪/字幕/水印/转换/审片）
+  MeetingEngine.swift / MeetingStore.swift / MeetingView.swift      会议纪要（录音/转写/翻译/Word）
+  MarkdownEngine.swift / MarkdownDocx.swift / MarkdownPDF.swift / MarkdownStore.swift / MarkdownView.swift  MD文档编辑器
+  CurrencyStore.swift / CurrencyView.swift                          全球货币换算
+  CalculatorStore.swift / CalculatorView.swift                      计算器
+  CalendarStore.swift / CalendarView.swift                          日历（公历 + 农历）
+  HealthEngine.swift / HealthStore.swift / HealthView.swift / HealthMarkdownView.swift  健康小助手（SSE 流式 + 报告解读）
+  SystemInfoStore.swift / SystemInfoView.swift / SystemInfoDetailView.swift / SystemProcessSampler.swift / DisplayFPSMonitor.swift  系统信息（仪表盘 + 6 个详情页）
+  SystemOptimizeStore.swift / SystemOptimizeView.swift              系统优化（三级安全 + 隔离区）
+  PDFToolsStore.swift / PDFToolsView.swift                          PDF 工具（编辑页面 / 转 Word / 翻译）
+  OCRStore.swift / OCRView.swift                                    截图识字
+  ImageConvertStore.swift / ImageConvertView.swift                  图片压缩转换
+  ColorPickerStore.swift / ColorPickerView.swift                    屏幕取色
+  QRCodeStore.swift / QRCodeView.swift                              二维码工具
+  RenameStore.swift / RenameView.swift                              批量重命名
+  SelfTest.swift          --selftest 与各工具 CLI 验证
+vendor/7zip/              内置 7zz 与 License.txt（LGPL / unRAR）
+vendor/ytdlp/             内置 yt-dlp 与 LICENSE（Unlicense）
+vendor/smartctl/          内置 smartctl 与 COPYING（GPL，用于磁盘 SMART）
+vendor/macmon/            内置 macmon 与 LICENSE（MIT，用于 CPU 频率/温度/风扇/ANE）
+scripts/gen-assets.swift  图标与测试图片生成脚本
+samples/images/           自测用合成图片
+samples/invoice.ofd       （不提交；自备真实 OFD 用于验证）
+docs/screenshots/         README 截图
+assets/                   应用图标
 Info.plist / Package.swift / build.command
 ```
 
@@ -532,5 +552,9 @@ Info.plist / Package.swift / build.command
 - MD文档编辑器：导出 Word 时使用系统 `/usr/bin/zip` 打包 OOXML；表格按等宽列生成，单元格内边距与 Word 主题样式可能随打开的应用（Word / Pages / 预览）略有差异。PDF 固定 A4 纵向与页边距，暂不支持自定义纸张大小、页眉页脚或图片嵌入（图片按 `[图片：说明]` 文本占位）。
 - 全球货币换算：牌价来自 ExchangeRate-API 免费接口，通常每日更新一次；打开页面或点击「刷新汇率」时会联网发送请求（仅请求接口，不上传本地文件），上次牌价缓存在本机，离线可继续换算。换算结果仅供参考，实际交易以银行 / 卡组织牌价为准。
 - 视频快剪：依赖本机 ffmpeg（`brew install ffmpeg`）；实现去停顿、分割、混剪、字幕、水印、转 MP4 / 提取音频、审片七个工序，其余（加壳、运镜、整理、觅音、机位、补录 / 去口误）在后续版本加入。音频解码为 16 kHz 单声道做停顿分析，成品画面用 libx264 veryfast crf 20–21 重新编码（1080p 长视频会比源文件慢，属正常）。处理时请保持窗口打开，可随时点「停止」。字幕的「视频转字幕」读取当前加载的视频（不是麦克风，只识别第一条视频）：优先用本机 Whisper 模型（需要 `~/.whisper_venv/bin/mlx_whisper` 与 HuggingFace 缓存的 `mlx-community/whisper-large-v3-turbo`，界面会显示模型是否就绪；1 小时视频大约要几分钟，5 分钟一段一段识别），模型不可用时退回 Apple 语音识别（`NSSpeechRecognitionUsageDescription`，首次使用需在系统弹窗点「允许」；中文 / English 本机离线，日本語 / 한국어 走 Apple 在线识别，需联网；Apple 对没人声的片段会报 No speech detected，程序会跳过该段继续）；识别失败时弹窗会给出分段诊断（切音频失败 / Whisper 出错 / 空字幕各几段），详细日志在 `~/Library/Logs/Shoubian-whisper.log`（含加载文件路径、语言、每段耗时与错误）。没有 Whisper 环境时：右栏「语音识别模型」→「一键安装 Whisper 环境」（需要本机有 uv 或 python3，仅 Apple 芯片 Mac；联网下载约 1.6 GB，优先用 hf-mirror，失败再试官方源；日志实时显示在右栏，可停止）。不安装也能用 Apple 语音识别（中文 / English 离线，日本語 / 한국어 需联网）。也可以在文本框直接编辑或导入自己的 SRT，不需要识别权限。「翻译字幕」优先走「大模型翻译」（右栏可开关、改接口地址 / 模型 / API Key，保存在本机 UserDefaults；兼容 OpenAI 接口，默认 `http://127.0.0.1:18500/v1` 并自动读取本机 Strata 的 api_key，也可填 DeepSeek / Ollama / LM Studio 等）：整批 24 条翻译、编号行数对不上会重试一次，失败自动回退免费翻译（Google 翻译被限流 429 时改用 MyMemory），都连不上时保留原字幕并提示；国内网络使用远程接口时可能需要先打开系统代理。
+- 系统信息：全部读取本机接口（`host_processor_info` / `host_statistics64` / IOKit / sysctl），不联网；GPU 利用率来自 IOAccelerator，FPS 由 CVDisplayLink 统计，CPU 频率/温度/风扇与 ANE 功耗读取内置 macmon（MIT），磁盘 SMART 读取内置 smartctl（GPL）；不同 macOS 版本或虚拟机可能没有部分数据。进程级 GPU 占用需额外系统权限，未显示。
+- 系统优化：所有清理都会先移入 `~/Library/Application Support/Shoubian/Quarantine`（默认 48 小时，可选 24 小时 / 48 小时 / 7 天 / 30 天），隔离期间仍占用磁盘空间；清空隔离区或到期后才真正释放。锁定路径（系统文件、SSH/GPG、Keychain、iCloud Drive、Mail/Messages、Photos、.git、.env、Docker.raw 等）永不移动；清理前会再次校验受保护路径与符号链接。请在清理前关闭正在运行的 Xcode 构建、下载或模型任务。
+- 健康小助手：会把本次上传的报告/图片/PDF 与问题发送到所配置的医学大模型接口；对话仅保存在本次会话。默认接入信息已随包预置（`Resources/health-defaults.json` 未入库），也可在右侧改为自己的接口 / Key；请先遮挡身份证号、手机号等敏感信息。AI 结果仅供参考，不替代医生诊断，急症请立即就医。
+- 系统信息中的项目文件名/进程名可能包含空格或中文，复制报告时已是纯文本；macOS 权限不足时部分进程/网络字段会显示「—」。
 - 暂未添加开源许可证（默认保留所有权利）。
 

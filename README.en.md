@@ -12,6 +12,8 @@ A native SwiftUI toolbox for macOS (Apple silicon, macOS 14+). Current tools: **
 
 > Mirror usage: prepend the mirror prefix directly to the original GitHub URL. Mirrors only accelerate Release downloads and repository clones; GitHub web pages and Issues still need a proxy.
 
+![Home](docs/screenshots/home.png)
+
 
 ## Automatic updates
 
@@ -23,12 +25,18 @@ A native SwiftUI toolbox for macOS (Apple silicon, macOS 14+). Current tools: **
 - **Uses mirrors first**: version lookup tries `gh-proxy.org` mirror API first; DMG download tries `gh-proxy.org` → `ghproxy.net` → GitHub direct
 - **Handles HTTP 403**: if the unauthenticated GitHub API is rate-limited, falls back to the public `releases/latest` page and `expanded_assets` HTML (no API limit)
 
+![Auto update](docs/screenshots/auto-update.png)
+
 ## Interface language (English / 简体中文)
 
 - Follows the system language on first launch; every UI element is available in both Chinese and English
 - Settings → Language → **简体中文 / English**; switching languages relaunches the app
 - All tool pages, navigation, home, settings, dynamic status and error messages are localized
 - Remaining Chinese is limited to external data / user content (parcel carrier traces, file names, sample Markdown text)
+
+![English home](docs/screenshots/english-home.png)
+![English settings](docs/screenshots/english-settings.png)
+![English video cutter](docs/screenshots/english-video-cut.png)
 
 ## Features
 
@@ -40,6 +48,7 @@ A native SwiftUI toolbox for macOS (Apple silicon, macOS 14+). Current tools: **
 - Printing through the macOS system print panel
 - Recent files are remembered
 
+![ofd.png](docs/screenshots/ofd.png)
 
 ### Images to PDF
 
@@ -49,6 +58,7 @@ A native SwiftUI toolbox for macOS (Apple silicon, macOS 14+). Current tools: **
 - Output settings: page size A4 / Letter / image size, orientation auto / portrait / landscape, fit / crop / original size, margins none / small / medium, images per page 1 / 2 / 3, output name, destination and reveal in Finder
 - Generates in the background with progress
 
+![images-to-pdf.png](docs/screenshots/images-to-pdf.png)
 
 ### ID photo
 
@@ -67,6 +77,10 @@ A native SwiftUI toolbox for macOS (Apple silicon, macOS 14+). Current tools: **
 - Export JPG (1205 × 1795 px, 300 DPI) or PDF (102 × 152 mm page with 300 DPI images)
 - Prints through the system print panel, defaulting to 6-inch paper, 100% scale, borderless, centered
 
+![idphoto.png](docs/screenshots/idphoto.png)
+
+![ID photo sheet](docs/screenshots/idphoto-sheet.png)
+![Japan visa automatic sheet](docs/screenshots/idphoto-sheet-jp.jpg)
 
 ### Parcel tracking
 
@@ -75,9 +89,10 @@ A native SwiftUI toolbox for macOS (Apple silicon, macOS 14+). Current tools: **
 - Domestic and international carriers: SF, ZTO, YTO, STO, Yunda, EMS, China Post, JD Logistics, J&T, Deppon, Best, TTK, ZJS; DHL, UPS, FedEx, USPS, TNT, Australia Post, International Post
 - Timeline highlights the newest event with time, location and courier detail; status labels include delivered, out for delivery, in transit, collected, exception, returned and rejected
 - Refresh, copy tracking info, copy tracking number; recent history (local, up to 12 items) and home-page recents
-- Primary source: Kuaidi100 public query API (no key, direct connection, cookie warm-up); falls back to ApiZero `v1.apizero.cn/api/express` (free tier supports YTO / STO / SF / ZTO / J&T) when Kuaidi100 returns no result or is rate-limited
+- Primary source: Kuaidi100 public query API (no key, direct connection, cookie warm-up); falls back to ApiZero `v1.apizero.cn/api/express` (free tier supports YTO / STO / SF / ZTO / J&T / Yunda) when Kuaidi100 returns no result or is rate-limited
 - Correctly treats Kuaidi100's `state=3 + 查无结果` response as not found instead of “delivered”
 
+![parcel.png](docs/screenshots/parcel.png)
 
 ### Archive compress / extract
 
@@ -88,6 +103,8 @@ Built-in 7-Zip engine (`vendor/7zip/7zz` 23.01 arm64); completely local:
 - Supported extraction formats: ZIP / RAR / RAR5 / 7Z / TAR / GZ / TGZ / BZ2 / XZ / ISO / CAB / DMG / WIM / LZH / XAR / CPIO and other 7-Zip formats; encrypted archives prompt for a password
 - Dropping an archive anywhere in the app jumps to extraction; dropping regular files on the archive page adds them to the compress list
 
+![archive-compress.png](docs/screenshots/archive-compress.png)
+![archive-extract.png](docs/screenshots/archive-extract.png)
 
 ### Video download
 
@@ -106,6 +123,7 @@ Built-in yt-dlp (`vendor/ytdlp/yt-dlp` 2026.12.12); paste a link to fetch the or
 
 > Only download public content you have the right to save. DRM, paid and private content is not supported; respect platform terms and copyright.
 
+![video.png](docs/screenshots/video.png)
 
 ### Markdown editor
 
@@ -118,6 +136,7 @@ Open or create `.md` files, edit source on the left and preview on the right; ex
 - Drops `.md` / `.markdown` / `.txt` files into the editor and records recents
 - Parsing and export run locally
 
+![markdown.png](docs/screenshots/markdown.png)
 
 ### Currency converter
 
@@ -130,6 +149,7 @@ Enter an amount and pick currencies to convert using live exchange rates:
 - **Offline cache**: the last rates are stored locally so conversion still works offline
 - Rates are for reference only; banks / card networks may apply spreads
 
+![currency.png](docs/screenshots/currency.png)
 
 ### Video cutter
 
@@ -144,6 +164,13 @@ Inspired by the open-source project feijian, rewritten in SwiftUI with local ffm
 - **Review**: checks EBU R128 loudness, peaks, sudden loudness changes, leading/trailing silence, black/freeze frames, resolution, bitrate and metadata; verdict “ready to publish / N things to check”; can normalize to -16 LUFS and save a copy
 - Drag videos or folders to start; batch support, progress and Stop; outputs go to `~/Downloads/视频快剪/` and never overwrite the source
 
+![video-cut.png](docs/screenshots/video-cut.png)
+![video-cut-review.png](docs/screenshots/video-cut-review.png)
+![video-cut-subtitle.png](docs/screenshots/video-cut-subtitle.png)
+![video-cut-subtitle-translate.png](docs/screenshots/video-cut-subtitle-translate.png)
+![video-cut-llm.png](docs/screenshots/video-cut-llm.png)
+![video-cut-whisper-setup.png](docs/screenshots/video-cut-whisper-setup.png)
+![video-cut-watermark.png](docs/screenshots/video-cut-watermark.png)
 
 ### Meeting notes
 
@@ -156,6 +183,8 @@ Turn recordings into text, record live from the microphone, recognize many langu
 - **Translation**: 90+ target languages; separate LLM configuration (`shoubian.meeting.llm.*`) with base URL / model / API key / test; LLM first, fallback Google → MyMemory; editable source and translation text
 - **Export Word**: `.docx` via `MarkdownDocx`, containing generated time, source, recognition language, translation language, original transcript and translation
 
+![meeting-minutes.png](docs/screenshots/meeting-minutes.png)
+![meeting-minutes-en.png](docs/screenshots/meeting-minutes-en.png)
 
 ### System info (Stats-inspired live dashboard)
 
@@ -169,7 +198,7 @@ First item under Tools, redesigned after [exelban/stats](https://github.com/exel
 - **Sensors / thermal**: macOS thermal state (Normal / Warm / Hot / Overheating), memory pressure, uptime and recorded samples
 - **Network info**: active interface, IP/netmask, gateway, DNS, MAC, upload/download throughput graph and cumulative traffic
 - **Overview**: host name, chip, GPU, model, cores, macOS version, uptime, load, network details, memory pressure and thermal state
-- **History**: keeps the last 180 samples; cards show the last 60; refresh interval 1 / 2 / 5 s
+- **History**: keeps up to 90,000 samples with Live / 1h / 6h / 12h / 24h ranges; cards show the last 60 points; refresh interval 1 / 2 / 5 s
 - **Right rail**: refresh interval, auto-refresh, refresh now, copy system info (including GPU, disk I/O, battery details and thermal state)
 - CLI: `--sysinfo-test` prints CPU / GPU / memory / disk I/O / thermal / network / history and `SYSINFO OK`
 
@@ -182,6 +211,12 @@ First item under Tools, redesigned after [exelban/stats](https://github.com/exel
 - **Sensors / thermal**: thermal state ring, CPU/GPU average temperatures, fan speed, memory pressure, battery temperature and sample count
 - **Network**: upload/download rates, latency/jitter, throughput history, connection history grid, details and interface (Wi-Fi standard, security, channel, signal, rate), addresses, top network processes (nettop)
 
+![system-info.png](docs/screenshots/system-info.png)
+![system-info-en.png](docs/screenshots/system-info-en.png)
+![system-info-cpu.png](docs/screenshots/system-info-cpu.png)
+![system-info-disk.png](docs/screenshots/system-info-disk.png)
+![system-info-memory.png](docs/screenshots/system-info-memory.png)
+![system-info-sensors.png](docs/screenshots/system-info-sensors.png)
 
 ### System Optimize
 
@@ -196,10 +231,7 @@ Scans common macOS “System Data” locations and cleans safely (all local), in
 - **Media folders skipped**: Music / Photos / TV / Podcasts / MobileSync are skipped to avoid macOS media-library permission prompts
 - CLI: `--optimize-test` prints scan totals + `OPTIMIZE OK`; `--optimize-quarantine-test` verifies quarantine, index, restore and protected-path blocking + `QUARANTINE OK`
 
-### Calculator and Calendar CLI
-
-- `--calculator-test` verifies expression evaluation and history
-- `--calendar-test` verifies the month grid and lunar date
+![system-optimize.png](docs/screenshots/system-optimize.png)
 
 ### Calculator
 
@@ -236,6 +268,9 @@ Medical LLM-powered Q&A and report interpretation:
 
 ![Health Assistant](docs/screenshots/health-en.png)
 
+![health.png](docs/screenshots/health.png)
+![health-en.png](docs/screenshots/health-en.png)
+
 ### PDF tools
 
 Three tabs:
@@ -245,6 +280,7 @@ Three tabs:
 - **Translate (layout preserved)**: 90+ target languages; extracts lines, translates them and draws the translation over the original page at the same position with white backing patches and auto-shrunk font size, keeping page size, images, rules and layout; the original PDF is not modified; output `<name>_<language>.pdf`
 - CLI: `--pdf-tools-test <pdf> <outdir>` and `--pdf-translate-test <pdf> <target>`
 
+![pdf-tools.png](docs/screenshots/pdf-tools.png)
 
 ### OCR
 
@@ -257,6 +293,7 @@ Select a screen region or image to extract text using local Vision OCR (no netwo
 - Retries with fast recognition mode when accurate mode returns no observations; `SHOUBIAN_DEBUG_OCR=1` prints debug info
 - CLI: `--ocr-test <image>`
 
+![ocr.png](docs/screenshots/ocr.png)
 
 ### Image convert
 
@@ -268,6 +305,7 @@ Batch convert HEIC / PNG / WebP / JPG with quality and size controls:
 - Uses ImageIO for JPG/PNG/HEIC; WebP uses `cwebp` if available, otherwise ffmpeg with libwebp
 - CLI: `--img-convert-test <in> <outdir> <jpeg|png|heic|webp> [maxEdge] [quality]`
 
+![image-convert.png](docs/screenshots/image-convert.png)
 
 ### Color picker
 
@@ -277,6 +315,7 @@ Uses the system `NSColorSampler`: click “Start screen picker”, then click an
 - One-click copy HEX / RGB; recent 18 colors in a grid
 - No screen-recording permission required; does not modify the screen
 
+![color-picker.png](docs/screenshots/color-picker.png)
 
 ### QR code
 
@@ -284,6 +323,7 @@ Uses the system `NSColorSampler`: click “Start screen picker”, then click an
 - **Scan**: screen region capture, choose image, paste image or drop image; local Vision `VNDetectBarcodesRequest`; copy the result or open a URL
 - CLI: `--qr-test <text> <out.png>`, `--qr-scan-test <image>`
 
+![qr-code.png](docs/screenshots/qr-code.png)
 
 ### Batch rename
 
@@ -293,6 +333,7 @@ Uses the system `NSColorSampler`: click “Start screen picker”, then click an
 - Undo the last rename (last 8 batches kept)
 - CLI: `--rename-test <dir>`
 
+![rename.png](docs/screenshots/rename.png)
 
 ### Other
 
@@ -304,13 +345,14 @@ Uses the system `NSColorSampler`: click “Start screen picker”, then click an
 ## Tech stack
 
 - **App**: SwiftUI + AppKit + PDFKit + CoreGraphics / ImageIO + CoreText + Vision (face detection, foreground instance mask) + CoreImage
-- **System info**: Darwin `host_processor_info` / `host_statistics64` / `sysctl`, `IOKit.ps`, `FileManager`; network via `getifaddrs`, `route`, `networksetup`, `scutil`
-- **System Optimize**: local directory enumeration with allocated file sizes; safe deletions via `FileManager.removeItem`, review items via `FileManager.trashItem`; no auto-delete
+- **System info**: Darwin `host_processor_info` / `host_statistics64` / `sysctl`, `IOKit.ps`, `IOKit` `IOAccelerator` / `IOBlockStorageDriver` / `AppleSmartBattery`, `FileManager`, CVDisplayLink (FPS), bundled `macmon` (IOReport: CPU/GPU frequency, temperature, fan, ANE power) and `smartctl` (NVMe SMART); network via `getifaddrs`, `route`, `networksetup`, `scutil`; `--sysinfo-test` / `--sysinfo-detail`
+- **System Optimize**: three safety levels (Safe / Review / Locked) + hard-coded protected paths + quarantine (`Quarantine/index.json` and `<uuid>/<name>`, restorable, emptyable, auto-expiry) + expanded Homebrew / pnpm / uv / LM Studio / Adobe / Final Cut / DaVinci scanning; `--optimize-test` / `--optimize-quarantine-test`
 - **Parcel tracking**: URLSession to Kuaidi100 public endpoints (`autonumber/autoComNum`, `query`), direct connections via `connectionProxyDictionary`, ApiZero backup
 - **Archives**: bundled 7-Zip 23.01 (`vendor/7zip/7zz`, LGPL / unRAR licenses) plus system `/usr/bin/tar` for tar formats
 - **Video download**: bundled yt-dlp (`vendor/ytdlp/yt-dlp`, Unlicense); system ffmpeg for merging; Douyin cookie-free detail channel (`ttwid`, `x-tt-argus`, `bit_rate` direct URLs)
 - **OFD → PDF**: Java 21 project in `ofdconverter/` using ofdrw-converter 2.3.7 with the iText engine; bundled jlink runtime
 - **Markdown**: custom block/inline parser, CoreGraphics + CoreText A4 PDF renderer, OOXML `.docx` writer, `/usr/bin/zip` packaging
+- **Health Assistant**: URLSession SSE streaming (`stream:true`, parsing `choices[0].delta.content`); `HealthMarkdownView` reuses `MDParser`; JPG/PNG/HEIC/PDF (text or scanned pages)/MD/TXT attachments; `--health-test` / `--health-test-image`
 - **Currency**: ExchangeRate-API `https://open.er-api.com/v6/latest/USD`; cache in UserDefaults (`shoubian.currency.cache.v1`)
 - **Meeting notes**: ffmpeg audio chunking, `mlx_whisper` (or Apple Speech fallback), AVAudioRecorder / AVAudioEngine, LLM translation with Google → MyMemory fallback, `MarkdownDocx`
 - **Video cutter**: local ffmpeg / ffprobe; RMS pause detection; scene split; montage; ASS subtitle burn-in via libass; drawtext / overlay watermarks; EBU R128 review
@@ -330,7 +372,7 @@ Requirements:
 ./build.command
 ```
 
-Outputs: `build/手边.app` and `~/Downloads/手边-0.23.1-arm64.dmg` (about 121 MB).
+Outputs: `build/手边.app` and `~/Downloads/手边-0.28.0-arm64.dmg` (about 123 MB).
 
 > If Command Line Tools 27.3 lacks `libSwiftUIMacros.dylib` (`plugin for module 'SwiftUIMacros' not found`), `build.command` automatically falls back to `MacOSX26.5.sdk`.
 
@@ -361,12 +403,21 @@ The self-test covers:
 Other CLI checks:
 
 ```bash
-"build/手边.app/Contents/MacOS/Shoubian" --sysinfo-test
-"build/手边.app/Contents/MacOS/Shoubian" --health-test
-"build/手边.app/Contents/MacOS/Shoubian" --health-test-image report.png
-"build/手边.app/Contents/MacOS/Shoubian" --optimize-test
-"build/手边.app/Contents/MacOS/Shoubian" --ocr-test image.png
+"build/手边.app/Contents/MacOS/Shoubian" --sysinfo-test                 # CPU/GPU/memory/disk/Wi-Fi/processes + SYSINFO OK
+"build/手边.app/Contents/MacOS/Shoubian" --sysinfo-detail cpu           # open System Info detail page (cpu/gpu/memory/disk/sensors/network)
+"build/手边.app/Contents/MacOS/Shoubian" --optimize-test               # scan totals without cleaning + OPTIMIZE OK
+"build/手边.app/Contents/MacOS/Shoubian" --optimize-quarantine-test    # quarantine move/restore/protected-path blocking + QUARANTINE OK
+"build/手边.app/Contents/MacOS/Shoubian" --calculator-test             # calculator expressions and store
+"build/手边.app/Contents/MacOS/Shoubian" --calendar-test               # calendar grid / lunar dates / ISO week
+"build/手边.app/Contents/MacOS/Shoubian" --health-test                 # Health Assistant streaming Q&A
+"build/手边.app/Contents/MacOS/Shoubian" --health-test-image report.md # with MD/PDF/image attachment
 "build/手边.app/Contents/MacOS/Shoubian" --pdf-tools-test input.pdf /tmp/out
+"build/手边.app/Contents/MacOS/Shoubian" --pdf-translate-test input.pdf zh-CN
+"build/手边.app/Contents/MacOS/Shoubian" --ocr-test image.png
+"build/手边.app/Contents/MacOS/Shoubian" --img-convert-test in.heic /tmp/out jpeg 1920 0.82
+"build/手边.app/Contents/MacOS/Shoubian" --qr-test "https://example.com" /tmp/qr.png
+"build/手边.app/Contents/MacOS/Shoubian" --qr-scan-test /tmp/qr.png
+"build/手边.app/Contents/MacOS/Shoubian" --rename-test /tmp/dir
 "build/手边.app/Contents/MacOS/Shoubian" --idphoto-preview photo.jpg /tmp/idphoto.jpg
 "build/手边.app/Contents/MacOS/Shoubian" --parcel-query SF1234567890123
 "build/手边.app/Contents/MacOS/Shoubian" --currency-test
@@ -377,14 +428,43 @@ Other CLI checks:
 ## Directory structure
 
 ```
-Sources/Shoubian/        SwiftUI app sources (tools, stores, views, SelfTest)
-ofdconverter/            Java 21 + Gradle OFD → PDF converter
-vendor/7zip/             Bundled 7-Zip CLI (compress/extract)
-vendor/ytdlp/            Bundled yt-dlp binary (video download)
-scripts/                 Icon and test asset generation
-samples/                 Synthetic images / local test files (invoice not committed)
-docs/screenshots/        README screenshots
-assets/                  App icons
+Sources/Shoubian/
+  ShoubianApp.swift       Entry / AppDelegate (CLI args, --selftest, --tool, --sysinfo-detail, etc.)
+  AppState.swift          AppState, tool enum, recents, store instances
+  ContentView.swift       Main content / tool routing / drag routing
+  HomeView.swift / SidebarView.swift / Components.swift / Theme.swift / Localization.swift
+  UpdateStore.swift       Automatic updates (GitHub Releases, SHA-256, replace and relaunch)
+  OFDReaderView.swift / PDFKitView.swift, ofdconverter/ (Java 21 + Gradle OFD→PDF), build/ofd-jre
+  ImageStore.swift / PDFBuilder.swift / ImagesToPDFView.swift       Images to PDF
+  IDPhotoStore.swift / IDPhotoView.swift / IDPhotoSheetView.swift   ID photo and 6-inch sheet layout
+  ParcelStore.swift / ParcelView.swift                              Parcel tracking (Kuaidi100 + ApiZero fallback)
+  ArchiveStore.swift / ArchiveView.swift                            Archive compress / extract (7zz / tar)
+  VideoDownloadStore.swift / VideoDownloadView.swift                Video download (yt-dlp + Douyin channel)
+  VideoCutEngine.swift / VideoCutStore.swift / VideoCutView.swift   Video cutter (pause removal / split / montage / subtitles / watermark / convert / review)
+  MeetingEngine.swift / MeetingStore.swift / MeetingView.swift      Meeting notes (recording / transcription / translation / Word)
+  MarkdownEngine.swift / MarkdownDocx.swift / MarkdownPDF.swift / MarkdownStore.swift / MarkdownView.swift  Markdown editor
+  CurrencyStore.swift / CurrencyView.swift                          Currency converter
+  CalculatorStore.swift / CalculatorView.swift                      Calculator
+  CalendarStore.swift / CalendarView.swift                          Calendar (Gregorian + lunar)
+  HealthEngine.swift / HealthStore.swift / HealthView.swift / HealthMarkdownView.swift  Health Assistant (SSE streaming + report reading)
+  SystemInfoStore.swift / SystemInfoView.swift / SystemInfoDetailView.swift / SystemProcessSampler.swift / DisplayFPSMonitor.swift  System info (dashboard + 6 detail pages)
+  SystemOptimizeStore.swift / SystemOptimizeView.swift              System Optimize (three levels + quarantine)
+  PDFToolsStore.swift / PDFToolsView.swift                          PDF tools (page edit / to Word / translate)
+  OCRStore.swift / OCRView.swift                                    Screen OCR
+  ImageConvertStore.swift / ImageConvertView.swift                  Image convert
+  ColorPickerStore.swift / ColorPickerView.swift                    Color picker
+  QRCodeStore.swift / QRCodeView.swift                              QR code
+  RenameStore.swift / RenameView.swift                              Batch rename
+  SelfTest.swift          --selftest and per-tool CLI checks
+vendor/7zip/              Bundled 7zz and License.txt (LGPL / unRAR)
+vendor/ytdlp/             Bundled yt-dlp and LICENSE (Unlicense)
+vendor/smartctl/          Bundled smartctl and COPYING (GPL, for disk SMART)
+vendor/macmon/            Bundled macmon and LICENSE (MIT, for CPU frequency / temperature / fan / ANE)
+scripts/gen-assets.swift  Icon and test asset generation
+samples/images/           Synthetic images for self-test
+samples/invoice.ofd       (not committed; add your own OFD for verification)
+docs/screenshots/         README screenshots
+assets/                   App icons
 Info.plist / Package.swift / build.command
 ```
 
@@ -397,6 +477,8 @@ Info.plist / Package.swift / build.command
 - Parcel tracking uses Kuaidi100 public endpoints and an ApiZero fallback; these may rate-limit or change. Data is for reference; only the tracking number is sent.
 - Archive extraction supports RAR / RAR5 but cannot create RAR archives. Passwords are not stored.
 - Video download only handles content you are allowed to save; DRM / paid / private content is unsupported. Some platforms require browser cookies, and reading browser cookies may need Full Disk Access.
-- System Optimize performs local scanning only. Safe items are deleted immediately; Review items go to the Trash and free space only after emptying; Manual items only show commands. Close Xcode builds, downloads and model runs before cleaning.
+- System Optimize: all cleanups move items into `~/Library/Application Support/Shoubian/Quarantine` first (48 hours by default; 24 h / 48 h / 7 days / 30 days selectable) and keep using disk space until quarantine is emptied or items expire. Locked paths (system files, SSH/GPG keys, Keychain, iCloud Drive, Mail/Messages, Photos library, `.git`, `.env`, Docker.raw and more) are never moved; protected paths and symlinks are re-checked before cleanup. Close running Xcode builds, downloads and model runs before cleaning.
+- System info: reads local interfaces only (no network). GPU utilization comes from IOAccelerator, FPS from CVDisplayLink, CPU frequency/temperature/fan and ANE power from bundled macmon (MIT), disk SMART from bundled smartctl (GPL). Some fields may be unavailable on other macOS versions or VMs; per-process GPU usage needs extra privileges and is not shown.
+- Health Assistant: uploaded reports/images/PDFs and questions are sent to the configured medical model API for analysis; the conversation stays in the current session. Default endpoint settings are pre-bundled (`Resources/health-defaults.json` is git-ignored) and can be replaced on the right; cover ID numbers and phone numbers first. AI output is for reference only and is not a diagnosis; seek emergency care for urgent symptoms.
 - Currency rates are indicative only; actual bank or card rates may include spreads.
 - This project is not yet released under an open-source license; all rights reserved.
