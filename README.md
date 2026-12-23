@@ -1,6 +1,8 @@
 # 手边
 
-macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包含工具：**OFD 阅读 / 打印**、**图片转 PDF**、**证件照**、**快递查询**、**压缩解压**、**视频下载**、**视频快剪**、**会议纪要**、**MD文档编辑器**、**全球货币换算**、**系统信息**、**PDF 工具**、**截图识字**、**图片压缩转换**、**屏幕取色**、**二维码工具**、**批量重命名**。文件只在本机处理；快递查询仅将单号发送至快递100（部分单号回退极数本源）；货币换算会联网获取实时汇率；视频快剪调用本机 ffmpeg；会议纪要本地用 Whisper 转写，翻译时联网。
+[简体中文](README.md) | [English](README.en.md)
+
+macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包含工具：**OFD 阅读 / 打印**、**图片转 PDF**、**证件照**、**快递查询**、**压缩解压**、**视频下载**、**视频快剪**、**会议纪要**、**MD文档编辑器**、**全球货币换算**、**系统信息**、**系统优化**、**PDF 工具**、**截图识字**、**图片压缩转换**、**屏幕取色**、**二维码工具**、**批量重命名**。文件只在本机处理；快递查询仅将单号发送至快递100（部分单号回退极数本源）；货币换算会联网获取实时汇率；视频快剪调用本机 ffmpeg；会议纪要本地用 Whisper 转写，翻译时联网。
 
 ## 下载
 
@@ -213,13 +215,24 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 - **内存**：物理内存已用 / 总量（按活动监视器口径：App 内存 + 联动 + 压缩内存），另显示交换区
 - **磁盘**：系统根卷已用 / 可用 / 总容量（macOS 可清除空间计入可用）
 - **电池**：电量、充电状态、预计充满 / 可用时间；台式 Mac 或虚拟机无内置电池时显示「未检测到内置电池」
-- **系统概况**：主机名、芯片、机型标识、处理器核心数、macOS 版本、运行时间、系统负载、采样时间
+- **网络信息**：活动网卡、接口类型、IPv4/IPv6、子网掩码、默认网关、DNS、MAC、实时上行 / 下行速率与累计流量
+- **系统概况**：主机名、芯片、机型标识、处理器核心数、macOS 版本、运行时间、系统负载、采样时间、网络接口、本机 IPv4、默认网关、DNS 服务器
 - **右栏**：刷新间隔 1 / 2 / 5 秒、自动刷新开关、「立即刷新」、「复制系统信息」（纯文本摘要复制到剪贴板）
 - 实现：`SystemInfoStore.swift`（`host_processor_info` CPU 差值、`host_statistics64` 内存、`sysctlbyname` 芯片/机型/交换区、`FileManager` 磁盘容量、`IOKit.ps` 电池）、`SystemInfoView.swift`
 - CLI 验证：`--sysinfo-test` 打印实时 CPU / 内存 / 磁盘 / 芯片 / 系统版本等并输出 `SYSINFO OK`
 
 ![系统信息](docs/screenshots/system-info.png)
 ![系统信息 · 英文界面](docs/screenshots/system-info-en.png)
+
+### 系统优化
+侧栏「系统优化」进入，参照 System Data Unpacked 的核心思路，扫描 macOS「系统数据」常见占用并逐项清理（全部在本机，不自动删除）：
+
+- **扫描范围**：应用缓存（`~/Library/Caches`）、日志、Xcode DerivedData / Archives / iOS DeviceSupport、模拟器缓存、Gradle / Maven / npm / pip / Go 缓存、HuggingFace / Ollama 模型、Docker 数据、较大的 Application Support 与沙盒容器目录
+- **安全等级**：绿色「安全」（删除后可自动重建）、橙色「需确认」（先移到废纸篓，清空后才释放空间）、灰色「手动」（只显示处理命令，App 不执行）
+- **列表**：显示大小、路径、说明与等级；支持 全部 / 安全 / 需确认 / 手动 筛选、搜索、选择安全项、清空选择
+- **清理确认**：点击「清理选中项」先弹出确认框，逐项列出大小与将执行的命令；完成后显示释放大小、移入废纸篓大小与执行日志
+- **跳过媒体目录**：Music / Photos / TV / Podcasts / MobileSync 等目录不扫描，避免触发 macOS 媒体库权限弹窗
+- CLI 验证：`--optimize-test` 输出扫描项目数、总大小与分类统计 + `OPTIMIZE OK`
 
 ### PDF 工具
 侧栏「PDF 工具」进入，顶部三个页签：
@@ -280,7 +293,7 @@ HEIC / PNG / WebP / JPG 批量互转，可调质量与尺寸。
 ![批量重命名](docs/screenshots/rename.png)
 
 ### 其他
-- **首页**：2 列工具卡片网格（系统信息、PDF 工具、截图识字、图片压缩转换、屏幕取色、二维码工具、批量重命名、OFD 阅读、图片转 PDF、证件照、快递查询、压缩解压、视频下载、视频快剪、会议纪要、MD文档编辑器、全球货币换算）；侧栏工具列表可滚动、最近使用（本地最多 12 条）、即将推出占位、隐私说明
+- **首页**：2 列工具卡片网格（系统信息、系统优化、PDF 工具、截图识字、图片压缩转换、屏幕取色、二维码工具、批量重命名、OFD 阅读、图片转 PDF、证件照、快递查询、压缩解压、视频下载、视频快剪、会议纪要、MD文档编辑器、全球货币换算）；侧栏工具列表可滚动、最近使用（本地最多 12 条）、即将推出占位、隐私说明
 - 把 `.ofd` / 图片 / 视频 / 文件夹拖进窗口自动切换到对应工具
 - Finder 中双击 `.ofd` 可用手边打开（已注册 UTI `local.shoubian.ofd`）
 - 命令行：`手边.app/Contents/MacOS/Shoubian <文件…>` 或用 `open -a 手边.app xxx.ofd`
@@ -311,7 +324,7 @@ HEIC / PNG / WebP / JPG 批量互转，可调质量与尺寸。
 ./build.command
 ```
 
-产物：`build/手边.app` 和 `~/Downloads/手边-0.19.2-arm64.dmg`（约 120 MB）。
+产物：`build/手边.app` 和 `~/Downloads/手边-0.23.0-arm64.dmg`（约 120 MB）。
 
 > 若 Command Line Tools 被系统更新到 27.3 且缺少 `libSwiftUIMacros.dylib`（编译报 `plugin for module 'SwiftUIMacros' not found`），`build.command` 会自动回退使用 `MacOSX26.5.sdk`。
 
@@ -476,4 +489,3 @@ Info.plist / Package.swift / build.command
 - 视频快剪：依赖本机 ffmpeg（`brew install ffmpeg`）；实现去停顿、分割、混剪、字幕、水印、转 MP4 / 提取音频、审片七个工序，其余（加壳、运镜、整理、觅音、机位、补录 / 去口误）在后续版本加入。音频解码为 16 kHz 单声道做停顿分析，成品画面用 libx264 veryfast crf 20–21 重新编码（1080p 长视频会比源文件慢，属正常）。处理时请保持窗口打开，可随时点「停止」。字幕的「视频转字幕」读取当前加载的视频（不是麦克风，只识别第一条视频）：优先用本机 Whisper 模型（需要 `~/.whisper_venv/bin/mlx_whisper` 与 HuggingFace 缓存的 `mlx-community/whisper-large-v3-turbo`，界面会显示模型是否就绪；1 小时视频大约要几分钟，5 分钟一段一段识别），模型不可用时退回 Apple 语音识别（`NSSpeechRecognitionUsageDescription`，首次使用需在系统弹窗点「允许」；中文 / English 本机离线，日本語 / 한국어 走 Apple 在线识别，需联网；Apple 对没人声的片段会报 No speech detected，程序会跳过该段继续）；识别失败时弹窗会给出分段诊断（切音频失败 / Whisper 出错 / 空字幕各几段），详细日志在 `~/Library/Logs/Shoubian-whisper.log`（含加载文件路径、语言、每段耗时与错误）。没有 Whisper 环境时：右栏「语音识别模型」→「一键安装 Whisper 环境」（需要本机有 uv 或 python3，仅 Apple 芯片 Mac；联网下载约 1.6 GB，优先用 hf-mirror，失败再试官方源；日志实时显示在右栏，可停止）。不安装也能用 Apple 语音识别（中文 / English 离线，日本語 / 한국어 需联网）。也可以在文本框直接编辑或导入自己的 SRT，不需要识别权限。「翻译字幕」优先走「大模型翻译」（右栏可开关、改接口地址 / 模型 / API Key，保存在本机 UserDefaults；兼容 OpenAI 接口，默认 `http://127.0.0.1:18500/v1` 并自动读取本机 Strata 的 api_key，也可填 DeepSeek / Ollama / LM Studio 等）：整批 24 条翻译、编号行数对不上会重试一次，失败自动回退免费翻译（Google 翻译被限流 429 时改用 MyMemory），都连不上时保留原字幕并提示；国内网络使用远程接口时可能需要先打开系统代理。
 - 暂未添加开源许可证（默认保留所有权利）。
 
-- **系统优化（0.23.0）**：扫描常见系统数据/缓存（应用缓存、日志、Xcode/包管理器缓存、应用数据、虚拟化与模型缓存），显示大小与 安全/需确认/手动 级别；安全项直接删除，需确认项移到废纸篓，手动项只显示命令；清理前弹出确认并显示每条命令，不自动删除；CLI `--optimize-test` 输出 `OPTIMIZE items=...` + `OPTIMIZE OK`
