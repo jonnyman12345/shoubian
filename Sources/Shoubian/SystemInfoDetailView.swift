@@ -467,9 +467,14 @@ struct SystemInfoDetailView: View {
                         loadLine("1 分钟", s.loadAverage.first ?? 0)
                         loadLine("5 分钟", s.loadAverage.dropFirst().first ?? 0)
                         loadLine("15 分钟", s.loadAverage.dropFirst(2).first ?? 0)
+                        Rectangle().fill(Color(hex: 0xF0F0F3)).frame(height: 1).padding(.vertical, 2)
+                        Text("频率").font(.system(size: 12, weight: .semibold)).foregroundColor(Color(hex: 0x55555A))
+                        freqLine("所有核心", store.hardware.cpuFreqAllMHz)
+                        freqLine("能效核心", store.hardware.cpuFreqEffMHz)
+                        freqLine("性能核心", store.hardware.cpuFreqPerfMHz)
                     }
                 }
-                .frame(width: 190)
+                .frame(width: 220)
             }
 
             SystemDetailChart(store: store, range: $range, title: "负载历史",
@@ -502,6 +507,15 @@ struct SystemInfoDetailView: View {
             panel(title: "高占用进程") {
                 SystemProcessTable(items: store.topCPUProcesses, mode: .cpu)
             }
+        }
+    }
+
+    private func freqLine(_ label: String, _ mhz: Double?) -> some View {
+        HStack {
+            Text(LocalizedStringKey(label)).font(.system(size: 11.5)).foregroundColor(Color(hex: 0x8A8A90))
+            Spacer()
+            Text(mhz.map { String(format: "%.0f MHz", $0) } ?? "—")
+                .font(.system(size: 12, weight: .medium)).monospacedDigit().foregroundColor(Color(hex: 0x2C2C2E))
         }
     }
 
@@ -548,6 +562,8 @@ struct SystemInfoDetailView: View {
                         kvRow("内存占用", gpu?.memoryUsed.map(SystemFormat.memory) ?? "—")
                         kvRow("已分配内存", gpu?.memoryAllocated.map(SystemFormat.memory) ?? "—")
                         kvRow("FPS", s.fps.map { String(format: "%.0f", $0) } ?? "—")
+                        kvRow("ANE 功耗", store.hardware.anePowerW.map { String(format: "%.1f W", $0) } ?? "—")
+                        kvRow("GPU 温度", store.hardware.gpuTempAvg.map(SystemFormat.temperature) ?? "—")
                     }
                 }
                 .frame(width: 210)
@@ -566,7 +582,7 @@ struct SystemInfoDetailView: View {
             }
 
             panel(title: "说明") {
-                Text("GPU 利用率、核心数与内存占用读取自系统 IOAccelerator；FPS 由显示器刷新回调统计。ANE 与进程级 GPU 占用需要额外系统采样，本页暂未显示。")
+                Text("GPU 利用率、核心数与内存占用读取自系统 IOAccelerator；FPS 由显示器刷新回调统计；ANE 功耗与 GPU 温度读取自 macmon。进程级 GPU 占用需要额外系统权限，本页暂未显示。")
                     .font(.system(size: 11.5))
                     .foregroundColor(Color(hex: 0x7C7C84))
                     .fixedSize(horizontal: false, vertical: true)
@@ -797,6 +813,7 @@ struct SystemInfoDetailView: View {
         VStack(alignment: .leading, spacing: 14) {
             pageTitle("传感器 / 热状态", "来自 macOS 温度与压力管理")
 
+            let hw = store.hardware
             HStack(alignment: .top, spacing: 14) {
                 panel {
                     HStack(spacing: 18) {
@@ -817,22 +834,27 @@ struct SystemInfoDetailView: View {
                 panel(title: "状态") {
                     VStack(alignment: .leading, spacing: 8) {
                         kvRow("内存压力", SystemFormat.pressure(s.memoryPressureLevel))
+                        kvRow("CPU 温度", hw.cpuTempAvg.map(SystemFormat.temperature) ?? "—")
+                        kvRow("GPU 温度", hw.gpuTempAvg.map(SystemFormat.temperature) ?? "—")
+                        kvRow("风扇转速", hw.fanRPM.map { LF("%@ RPM", String($0)) } ?? "—")
                         kvRow("电池温度", s.battery?.temperature.map(SystemFormat.temperature) ?? "—")
                         kvRow("采样点数", String(store.history.count))
                     }
                 }
-                .frame(width: 210)
+                .frame(width: 220)
             }
 
             panel(title: "传感器项目") {
                 VStack(spacing: 0) {
+                    sensorRow("CPU 平均温度", hw.cpuTempAvg.map(SystemFormat.temperature) ?? "—")
+                    Rectangle().fill(Color(hex: 0xF0F0F3)).frame(height: 1)
+                    sensorRow("GPU 平均温度", hw.gpuTempAvg.map(SystemFormat.temperature) ?? "—")
+                    Rectangle().fill(Color(hex: 0xF0F0F3)).frame(height: 1)
+                    sensorRow("风扇转速", hw.fanRPM.map { LF("%@ RPM", String($0)) } ?? "—")
+                    Rectangle().fill(Color(hex: 0xF0F0F3)).frame(height: 1)
                     sensorRow("CPU 能效核心 / 性能核心", "由系统热管理统一调节，未公开逐核心温度")
                     Rectangle().fill(Color(hex: 0xF0F0F3)).frame(height: 1)
-                    sensorRow("CPU 平均 / 最高温度", "需要 SMC 特权助手，本应用不安装后台权限组件")
-                    Rectangle().fill(Color(hex: 0xF0F0F3)).frame(height: 1)
-                    sensorRow("GPU 温度", "Apple Silicon 未向普通应用公开该传感器")
-                    Rectangle().fill(Color(hex: 0xF0F0F3)).frame(height: 1)
-                    sensorRow("内存接近温度传感器", "—")
+                    sensorRow("内存压力", SystemFormat.pressure(s.memoryPressureLevel))
                 }
             }
         }

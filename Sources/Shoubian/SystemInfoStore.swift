@@ -54,6 +54,16 @@ struct ProcessSample: Identifiable, Equatable {
     var id: Int32 { pid }
 }
 
+struct HardwareMetrics: Equatable {
+    var cpuFreqAllMHz: Double? = nil
+    var cpuFreqEffMHz: Double? = nil
+    var cpuFreqPerfMHz: Double? = nil
+    var cpuTempAvg: Double? = nil
+    var gpuTempAvg: Double? = nil
+    var fanRPM: Int? = nil
+    var anePowerW: Double? = nil
+}
+
 struct SMARTInfo: Equatable {
     var temperatureC: Double? = nil
     var healthPercent: Double? = nil
@@ -284,6 +294,7 @@ final class SystemInfoStore: ObservableObject {
     @Published var topNetworkProcesses: [ProcessSample] = []
     @Published var topDiskProcesses: [ProcessSample] = []
     @Published var smartInfo: SMARTInfo? = nil
+    @Published var hardware = HardwareMetrics()
 
     private var previousCPU: [CPUUsageSample]?
     private var didBootstrapCPU = false
@@ -302,6 +313,8 @@ final class SystemInfoStore: ObservableObject {
     private var processFetchDate = Date.distantPast
     private var smartFetching = false
     private var smartFetchDate = Date.distantPast
+    private var macmonFetching = false
+    private var macmonFetchDate = Date.distantPast
 
     private struct NetLink {
         var ipv4 = ""
@@ -471,6 +484,7 @@ final class SystemInfoStore: ObservableObject {
         refreshWiFiIfNeeded()
         refreshDiskInfoIfNeeded()
         refreshSMARTIfNeeded()
+        refreshMacmonIfNeeded()
         refreshPingIfNeeded()
         refreshProcessesIfNeeded()
     }
@@ -1116,6 +1130,56 @@ final class SystemInfoStore: ObservableObject {
             }
         }
         return info
+    }
+
+    private func refreshMacmonIfNeeded() {
+        guard !macmonFetching, Date().timeIntervalSince(macmonFetchDate) > 5 else { return }
+        macmonFetching = true
+        macmonFetchDate = Date()
+        Task.detached(priority: .utility) { [weak self] in
+            let m = Self.fetchMacmon()
+            await MainActor.run {
+                if let m { self?.hardware = m }
+                self?.macmonFetching = false
+            }
+        }
+    }
+
+    private nonisolated static func fetchMacmon() -> HardwareMetrics? {
+        var candidates: [String] = []
+        if let res = Bundle.main.resourceURL { candidates.append(res.appendingPathComponent("bin/macmon").path) }
+        candidates.append(contentsOf: ["/opt/homebrew/bin/macmon", "/usr/local/bin/macmon"])
+        guard let path = candidates.first(where: { FileManager.default.isExecutableFile(atPath: $0) }) else { return nil }
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: path)
+        p.arguments = ["pipe", "-s", "1"]
+        let pipe = Pipe()
+        p.standardOutput = pipe
+        p.standardError = FileHandle.nullDevice
+        p.standardInput = FileHandle.nullDevice
+        do { try p.run() } catch { return nil }
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        p.waitUntilExit()
+        guard let text = String(data: data, encoding: .utf8),
+              let line = text.split(separator: "\n").first,
+              let obj = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any] else { return nil }
+        var m = HardwareMetrics()
+        m.cpuFreqEffMHz = (obj["ecpu_freq_mhz"] as? NSNumber)?.doubleValue
+        m.cpuFreqPerfMHz = (obj["pcpu_freq_mhz"] as? NSNumber)?.doubleValue
+        if let e = m.cpuFreqEffMHz, let pf = m.cpuFreqPerfMHz {
+            let ec = Double((obj["ecpu_cores"] as? [Any])?.count ?? 0)
+            let pc = Double((obj["pcpu_cores"] as? [Any])?.count ?? 0)
+            if ec + pc > 0 { m.cpuFreqAllMHz = (e * ec + pf * pc) / (ec + pc) }
+        }
+        if let temp = obj["temp"] as? [String: Any] {
+            m.cpuTempAvg = (temp["cpu_temp_avg"] as? NSNumber)?.doubleValue
+            m.gpuTempAvg = (temp["gpu_temp_avg"] as? NSNumber)?.doubleValue
+        }
+        if let fans = obj["fans"] as? [[String: Any]], let first = fans.first {
+            m.fanRPM = (first["rpm"] as? NSNumber)?.intValue
+        }
+        m.anePowerW = (obj["ane_power"] as? NSNumber)?.doubleValue
+        return m
     }
 
     var reportText: String {

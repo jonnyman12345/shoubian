@@ -1885,3 +1885,13 @@
 "正在读取 SMART 信息（需内置 smartctl 或已安装 smartmontools）…" = "Reading SMART information (needs bundled smartctl or smartmontools)…";
 "读取自 NVMe SMART 日志（smartctl）" = "Read from the NVMe SMART log (smartctl)";
 "GPU 利用率、核心数与内存占用读取自系统 IOAccelerator；FPS 由显示器刷新回调统计。ANE 与进程级 GPU 占用需要额外系统采样，本页暂未显示。" = "GPU utilization, cores and memory come from IOAccelerator; FPS is measured from display refresh callbacks. ANE and per-process GPU usage need extra sampling and are not shown here.";
+"频率" = "Frequency";
+"所有核心" = "All cores";
+"能效核心" = "Efficiency cores";
+"性能核心" = "Performance cores";
+"ANE 功耗" = "ANE power";
+"CPU 温度" = "CPU temp";
+"风扇转速" = "Fan speed";
+"CPU 平均温度" = "CPU average temp";
+"GPU 平均温度" = "GPU average temp";
+"GPU 利用率、核心数与内存占用读取自系统 IOAccelerator；FPS 由显示器刷新回调统计；ANE 功耗与 GPU 温度读取自 macmon。进程级 GPU 占用需要额外系统权限，本页暂未显示。" = "GPU utilization, cores and memory come from IOAccelerator; FPS is measured from display refresh callbacks; ANE power and GPU temperature come from macmon. Per-process GPU usage needs extra privileges and is not shown here.";

@@ -7,8 +7,8 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 ## 下载
 
 - GitHub Release 页面：https://github.com/jonnyman12345/shoubian/releases/latest
-- 国内加速镜像 1（gh-proxy.org）：https://gh-proxy.org/https://github.com/jonnyman12345/shoubian/releases/download/v0.27.3/Shoubian-0.27.3-arm64.dmg
-- 国内加速镜像 2（ghproxy.net）：https://ghproxy.net/https://github.com/jonnyman12345/shoubian/releases/download/v0.27.3/Shoubian-0.27.3-arm64.dmg
+- 国内加速镜像 1（gh-proxy.org）：https://gh-proxy.org/https://github.com/jonnyman12345/shoubian/releases/download/v0.27.4/Shoubian-0.27.4-arm64.dmg
+- 国内加速镜像 2（ghproxy.net）：https://ghproxy.net/https://github.com/jonnyman12345/shoubian/releases/download/v0.27.4/Shoubian-0.27.4-arm64.dmg
 
 > 镜像用法：在 `https://` 后直接拼接原始 GitHub 下载地址；镜像仅加速 Release 文件下载与仓库克隆，GitHub 网页/Issues 仍需要代理。
 
@@ -226,11 +226,11 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 
 **模块详情页**（点击任意监控卡片进入，顶部可在 CPU / GPU / 内存 / 磁盘 / 传感器 / 网络之间切换，时间范围支持 实时 / 1h / 6h / 12h / 24h）：
 
-- **CPU**：占用环、系统/用户/闲置占比条、1/5/15 分钟平均负载、负载历史、每核心柱状占用（区分性能核/能效核）、高占用进程（进程名、PID、CPU%）
-- **GPU**：利用率环、核心数/显存/已分配内存、FPS、利用率/显存/FPS 历史曲线
+- **CPU**：占用环、系统/用户/闲置占比条、1/5/15 分钟平均负载、**所有/能效/性能核心实时频率**、负载历史、每核心柱状占用（区分性能核/能效核）、高占用进程（进程名、PID、CPU%）
+- **GPU**：利用率环、核心数/显存/已分配内存、FPS、ANE 功耗、GPU 温度、利用率/显存/FPS 历史曲线
 - **内存**：App / 联动 / 压缩内存分段条、可用内存、历史曲线、内存压力与压力历史、交换区与历史、高占用进程（按活动监视器 phys_footprint 口径）
 - **磁盘**：卷用量环、全部已挂载卷（含容量/剩余/文件系统）、读写历史曲线、详细信息（实时读写、累计读写、型号、连接类型、BSD 名称）、SMART（温度、健康度、累计读写、电源循环、通电小时数、非正常关机、介质错误等，内置 smartctl）、高占用磁盘进程读写速率
-- **传感器 / 热状态**：热状态环、内存压力、电池温度、采样点数与传感器项目说明
+- **传感器 / 热状态**：热状态环、CPU/GPU 平均温度、风扇转速、内存压力、电池温度与采样点
 - **网络**：上传/下载速率、延迟/抖动、吞吐历史、连接历史格子图、详细信息与接口（Wi-Fi 标准、安全、频道、信号、速率）、地址、高占用网络进程（nettop 采样）
 
 ![系统信息](docs/screenshots/system-info.png)
@@ -367,7 +367,7 @@ HEIC / PNG / WebP / JPG 批量互转，可调质量与尺寸。
 ./build.command
 ```
 
-产物：`build/手边.app` 和 `~/Downloads/手边-0.27.3-arm64.dmg`（约 120 MB）。
+产物：`build/手边.app` 和 `~/Downloads/手边-0.27.4-arm64.dmg`（约 120 MB）。
 
 > 若 Command Line Tools 被系统更新到 27.3 且缺少 `libSwiftUIMacros.dylib`（编译报 `plugin for module 'SwiftUIMacros' not found`），`build.command` 会自动回退使用 `MacOSX26.5.sdk`。
 
