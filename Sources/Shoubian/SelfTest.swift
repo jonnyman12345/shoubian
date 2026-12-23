@@ -179,12 +179,22 @@ enum SelfTest {
         let cfg = store.config
         var done = false
         var code: Int32 = 1
+        let started = Date()
         Task { @MainActor in
-            let result = await HealthEngine.send(messages: msgs, config: cfg)
+            var chunks = 0
+            var firstMs: Int?
+            var accumulated = ""
+            let result = await HealthEngine.stream(messages: msgs, config: cfg) { piece in
+                chunks += 1
+                if firstMs == nil { firstMs = Int(Date().timeIntervalSince(started) * 1000) }
+                accumulated += piece
+            }
+            let totalMs = Int(Date().timeIntervalSince(started) * 1000)
             switch result {
             case .success(let reply):
                 let clean = reply.content.replacingOccurrences(of: "\n", with: " ")
                 let preview = clean.count > 160 ? String(clean.prefix(160)) + "…" : clean
+                print("HEALTH STREAM chunks=\(chunks) first=\(firstMs ?? -1)ms total=\(totalMs)ms chars=\(reply.content.count) finish=\(reply.finishReason ?? "-")")
                 print("HEALTH REPLY chars=\(reply.content.count) finish=\(reply.finishReason ?? "-") preview=\(preview)")
                 print("HEALTH OK")
                 code = 0

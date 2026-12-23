@@ -1727,3 +1727,6 @@
 "JPG · PNG · HEIC · PDF / MD，最多 6 份" = "JPG · PNG · HEIC · PDF / MD, up to 6 files";
 "PDF / MD 报告" = "PDF / MD reports";
 "支持文字与图片问答，可上传体检报告、化验单照片、PDF 或 MD 文档做初步解读。" = "Text and image Q&A. Upload a medical report, lab photo, PDF or MD document for a preliminary interpretation.";
+"接口返回错误：%@" = "API returned an error: %@";
+"模型没有返回内容（可确认接口支持流式输出，或稍后重试）" = "The model returned no content (check that the API supports streaming, or try again later)";
+"已停止生成。" = "Generation stopped.";

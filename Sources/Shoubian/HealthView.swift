@@ -208,7 +208,7 @@ struct HealthView: View {
                     ForEach(store.messages) { msg in
                         HealthMessageRow(message: msg)
                     }
-                    if store.isSending {
+                    if store.isSending && store.messages.last?.role != .assistant {
                         typingRow
                     }
                     Color.clear.frame(height: 1).id("health-bottom")
@@ -224,6 +224,11 @@ struct HealthView: View {
             }
             .onChange(of: store.isSending) { _, _ in
                 withAnimation(.easeOut(duration: 0.2)) {
+                    proxy.scrollTo("health-bottom", anchor: .bottom)
+                }
+            }
+            .onChange(of: store.streamRevision) { _, _ in
+                withAnimation(.easeOut(duration: 0.08)) {
                     proxy.scrollTo("health-bottom", anchor: .bottom)
                 }
             }

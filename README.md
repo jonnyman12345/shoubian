@@ -7,8 +7,8 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 ## 下载
 
 - GitHub Release 页面：https://github.com/jonnyman12345/shoubian/releases/latest
-- 国内加速镜像 1（gh-proxy.org）：https://gh-proxy.org/https://github.com/jonnyman12345/shoubian/releases/download/v0.25.3/Shoubian-0.25.3-arm64.dmg
-- 国内加速镜像 2（ghproxy.net）：https://ghproxy.net/https://github.com/jonnyman12345/shoubian/releases/download/v0.25.3/Shoubian-0.25.3-arm64.dmg
+- 国内加速镜像 1（gh-proxy.org）：https://gh-proxy.org/https://github.com/jonnyman12345/shoubian/releases/download/v0.25.4/Shoubian-0.25.4-arm64.dmg
+- 国内加速镜像 2（ghproxy.net）：https://ghproxy.net/https://github.com/jonnyman12345/shoubian/releases/download/v0.25.4/Shoubian-0.25.4-arm64.dmg
 
 > 镜像用法：在 `https://` 后直接拼接原始 GitHub 下载地址；镜像仅加速 Release 文件下载与仓库克隆，GitHub 网页/Issues 仍需要代理。
 
@@ -253,7 +253,7 @@ macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包
 ### 健康小助手
 侧栏「健康小助手」进入，接入医学大模型的健康问答与报告解读：
 - 支持文字问答，也可以上传体检报告、化验单照片（JPG / PNG / HEIC）、PDF 或 Markdown / TXT 文档；文字版 PDF 自动提取文字，扫描版自动转成图片交给视觉模型
-- 助手回复支持 Markdown 渲染：标题、加粗、列表、表格、引用和代码块都会排版显示
+- 助手回复采用流式输出（边生成边显示），并支持 Markdown 渲染：标题、加粗、列表、表格、引用和代码块都会排版显示
 - 模型先识别报告里的关键指标，再解释异常项目、常见可能原因，并给出建议就诊科室、可能需要复查的项目和生活方式建议
 - 对话只保存在本机本次会话；支持「新对话」清空、停止生成、失败重试；右侧可展开「接口设置」更换接口地址 / 模型 / API Key 并测试连接
 - 首次打开已预置默认医学大模型接入信息，换机器安装后无需重新填写即可使用；也可改成自己的接口 / Key
@@ -353,7 +353,7 @@ HEIC / PNG / WebP / JPG 批量互转，可调质量与尺寸。
 ./build.command
 ```
 
-产物：`build/手边.app` 和 `~/Downloads/手边-0.25.3-arm64.dmg`（约 120 MB）。
+产物：`build/手边.app` 和 `~/Downloads/手边-0.25.4-arm64.dmg`（约 120 MB）。
 
 > 若 Command Line Tools 被系统更新到 27.3 且缺少 `libSwiftUIMacros.dylib`（编译报 `plugin for module 'SwiftUIMacros' not found`），`build.command` 会自动回退使用 `MacOSX26.5.sdk`。
 

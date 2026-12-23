@@ -4,7 +4,7 @@ set -eu
 cd "${0:A:h}"
 
 APP_NAME="手边"
-VERSION="0.25.3"
+VERSION="0.25.4"
 
 if [ -z "${JAVA_HOME:-}" ]; then
   JAVA_HOME="$(/usr/libexec/java_home -v 21 2>/dev/null || true)"

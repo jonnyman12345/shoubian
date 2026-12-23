@@ -36,6 +36,7 @@ final class HealthStore: ObservableObject {
     @Published var input: String = ""
     @Published var pending: [HealthAttachment] = []
     @Published var isSending = false
+    @Published var streamRevision = 0
     @Published var isPreparing = false
     @Published var errorMessage: String?
     @Published var attachmentError: String?
@@ -191,20 +192,46 @@ final class HealthStore: ObservableObject {
         requestSeq += 1
         let seq = requestSeq
         isSending = true
+        streamRevision += 1
         requestTask = Task { [weak self] in
-            let result = await HealthEngine.send(messages: apiMessages, config: cfg)
+            var assistantID: UUID?
+            let result = await HealthEngine.stream(messages: apiMessages, config: cfg) { [weak self] piece in
+                guard let self, seq == self.requestSeq else { return }
+                if let id = assistantID, let idx = self.messages.firstIndex(where: { $0.id == id }) {
+                    self.messages[idx].text += piece
+                } else {
+                    let msg = HealthMessage(role: .assistant, text: piece)
+                    assistantID = msg.id
+                    self.messages.append(msg)
+                }
+                self.streamRevision += 1
+            }
             guard let self, seq == self.requestSeq else { return }
             self.isSending = false
             self.requestTask = nil
             switch result {
             case .success(let reply):
-                self.messages.append(HealthMessage(role: .assistant, text: reply.content))
+                if let id = assistantID, let idx = self.messages.firstIndex(where: { $0.id == id }) {
+                    self.messages[idx].text = reply.content
+                } else {
+                    self.messages.append(HealthMessage(role: .assistant, text: reply.content))
+                }
+                self.streamRevision += 1
             case .failure(let err):
                 if err.message == L("已停止生成") {
-                    self.messages.append(HealthMessage(role: .assistant, text: L("已停止生成。可以继续追问或重新发送。"), isWelcome: true))
+                    if let id = assistantID, let idx = self.messages.firstIndex(where: { $0.id == id }) {
+                        if self.messages[idx].text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                            self.messages[idx].text = L("已停止生成。可以继续追问或重新发送。")
+                        } else {
+                            self.messages[idx].text += "\n\n" + L("已停止生成。")
+                        }
+                    } else {
+                        self.messages.append(HealthMessage(role: .assistant, text: L("已停止生成。可以继续追问或重新发送。"), isWelcome: true))
+                    }
                 } else {
                     self.errorMessage = err.message
                 }
+                self.streamRevision += 1
             }
         }
     }

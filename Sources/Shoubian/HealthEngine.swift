@@ -208,6 +208,105 @@ enum HealthEngine {
         }
     }
 
+    /// 流式发送（SSE）：模型每生成一段就回调 delta，避免等待整段回答。
+    @MainActor
+    static func stream(messages: [[String: Any]], config: HealthConfig,
+                       onDelta: @escaping (String) -> Void) async -> Result<HealthReply, HealthError> {
+        let base = normalizedBase(config.baseURL)
+        guard !base.isEmpty, let url = URL(string: base + "/chat/completions") else {
+            return .failure(HealthError(message: L("接口地址格式不正确")))
+        }
+        let model = config.model.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !model.isEmpty else { return .failure(HealthError(message: L("模型名称不能为空"))) }
+        guard !config.apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            return .failure(HealthError(message: L("还没有配置 API Key，请在右侧「接口设置」里填写")))
+        }
+        let body: [String: Any] = [
+            "model": model,
+            "messages": messages,
+            "temperature": 0.25,
+            "max_tokens": 2200,
+            "stream": true
+        ]
+        guard let payload = try? JSONSerialization.data(withJSONObject: body) else {
+            return .failure(HealthError(message: L("请求构造失败")))
+        }
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.timeoutInterval = 200
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.setValue("text/event-stream", forHTTPHeaderField: "Accept")
+        req.setValue("Bearer \(config.apiKey)", forHTTPHeaderField: "Authorization")
+        req.httpBody = payload
+        do {
+            let (bytes, resp) = try await session(timeout: 200).bytes(for: req)
+            let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
+            guard (200...299).contains(code) else {
+                var data = Data()
+                for try await byte in bytes {
+                    data.append(byte)
+                    if data.count >= 4096 { break }
+                }
+                let msg = errorMessage(from: data, status: code)
+                if code == 401 || code == 403 { return .failure(HealthError(message: L("API Key 无效或未授权，请检查右侧接口设置"))) }
+                if code == 404 { return .failure(HealthError(message: L("接口地址或模型名称不对（HTTP 404）"))) }
+                if code == 429 { return .failure(HealthError(message: L("请求太频繁或额度不足（HTTP 429），请稍后再试"))) }
+                return .failure(HealthError(message: LF("接口返回 HTTP %@：%@", String(code), msg)))
+            }
+            var content = ""
+            var finishReason: String?
+            var sawDelta = false
+            for try await rawLine in bytes.lines {
+                let line = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
+                if line.isEmpty || !line.hasPrefix("data:") { continue }
+                let payloadStr = String(line.dropFirst(5)).trimmingCharacters(in: .whitespaces)
+                if payloadStr == "[DONE]" { break }
+                guard let d = payloadStr.data(using: .utf8),
+                      let obj = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { continue }
+                if let err = obj["error"] as? [String: Any], let m = err["message"] as? String, !m.isEmpty {
+                    return .failure(HealthError(message: LF("接口返回错误：%@", m)))
+                }
+                guard let choices = obj["choices"] as? [[String: Any]], let first = choices.first else { continue }
+                if let fr = first["finish_reason"] as? String, !fr.isEmpty { finishReason = fr }
+                if let delta = first["delta"] as? [String: Any] {
+                    var piece = ""
+                    if let s = delta["content"] as? String {
+                        piece = s
+                    } else if let parts = delta["content"] as? [[String: Any]] {
+                        piece = parts.compactMap { $0["text"] as? String }.joined()
+                    }
+                    if !piece.isEmpty {
+                        content += piece
+                        sawDelta = true
+                        onDelta(piece)
+                    }
+                } else if let message = first["message"] as? [String: Any] {
+                    // 少数兼容接口忽略 stream:true，直接返回完整 message
+                    var piece = ""
+                    if let s = message["content"] as? String { piece = s }
+                    if !piece.isEmpty {
+                        content += piece
+                        sawDelta = true
+                        onDelta(piece)
+                    }
+                }
+            }
+            let trimmed = content.trimmingCharacters(in: .whitespacesAndNewlines)
+            if trimmed.isEmpty {
+                return .failure(HealthError(message: sawDelta ? L("模型返回了空内容，请重试或换个问法") : L("模型没有返回内容（可确认接口支持流式输出，或稍后重试）")))
+            }
+            return .success(HealthReply(content: trimmed, finishReason: finishReason))
+        } catch is CancellationError {
+            return .failure(HealthError(message: L("已停止生成")))
+        } catch {
+            let ns = error as NSError
+            if ns.domain == NSURLErrorDomain && ns.code == NSURLErrorCancelled {
+                return .failure(HealthError(message: L("已停止生成")))
+            }
+            return .failure(HealthError(message: LF("请求失败：%@", error.localizedDescription)))
+        }
+    }
+
     static func send(messages: [[String: Any]], config: HealthConfig) async -> Result<HealthReply, HealthError> {
         let base = normalizedBase(config.baseURL)
         guard !base.isEmpty, let url = URL(string: base + "/chat/completions") else {
