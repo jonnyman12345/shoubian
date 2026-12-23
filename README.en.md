@@ -7,12 +7,11 @@ A native SwiftUI toolbox for macOS (Apple silicon, macOS 14+). Current tools: **
 ## Download
 
 - GitHub Releases: https://github.com/jonnyman12345/shoubian/releases/latest
-- Mirror 1 (gh-proxy.org): https://gh-proxy.org/https://github.com/jonnyman12345/shoubian/releases/download/v0.23.0/Shoubian-0.23.0-arm64.dmg
-- Mirror 2 (ghproxy.net): https://ghproxy.net/https://github.com/jonnyman12345/shoubian/releases/download/v0.23.0/Shoubian-0.23.0-arm64.dmg
+- Mirror 1 (gh-proxy.org): https://gh-proxy.org/https://github.com/jonnyman12345/shoubian/releases/download/v0.23.1/Shoubian-0.23.1-arm64.dmg
+- Mirror 2 (ghproxy.net): https://ghproxy.net/https://github.com/jonnyman12345/shoubian/releases/download/v0.23.1/Shoubian-0.23.1-arm64.dmg
 
 > Mirror usage: prepend the mirror prefix directly to the original GitHub URL. Mirrors only accelerate Release downloads and repository clones; GitHub web pages and Issues still need a proxy.
 
-![Home](docs/screenshots/home.png)
 
 ## Automatic updates
 
@@ -41,7 +40,6 @@ A native SwiftUI toolbox for macOS (Apple silicon, macOS 14+). Current tools: **
 - Printing through the macOS system print panel
 - Recent files are remembered
 
-![OFD reader](docs/screenshots/ofd.png)
 
 ### Images to PDF
 
@@ -51,7 +49,6 @@ A native SwiftUI toolbox for macOS (Apple silicon, macOS 14+). Current tools: **
 - Output settings: page size A4 / Letter / image size, orientation auto / portrait / landscape, fit / crop / original size, margins none / small / medium, images per page 1 / 2 / 3, output name, destination and reveal in Finder
 - Generates in the background with progress
 
-![Images to PDF](docs/screenshots/images-to-pdf.png)
 
 ### ID photo
 
@@ -61,7 +58,6 @@ A native SwiftUI toolbox for macOS (Apple silicon, macOS 14+). Current tools: **
 - **47 standard photo specifications** grouped by region (China, Asia, Europe, Americas, Oceania, Middle East & Africa), each with notes and 300 DPI pixel dimensions
 - Exports JPG (quality 0.95) or PNG with 300 DPI metadata; saves to `~/Downloads` by default and records recent files
 
-![ID photo](docs/screenshots/idphoto.png)
 
 #### Sheet layout and printing (6-inch photo paper)
 
@@ -71,7 +67,6 @@ A native SwiftUI toolbox for macOS (Apple silicon, macOS 14+). Current tools: **
 - Export JPG (1205 × 1795 px, 300 DPI) or PDF (102 × 152 mm page with 300 DPI images)
 - Prints through the system print panel, defaulting to 6-inch paper, 100% scale, borderless, centered
 
-![ID photo sheet](docs/screenshots/idphoto-sheet.png)
 
 ### Parcel tracking
 
@@ -83,7 +78,6 @@ A native SwiftUI toolbox for macOS (Apple silicon, macOS 14+). Current tools: **
 - Primary source: Kuaidi100 public query API (no key, direct connection, cookie warm-up); falls back to ApiZero `v1.apizero.cn/api/express` (free tier supports YTO / STO / SF / ZTO / J&T) when Kuaidi100 returns no result or is rate-limited
 - Correctly treats Kuaidi100's `state=3 + 查无结果` response as not found instead of “delivered”
 
-![Parcel tracking](docs/screenshots/parcel.png)
 
 ### Archive compress / extract
 
@@ -94,8 +88,6 @@ Built-in 7-Zip engine (`vendor/7zip/7zz` 23.01 arm64); completely local:
 - Supported extraction formats: ZIP / RAR / RAR5 / 7Z / TAR / GZ / TGZ / BZ2 / XZ / ISO / CAB / DMG / WIM / LZH / XAR / CPIO and other 7-Zip formats; encrypted archives prompt for a password
 - Dropping an archive anywhere in the app jumps to extraction; dropping regular files on the archive page adds them to the compress list
 
-![Archive compress](docs/screenshots/archive-compress.png)
-![Archive extract](docs/screenshots/archive-extract.png)
 
 ### Video download
 
@@ -114,7 +106,6 @@ Built-in yt-dlp (`vendor/ytdlp/yt-dlp` 2026.12.12); paste a link to fetch the or
 
 > Only download public content you have the right to save. DRM, paid and private content is not supported; respect platform terms and copyright.
 
-![Video download](docs/screenshots/video.png)
 
 ### Markdown editor
 
@@ -127,7 +118,6 @@ Open or create `.md` files, edit source on the left and preview on the right; ex
 - Drops `.md` / `.markdown` / `.txt` files into the editor and records recents
 - Parsing and export run locally
 
-![Markdown editor](docs/screenshots/markdown.png)
 
 ### Currency converter
 
@@ -140,7 +130,6 @@ Enter an amount and pick currencies to convert using live exchange rates:
 - **Offline cache**: the last rates are stored locally so conversion still works offline
 - Rates are for reference only; banks / card networks may apply spreads
 
-![Currency converter](docs/screenshots/currency.png)
 
 ### Video cutter
 
@@ -155,9 +144,6 @@ Inspired by the open-source project feijian, rewritten in SwiftUI with local ffm
 - **Review**: checks EBU R128 loudness, peaks, sudden loudness changes, leading/trailing silence, black/freeze frames, resolution, bitrate and metadata; verdict “ready to publish / N things to check”; can normalize to -16 LUFS and save a copy
 - Drag videos or folders to start; batch support, progress and Stop; outputs go to `~/Downloads/视频快剪/` and never overwrite the source
 
-![Video cutter](docs/screenshots/video-cut.png)
-![Video cutter review](docs/screenshots/video-cut-review.png)
-![Video cutter subtitles](docs/screenshots/video-cut-subtitle.png)
 
 ### Meeting notes
 
@@ -170,7 +156,6 @@ Turn recordings into text, record live from the microphone, recognize many langu
 - **Translation**: 90+ target languages; separate LLM configuration (`shoubian.meeting.llm.*`) with base URL / model / API key / test; LLM first, fallback Google → MyMemory; editable source and translation text
 - **Export Word**: `.docx` via `MarkdownDocx`, containing generated time, source, recognition language, translation language, original transcript and translation
 
-![Meeting notes](docs/screenshots/meeting-minutes.png)
 
 ### System info (CPU / memory / disk / battery / network)
 
@@ -185,7 +170,6 @@ First item under Tools, updating in real time and entirely local:
 - **Right rail**: refresh interval 1 / 2 / 5 s, auto-refresh, refresh now, copy system info
 - CLI: `--sysinfo-test` prints a live snapshot and `SYSINFO OK`
 
-![System info](docs/screenshots/system-info.png)
 
 ### System Optimize
 
@@ -208,7 +192,6 @@ Three tabs:
 - **Translate (layout preserved)**: 90+ target languages; extracts lines, translates them and draws the translation over the original page at the same position with white backing patches and auto-shrunk font size, keeping page size, images, rules and layout; the original PDF is not modified; output `<name>_<language>.pdf`
 - CLI: `--pdf-tools-test <pdf> <outdir>` and `--pdf-translate-test <pdf> <target>`
 
-![PDF tools](docs/screenshots/pdf-tools.png)
 
 ### OCR
 
@@ -221,7 +204,6 @@ Select a screen region or image to extract text using local Vision OCR (no netwo
 - Retries with fast recognition mode when accurate mode returns no observations; `SHOUBIAN_DEBUG_OCR=1` prints debug info
 - CLI: `--ocr-test <image>`
 
-![OCR](docs/screenshots/ocr.png)
 
 ### Image convert
 
@@ -233,7 +215,6 @@ Batch convert HEIC / PNG / WebP / JPG with quality and size controls:
 - Uses ImageIO for JPG/PNG/HEIC; WebP uses `cwebp` if available, otherwise ffmpeg with libwebp
 - CLI: `--img-convert-test <in> <outdir> <jpeg|png|heic|webp> [maxEdge] [quality]`
 
-![Image convert](docs/screenshots/image-convert.png)
 
 ### Color picker
 
@@ -243,7 +224,6 @@ Uses the system `NSColorSampler`: click “Start screen picker”, then click an
 - One-click copy HEX / RGB; recent 18 colors in a grid
 - No screen-recording permission required; does not modify the screen
 
-![Color picker](docs/screenshots/color-picker.png)
 
 ### QR code
 
@@ -251,7 +231,6 @@ Uses the system `NSColorSampler`: click “Start screen picker”, then click an
 - **Scan**: screen region capture, choose image, paste image or drop image; local Vision `VNDetectBarcodesRequest`; copy the result or open a URL
 - CLI: `--qr-test <text> <out.png>`, `--qr-scan-test <image>`
 
-![QR code](docs/screenshots/qr-code.png)
 
 ### Batch rename
 
@@ -261,7 +240,6 @@ Uses the system `NSColorSampler`: click “Start screen picker”, then click an
 - Undo the last rename (last 8 batches kept)
 - CLI: `--rename-test <dir>`
 
-![Batch rename](docs/screenshots/rename.png)
 
 ### Other
 
@@ -299,7 +277,7 @@ Requirements:
 ./build.command
 ```
 
-Outputs: `build/手边.app` and `~/Downloads/手边-0.23.0-arm64.dmg` (about 121 MB).
+Outputs: `build/手边.app` and `~/Downloads/手边-0.23.1-arm64.dmg` (about 121 MB).
 
 > If Command Line Tools 27.3 lacks `libSwiftUIMacros.dylib` (`plugin for module 'SwiftUIMacros' not found`), `build.command` automatically falls back to `MacOSX26.5.sdk`.
 

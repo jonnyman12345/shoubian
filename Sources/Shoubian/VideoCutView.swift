@@ -130,7 +130,7 @@ struct VideoCutView: View {
                         .font(.system(size: 11))
                         .foregroundColor(Theme.faint)
                 } else if !store.items.isEmpty {
-                    Text("已添加 \(store.items.count) 个")
+                    Text(LF("已添加 %@ 个", String(store.items.count)))
                         .font(.system(size: 11))
                         .foregroundColor(Theme.faint)
                 }
@@ -228,10 +228,10 @@ struct VideoCutView: View {
                 Text("字幕内容（SRT）").font(.system(size: 12, weight: .semibold))
                 if store.isTranscribing {
                     ProgressView().controlSize(.mini)
-                    Text("识别中 \(Int(store.transcribeProgress * 100))%")
+                    Text(LF("识别中 %@%", String(Int(store.transcribeProgress * 100))))
                         .font(.system(size: 11)).foregroundColor(Theme.faint)
                 } else if store.subtitleEntriesCount > 0 {
-                    Text("\(store.subtitleEntriesCount) 条").font(.system(size: 11)).foregroundColor(Theme.green)
+                    Text(LF("%@ 条", String(store.subtitleEntriesCount))).font(.system(size: 11)).foregroundColor(Theme.green)
                 }
                 Spacer()
                 Button {
@@ -491,7 +491,7 @@ struct VideoCutView: View {
                     Text("\(VideoCutStore.formatTime(a.duration)) → \(VideoCutStore.formatTime(a.keptDuration))")
                         .font(.system(size: 11.5, weight: .semibold))
                         .foregroundColor(Color(hex: 0x1F7A45))
-                    Text("省 \(VideoCutStore.formatTime(a.removedDuration))")
+                    Text(LF("省 %@", VideoCutStore.formatTime(a.removedDuration)))
                         .font(.system(size: 10.5))
                         .foregroundColor(Color(hex: 0x1F7A45).opacity(0.85))
                 }
@@ -550,7 +550,7 @@ struct VideoCutView: View {
                     .foregroundColor(Theme.faint)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Text("成品为 H.264 MP4（重新编码，画质接近原片），放进「\(VideoCutEngine.baseName(store.items.first?.url ?? URL(fileURLWithPath: "视频")))_分割」文件夹。")
+            Text(LF("成品为 H.264 MP4（重新编码，画质接近原片），放进「%@」文件夹。", "\(VideoCutEngine.baseName(store.items.first?.url ?? URL(fileURLWithPath: "视频")))_分割"))
                 .font(.system(size: 10.5))
                 .foregroundColor(Color(hex: 0x9A9AA0))
                 .fixedSize(horizontal: false, vertical: true)
@@ -579,7 +579,7 @@ struct VideoCutView: View {
                         .truncationMode(.middle)
                     Spacer()
                     let n = VideoCutEngine.collectVideos(in: folder).count
-                    Text("\(n) 个视频").font(.system(size: 11)).foregroundColor(Theme.faint)
+                    Text(LF("%@ 个视频", String(n))).font(.system(size: 11)).foregroundColor(Theme.faint)
                 }
                 .padding(.horizontal, 10)
                 .frame(height: 34)
@@ -769,7 +769,7 @@ struct VideoCutView: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text(LocalizedStringKey(store.isWorking ? "已生成" : "成品")).font(.system(size: 12, weight: .semibold))
-                Text("\(store.results.count) 个").font(.system(size: 11)).foregroundColor(Theme.faint)
+                Text(LF("%@ 个", String(store.results.count))).font(.system(size: 11)).foregroundColor(Theme.faint)
                 Spacer()
                 Button("在访达中显示") {
                     if let first = store.results.first {
@@ -802,7 +802,7 @@ struct VideoCutView: View {
             .background(Color(hex: 0xF6FBF8), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(Color(hex: 0xD8EEDF), lineWidth: 1))
             if store.results.count > 6 {
-                Text("另外还有 \(store.results.count - 6) 个，在访达里查看全部")
+                Text(LF("另外还有 %@ 个，在访达里查看全部", String(store.results.count - 6)))
                     .font(.system(size: 10.5))
                     .foregroundColor(Theme.faint)
             }

@@ -116,7 +116,7 @@ struct IDPhotoSheetView: View {
                     .frame(width: pw, height: ph)
                     .background(Color.white, in: RoundedRectangle(cornerRadius: 3))
                 }
-                Text("\(layout.title(for: store.spec)) · 每张 \(sizeLabel(p.spec)) · \(p.landscape ? "相纸横向" : "相纸纵向") · 间距 \(Int(IDPhotoStore.sheetGapMM.rounded())) mm · \(cutLines ? "含裁切线" : "无裁切线")")
+                Text(LF("%@ · 每张 %@ · %@ · 间距 %@ mm · %@", layout.title(for: store.spec), sizeLabel(p.spec), p.landscape ? "相纸横向" : "相纸纵向", String(Int(IDPhotoStore.sheetGapMM.rounded())), cutLines ? "含裁切线" : "无裁切线"))
                     .font(.system(size: 11))
                     .foregroundColor(Color(hex: 0x86868B))
                 Spacer(minLength: 8)
