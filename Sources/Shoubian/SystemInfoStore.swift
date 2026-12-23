@@ -16,6 +16,22 @@ struct BatteryStatus: Equatable {
     var isCharged: Bool
 }
 
+struct NetworkInfo: Equatable {
+    var interfaceName = ""
+    var interfaceType = ""
+    var ipv4 = ""
+    var ipv6 = ""
+    var netmask = ""
+    var mac = ""
+    var router = ""
+    var dns: [String] = []
+    var isConnected = false
+    var rxBytes: UInt64 = 0
+    var txBytes: UInt64 = 0
+    var rxRate: Double = 0
+    var txRate: Double = 0
+}
+
 struct SystemSnapshot {
     var timestamp = Date()
     var cpuUsage: Double? = nil
@@ -28,6 +44,7 @@ struct SystemSnapshot {
     var diskTotal: UInt64 = 0
     var diskFree: UInt64 = 0
     var battery: BatteryStatus? = nil
+    var network: NetworkInfo? = nil
     var uptime: TimeInterval = 0
     var hostName: String = ""
     var model: String = ""
@@ -54,6 +71,16 @@ enum SystemFormat {
         f.includesUnit = true
         f.isAdaptive = true
         return f.string(fromByteCount: Int64(value))
+    }
+
+    static func rate(_ bytesPerSecond: Double) -> String {
+        let v = max(0, bytesPerSecond)
+        let f = ByteCountFormatter()
+        f.countStyle = .decimal
+        f.allowedUnits = [.useGB, .useMB, .useKB]
+        f.includesUnit = true
+        f.isAdaptive = true
+        return f.string(fromByteCount: Int64(v)) + "/s"
     }
 
     static func percent(_ value: Double) -> String {
@@ -97,6 +124,26 @@ final class SystemInfoStore: ObservableObject {
 
     private var previousCPU: [CPUUsageSample]?
     private var didBootstrapCPU = false
+    private var previousTraffic: (rx: UInt64, tx: UInt64, date: Date)?
+    private var networkCache: NetworkCache?
+    private var networkCacheDate = Date.distantPast
+
+    private struct NetLink {
+        var ipv4 = ""
+        var netmask = ""
+        var ipv6 = ""
+        var isUp = false
+        var rx: UInt64 = 0
+        var tx: UInt64 = 0
+    }
+
+    private struct NetworkCache {
+        var interfaceName = ""
+        var interfaceType = ""
+        var mac = ""
+        var router = ""
+        var dns: [String] = []
+    }
 
     init() {
         refresh()
@@ -173,6 +220,9 @@ final class SystemInfoStore: ObservableObject {
 
         // 电池
         s.battery = sampleBattery()
+
+        // 网络
+        s.network = sampleNetwork()
 
         // 系统概况
         s.uptime = ProcessInfo.processInfo.systemUptime
@@ -270,6 +320,172 @@ final class SystemInfoStore: ObservableObject {
         return nil
     }
 
+    // MARK: Network
+
+    private func sampleNetwork() -> NetworkInfo? {
+        let links = readNetLinks()
+        guard !links.isEmpty else { return nil }
+        let now = Date()
+        if networkCache == nil || now.timeIntervalSince(networkCacheDate) > 15 {
+            networkCache = loadNetworkCache(links: links)
+            networkCacheDate = now
+        }
+        guard let cache = networkCache else { return nil }
+        var name = cache.interfaceName
+        if name.isEmpty || links[name] == nil {
+            name = links.keys.sorted().first(where: { links[$0]?.isUp == true && !(links[$0]?.ipv4.isEmpty ?? true) }) ?? ""
+        }
+        guard let link = links[name] else { return nil }
+        var info = NetworkInfo()
+        info.interfaceName = name
+        info.interfaceType = cache.interfaceName == name ? cache.interfaceType : ""
+        info.mac = cache.interfaceName == name ? cache.mac : ""
+        info.router = cache.router
+        info.dns = cache.dns
+        info.ipv4 = link.ipv4
+        info.ipv6 = link.ipv6
+        info.netmask = link.netmask
+        info.rxBytes = link.rx
+        info.txBytes = link.tx
+        info.isConnected = link.isUp && (!link.ipv4.isEmpty || !link.ipv6.isEmpty)
+        if let prev = previousTraffic {
+            let dt = now.timeIntervalSince(prev.date)
+            if dt > 0.1 {
+                if link.rx >= prev.rx { info.rxRate = Double(link.rx - prev.rx) / dt }
+                if link.tx >= prev.tx { info.txRate = Double(link.tx - prev.tx) / dt }
+            }
+        }
+        previousTraffic = (link.rx, link.tx, now)
+        return info
+    }
+
+    private func loadNetworkCache(links: [String: NetLink]) -> NetworkCache {
+        var cache = NetworkCache()
+        let route = runTool("/sbin/route", ["-n", "get", "default"])
+        for raw in route.split(separator: "\n") {
+            let line = raw.trimmingCharacters(in: .whitespaces)
+            if line.hasPrefix("gateway:") {
+                cache.router = line.replacingOccurrences(of: "gateway:", with: "").trimmingCharacters(in: .whitespaces)
+            } else if line.hasPrefix("interface:") {
+                cache.interfaceName = line.replacingOccurrences(of: "interface:", with: "").trimmingCharacters(in: .whitespaces)
+            }
+        }
+        if cache.interfaceName.isEmpty {
+            if links["en0"]?.ipv4.isEmpty == false { cache.interfaceName = "en0" }
+            else {
+                cache.interfaceName = links.keys.sorted().first(where: { links[$0]?.isUp == true && !(links[$0]?.ipv4.isEmpty ?? true) }) ?? ""
+            }
+        }
+        if cache.interfaceName.isEmpty { return cache }
+
+        // 硬件端口名 / MAC
+        let ports = runTool("/usr/sbin/networksetup", ["-listallhardwareports"])
+        var portName = ""
+        var dev = ""
+        for raw in ports.split(separator: "\n") {
+            let line = raw.trimmingCharacters(in: .whitespaces)
+            if line.hasPrefix("Hardware Port:") {
+                portName = line.replacingOccurrences(of: "Hardware Port:", with: "").trimmingCharacters(in: .whitespaces)
+            } else if line.hasPrefix("Device:") {
+                dev = line.replacingOccurrences(of: "Device:", with: "").trimmingCharacters(in: .whitespaces)
+            } else if line.hasPrefix("Ethernet Address:") && dev == cache.interfaceName {
+                cache.interfaceType = portName
+                cache.mac = line.replacingOccurrences(of: "Ethernet Address:", with: "").trimmingCharacters(in: .whitespaces)
+            }
+        }
+        if cache.mac.isEmpty {
+            let cfg = runTool("/sbin/ifconfig", [cache.interfaceName])
+            if let r = cfg.range(of: "ether ") {
+                let rest = cfg[r.upperBound...]
+                if let end = rest.firstIndex(where: { $0 == " " || $0 == "\n" }) {
+                    cache.mac = String(rest[..<end])
+                }
+            }
+        }
+        // DNS
+        var dns: [String] = []
+        let sc = runTool("/usr/sbin/scutil", ["--dns"])
+        for raw in sc.split(separator: "\n") {
+            let line = raw.trimmingCharacters(in: .whitespaces)
+            if line.hasPrefix("nameserver["), let colon = line.firstIndex(of: ":") {
+                let ip = line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces)
+                if !ip.isEmpty && !dns.contains(ip) { dns.append(ip) }
+            }
+            if dns.count >= 3 { break }
+        }
+        if dns.isEmpty, let text = try? String(contentsOfFile: "/etc/resolv.conf", encoding: .utf8) {
+            for raw in text.split(separator: "\n") {
+                let line = raw.trimmingCharacters(in: .whitespaces)
+                if line.hasPrefix("nameserver ") {
+                    let ip = line.replacingOccurrences(of: "nameserver ", with: "").trimmingCharacters(in: .whitespaces)
+                    if !ip.isEmpty && !dns.contains(ip) { dns.append(ip) }
+                }
+                if dns.count >= 3 { break }
+            }
+        }
+        cache.dns = dns
+        return cache
+    }
+
+    private func runTool(_ path: String, _ args: [String]) -> String {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: path)
+        p.arguments = args
+        let pipe = Pipe()
+        p.standardOutput = pipe
+        p.standardError = FileHandle.nullDevice
+        p.standardInput = FileHandle.nullDevice
+        do { try p.run() } catch { return "" }
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        p.waitUntilExit()
+        return String(data: data, encoding: .utf8) ?? ""
+    }
+
+    private func readNetLinks() -> [String: NetLink] {
+        var ifaddr: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&ifaddr) == 0, let first = ifaddr else { return [:] }
+        defer { freeifaddrs(ifaddr) }
+        var result: [String: NetLink] = [:]
+        var ptr: UnsafeMutablePointer<ifaddrs>? = first
+        while let p = ptr {
+            let ifa = p.pointee
+            let name = String(cString: ifa.ifa_name)
+            let flags = Int32(ifa.ifa_flags)
+            if flags & IFF_LOOPBACK == 0 {
+                var item = result[name] ?? NetLink()
+                if flags & IFF_UP != 0 { item.isUp = true }
+                if let addr = ifa.ifa_addr {
+                    let family = Int32(addr.pointee.sa_family)
+                    if family == AF_INET {
+                        var host = [Int8](repeating: 0, count: Int(NI_MAXHOST))
+                        if getnameinfo(addr, socklen_t(addr.pointee.sa_len), &host, socklen_t(host.count), nil, 0, NI_NUMERICHOST) == 0 {
+                            item.ipv4 = String(cString: host)
+                        }
+                        if let mask = ifa.ifa_netmask {
+                            var m = [Int8](repeating: 0, count: Int(NI_MAXHOST))
+                            if getnameinfo(mask, socklen_t(mask.pointee.sa_len), &m, socklen_t(m.count), nil, 0, NI_NUMERICHOST) == 0 {
+                                item.netmask = String(cString: m)
+                            }
+                        }
+                    } else if family == AF_INET6 {
+                        var host = [Int8](repeating: 0, count: Int(NI_MAXHOST))
+                        if getnameinfo(addr, socklen_t(addr.pointee.sa_len), &host, socklen_t(host.count), nil, 0, NI_NUMERICHOST) == 0 {
+                            let ip = String(cString: host)
+                            if !ip.hasPrefix("fe80") && item.ipv6.isEmpty { item.ipv6 = ip }
+                        }
+                    } else if family == AF_LINK, let data = ifa.ifa_data {
+                        let d = data.assumingMemoryBound(to: if_data.self).pointee
+                        item.rx = UInt64(d.ifi_ibytes)
+                        item.tx = UInt64(d.ifi_obytes)
+                    }
+                }
+                result[name] = item
+            }
+            ptr = ifa.ifa_next
+        }
+        return result
+    }
+
     private func sysctlString(_ name: String) -> String {
         var size = 0
         guard sysctlbyname(name, nil, &size, nil, 0) == 0, size > 0 else { return "" }
@@ -317,6 +533,16 @@ final class SystemInfoStore: ObservableObject {
             lines.append(LF("电池：%@ · %@", SystemFormat.percent(b.level), state))
         } else {
             lines.append(LF("电池：%@", L("未检测到内置电池")))
+        }
+        if let n = s.network {
+            let iface = n.interfaceType.isEmpty ? n.interfaceName : "\(n.interfaceName) · \(L(n.interfaceType))"
+            lines.append(LF("网络：%@（%@）", n.isConnected ? L("已连接") : L("未连接"), iface))
+            if !n.ipv4.isEmpty { lines.append(LF("本机IP：%@", n.ipv4)) }
+            if !n.router.isEmpty { lines.append(LF("默认网关：%@", n.router)) }
+            if !n.dns.isEmpty { lines.append(LF("DNS：%@", n.dns.joined(separator: ", "))) }
+            if !n.mac.isEmpty { lines.append(LF("MAC：%@", n.mac)) }
+            lines.append(LF("网络速率：↑ %@ / ↓ %@", SystemFormat.rate(n.txRate), SystemFormat.rate(n.rxRate)))
+            lines.append(LF("累计流量：↑ %@ / ↓ %@", SystemFormat.storage(n.txBytes), SystemFormat.storage(n.rxBytes)))
         }
         lines.append(LF("芯片：%@", s.chip))
         lines.append(LF("机型：%@", s.model))

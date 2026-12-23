@@ -104,8 +104,9 @@ enum SelfTest {
         let s = store.snapshot
         let cpu = s.cpuUsage.map { String(format: "%.1f%%", $0 * 100) } ?? "nil"
         let memPct = s.memoryTotal > 0 ? Double(s.memoryUsed) / Double(s.memoryTotal) * 100 : 0
-        print("SYSINFO cpu=\(cpu) cores=\(s.coreCount) load=\(String(format: "%.2f", s.loadAverage.first ?? 0)) mem=\(SystemFormat.memory(s.memoryUsed))/\(SystemFormat.memory(s.memoryTotal)) (\(String(format: "%.1f", memPct))%) disk=\(SystemFormat.storage(s.diskTotal > s.diskFree ? s.diskTotal - s.diskFree : 0))/\(SystemFormat.storage(s.diskTotal)) battery=\(s.battery.map { SystemFormat.percent($0.level) } ?? "none") chip=\(s.chip) model=\(s.model) os=\(s.osVersion) uptime=\(SystemFormat.uptime(s.uptime))")
-        let ok = s.memoryTotal > 0 && s.diskTotal > 0 && s.coreCount > 0 && !s.chip.isEmpty && !s.osVersion.isEmpty
+        let net = s.network
+        print("SYSINFO cpu=\(cpu) cores=\(s.coreCount) load=\(String(format: "%.2f", s.loadAverage.first ?? 0)) mem=\(SystemFormat.memory(s.memoryUsed))/\(SystemFormat.memory(s.memoryTotal)) (\(String(format: "%.1f", memPct))%) disk=\(SystemFormat.storage(s.diskTotal > s.diskFree ? s.diskTotal - s.diskFree : 0))/\(SystemFormat.storage(s.diskTotal)) battery=\(s.battery.map { SystemFormat.percent($0.level) } ?? "none") chip=\(s.chip) model=\(s.model) os=\(s.osVersion) uptime=\(SystemFormat.uptime(s.uptime)) net=\(net?.interfaceName ?? "none") ipv4=\(net?.ipv4 ?? "") router=\(net?.router ?? "") dns=\(net?.dns.joined(separator: ",") ?? "") mac=\(net?.mac ?? "") rxRate=\(String(format: "%.0f", net?.rxRate ?? 0)) txRate=\(String(format: "%.0f", net?.txRate ?? 0))")
+        let ok = s.memoryTotal > 0 && s.diskTotal > 0 && s.coreCount > 0 && !s.chip.isEmpty && !s.osVersion.isEmpty && (net?.isConnected == true) && !(net?.ipv4.isEmpty ?? true)
         print("SYSINFO \(ok ? "OK" : "FAIL")")
         return ok ? 0 : 1
     }

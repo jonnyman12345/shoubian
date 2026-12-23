@@ -52,6 +52,7 @@ struct SystemInfoView: View {
                     diskCard
                     batteryCard
                 }
+                networkCard
                 overviewCard
                 footnote
             }
@@ -196,6 +197,52 @@ struct SystemInfoView: View {
         .shadow(color: Color.black.opacity(0.03), radius: 8, x: 0, y: 3)
     }
 
+    private var networkSummary: String {
+        guard let n = store.snapshot.network, !n.interfaceName.isEmpty else { return "" }
+        return n.interfaceType.isEmpty ? n.interfaceName : "\(n.interfaceName) · \(L(n.interfaceType))"
+    }
+
+    private var networkCard: some View {
+        let n = store.snapshot.network
+        let connected = n?.isConnected ?? false
+        let value: String = {
+            guard n != nil else { return "—" }
+            return connected ? L("已连接") : L("未连接")
+        }()
+        let detail: String = {
+            guard let n else { return L("未检测到网络接口") }
+            var lines: [String] = []
+            let iface = n.interfaceType.isEmpty ? n.interfaceName : "\(n.interfaceName) · \(L(n.interfaceType))"
+            let ipText: String
+            if !n.ipv4.isEmpty {
+                ipText = n.netmask.isEmpty ? n.ipv4 : "\(n.ipv4) / \(n.netmask)"
+            } else if !n.ipv6.isEmpty {
+                ipText = n.ipv6
+            } else {
+                ipText = "—"
+            }
+            lines.append(LF("%@ · IP %@", iface, ipText))
+            if !n.router.isEmpty || !n.dns.isEmpty {
+                lines.append(LF("网关 %@ · DNS %@", n.router.isEmpty ? "—" : n.router,
+                                n.dns.isEmpty ? "—" : n.dns.joined(separator: ", ")))
+            }
+            if !n.mac.isEmpty {
+                lines.append(LF("MAC %@ · 实时速率 ↑ %@ ↓ %@", n.mac,
+                                SystemFormat.rate(n.txRate), SystemFormat.rate(n.rxRate)))
+            } else {
+                lines.append(LF("实时速率 ↑ %@ ↓ %@", SystemFormat.rate(n.txRate), SystemFormat.rate(n.rxRate)))
+            }
+            return lines.joined(separator: "\n")
+        }()
+        return metricCard(title: "网络信息",
+                          subtitle: "本机网络连接",
+                          icon: "network",
+                          colors: [Color(hex: 0x53C4F5), Color(hex: 0x2563EB)],
+                          value: value,
+                          detail: detail,
+                          progress: nil)
+    }
+
     private var overviewCard: some View {
         let s = store.snapshot
         let load = String(format: "%.2f / %.2f / %.2f", s.loadAverage.first ?? 0, s.loadAverage.dropFirst().first ?? 0, s.loadAverage.dropFirst(2).first ?? 0)
@@ -220,6 +267,10 @@ struct SystemInfoView: View {
                 overviewRow("运行时间", SystemFormat.uptime(s.uptime))
                 overviewRow("系统负载", load)
                 overviewRow("采样时间", SystemFormat.time(s.timestamp))
+                overviewRow("网络接口", networkSummary)
+                overviewRow("本机 IPv4", s.network?.ipv4 ?? "")
+                overviewRow("默认网关", s.network?.router ?? "")
+                overviewRow("DNS 服务器", s.network?.dns.joined(separator: ", ") ?? "")
             }
         }
         .padding(18)
@@ -300,6 +351,7 @@ struct SystemInfoView: View {
                     noteRow("内存已用按活动监视器口径：App 内存 + 联动 + 压缩内存；交换区单独显示。")
                     noteRow("磁盘为系统根卷的总容量与可用空间，macOS 的可清除空间计入可用。")
                     noteRow("电池仅支持内置电池；接电源时显示充电状态与预计充满时间。")
+                    noteRow("网络信息包含活动网卡的 IP、掩码、网关、DNS、MAC 和实时上下行速率；只读取本机信息，不发起外网请求。")
                     noteRow("全部数据在本机通过系统接口读取，不联网、不上传。")
                 }
             }

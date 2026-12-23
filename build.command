@@ -4,10 +4,13 @@ set -eu
 cd "${0:A:h}"
 
 APP_NAME="手边"
-VERSION="0.21.4"
+VERSION="0.22.0"
 
 if [ -z "${JAVA_HOME:-}" ]; then
   JAVA_HOME="$(/usr/libexec/java_home -v 21 2>/dev/null || true)"
+fi
+if [ -z "${JAVA_HOME:-}" ] && [ -x /opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home/bin/jlink ]; then
+  JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home
 fi
 if [ -z "${JAVA_HOME:-}" ] || [ ! -x "$JAVA_HOME/bin/jlink" ]; then
   echo "错误：未找到 JDK 21。请安装 JDK 21 并设置 JAVA_HOME（例如：brew install openjdk@21）。"
