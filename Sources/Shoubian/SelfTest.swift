@@ -444,6 +444,40 @@ enum SelfTest {
     }
 
     @MainActor
+    static func pdfMergeCLI(input: String) -> Int32 {
+        let url = URL(fileURLWithPath: input)
+        guard let src = PDFDocument(url: url), !src.isLocked else {
+            print("PDFMERGE FAIL cannot read \(input)")
+            return 1
+        }
+        let srcPages = src.pageCount
+        let store = PDFToolsStore()
+        store.addMergeFiles([url, url])
+        guard store.mergeItems.count == 2 else {
+            print("PDFMERGE FAIL add items=\(store.mergeItems.count) err=\(store.errorMessage ?? "")")
+            return 1
+        }
+        // Reorder then restore, verifying the list order controls merge order without changing the total.
+        let firstID = store.mergeItems[0].id
+        store.moveMergeItem(store.mergeItems[1].id, by: -1)
+        let reordered = store.mergeItems[0].id != firstID
+        store.moveMergeItem(store.mergeItems[0].id, by: 1)
+        let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("shoubian-pdf-merge-\(UUID().uuidString)")
+        try? FileManager.default.createDirectory(at: tmp, withIntermediateDirectories: true)
+        store.mergeOutputName = "merge-test"
+        store.mergePDFs(to: tmp)
+        guard let out = store.lastOutput, let doc = PDFDocument(url: out) else {
+            print("PDFMERGE FAIL no output err=\(store.errorMessage ?? "")")
+            try? FileManager.default.removeItem(at: tmp)
+            return 1
+        }
+        let ok = doc.pageCount == srcPages * 2 && reordered
+        print("PDFMERGE items=2 sourcePages=\(srcPages) outPages=\(doc.pageCount) reordered=\(reordered) \(ok ? "OK" : "FAIL") path=\(out.path)")
+        try? FileManager.default.removeItem(at: tmp)
+        return ok ? 0 : 1
+    }
+
+    @MainActor
     static func renameCLI(dir: String) -> Int32 {
         let store = RenameStore()
         store.add(urls: [URL(fileURLWithPath: dir, isDirectory: true)])

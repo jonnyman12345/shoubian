@@ -11,11 +11,12 @@ struct PDFEngineError: Error {
 @MainActor
 final class PDFToolsStore: ObservableObject {
     enum Tab: String, CaseIterable, Identifiable {
-        case edit, word, translate
+        case edit, merge, word, translate
         var id: String { rawValue }
         var title: String {
             switch self {
             case .edit: return "编辑页面"
+            case .merge: return "合并 PDF"
             case .word: return "转 Word"
             case .translate: return "翻译"
             }
@@ -23,13 +24,24 @@ final class PDFToolsStore: ObservableObject {
         var icon: String {
             switch self {
             case .edit: return "square.grid.2x2"
+            case .merge: return "doc.on.doc.fill"
             case .word: return "doc.text"
             case .translate: return "globe"
             }
         }
     }
 
+    struct MergeItem: Identifiable, Equatable {
+        let id = UUID()
+        let url: URL
+        let pageCount: Int
+        let fileSize: Int64
+        var name: String { url.lastPathComponent }
+    }
+
     @Published var tab: Tab = .edit
+    @Published var mergeItems: [MergeItem] = []
+    @Published var mergeOutputName = "合并文档"
     @Published var fileURL: URL?
     @Published var document: PDFDocument?
     @Published var revision = 0
@@ -70,6 +82,95 @@ final class PDFToolsStore: ObservableObject {
             i += 1
         }
         return u
+    }
+
+    var mergeTotalPages: Int { mergeItems.reduce(0) { $0 + $1.pageCount } }
+
+    func addMergeFiles(_ urls: [URL]) {
+        var added = 0
+        var rejected: [String] = []
+        for url in urls {
+            guard url.isFileURL, url.pathExtension.lowercased() == "pdf" else { continue }
+            guard let doc = PDFDocument(url: url) else {
+                rejected.append(url.lastPathComponent)
+                continue
+            }
+            guard !doc.isLocked else {
+                rejected.append("\(url.lastPathComponent)（" + L("已加密") + "）")
+                continue
+            }
+            let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+            mergeItems.append(MergeItem(url: url, pageCount: doc.pageCount, fileSize: Int64(size)))
+            added += 1
+        }
+        if added > 0 {
+            errorMessage = nil
+            statusText = LF("已添加 %@ 个 PDF · 共 %@ 页", String(mergeItems.count), String(mergeTotalPages))
+        }
+        if !rejected.isEmpty {
+            errorMessage = LF("以下文件无法读取，已跳过：%@", rejected.joined(separator: "、"))
+        } else if added == 0 {
+            errorMessage = L("请选择有效的 PDF 文件")
+        }
+    }
+
+    func removeMergeItem(_ id: UUID) {
+        mergeItems.removeAll { $0.id == id }
+        if mergeItems.isEmpty { statusText = "" }
+        else { statusText = LF("已添加 %@ 个 PDF · 共 %@ 页", String(mergeItems.count), String(mergeTotalPages)) }
+    }
+
+    func moveMergeItem(_ id: UUID, by delta: Int) {
+        guard let i = mergeItems.firstIndex(where: { $0.id == id }) else { return }
+        let j = i + delta
+        guard j >= 0, j < mergeItems.count else { return }
+        mergeItems.swapAt(i, j)
+    }
+
+    func clearMergeItems() {
+        mergeItems = []
+        statusText = ""
+        errorMessage = nil
+        lastOutput = nil
+        lastOutputLabel = ""
+    }
+
+    func mergePDFs(to directory: URL? = nil) {
+        guard mergeItems.count >= 2 else {
+            errorMessage = L("请至少添加两个 PDF 文件")
+            return
+        }
+        var rawName = mergeOutputName.trimmingCharacters(in: .whitespacesAndNewlines)
+        if rawName.lowercased().hasSuffix(".pdf") { rawName = String(rawName.dropLast(4)) }
+        rawName = rawName.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
+        if rawName.isEmpty { rawName = L("合并文档") }
+        let outDoc = PDFDocument()
+        for item in mergeItems {
+            guard let doc = PDFDocument(url: item.url) else {
+                errorMessage = LF("无法读取：%@", item.name)
+                return
+            }
+            guard !doc.isLocked else {
+                errorMessage = LF("无法合并加密 PDF：%@", item.name)
+                return
+            }
+            for i in 0..<doc.pageCount {
+                if let page = doc.page(at: i), let copy = page.copy() as? PDFPage {
+                    outDoc.insert(copy, at: outDoc.pageCount)
+                }
+            }
+        }
+        let dir = directory ?? Self.outputDirectory
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let url = Self.uniqueURL(dir, "\(rawName).pdf")
+        guard outDoc.write(to: url) else {
+            errorMessage = L("合并 PDF 失败")
+            return
+        }
+        errorMessage = nil
+        lastOutput = url
+        lastOutputLabel = L("合并后的 PDF")
+        statusText = LF("已合并 %@ 个 PDF · 共 %@ 页", String(mergeItems.count), String(outDoc.pageCount))
     }
 
     func open(_ url: URL) {

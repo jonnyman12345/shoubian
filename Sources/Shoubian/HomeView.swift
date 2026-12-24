@@ -339,7 +339,7 @@ struct HomeView: View {
     private var pdfToolsCard: some View {
         ToolCard(
             title: "PDF 工具",
-            desc: "编辑 PDF 页面（移动 / 旋转 / 删除 / 合并），PDF 转 Word，多语言翻译并生成译文 PDF。",
+            desc: "编辑 PDF 页面（移动 / 旋转 / 删除），多 PDF 合并，PDF 转 Word，多语言翻译并生成译文 PDF。",
             icon: "doc.on.doc",
             iconColors: [Color(hex: 0x98A7FF), Color(hex: 0x4051D6)],
             glow: Color(hex: 0x4F5BD5).opacity(0.10),

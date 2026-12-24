@@ -29,8 +29,8 @@ struct PDFToolsView: View {
             }
             .labelsHidden()
             .pickerStyle(.segmented)
-            .frame(width: 260)
-            Text(store.fileURL?.lastPathComponent ?? "编辑页面 · 转 Word · 保持版式翻译")
+            .frame(width: 344)
+            Text(store.tab == .merge ? "多个 PDF 合并 · 可调整顺序" : (store.fileURL?.lastPathComponent ?? "编辑页面 · 合并 PDF · 转 Word · 保持版式翻译"))
                 .font(.system(size: 12))
                 .foregroundColor(Theme.sub)
                 .lineLimit(1)
@@ -46,11 +46,14 @@ struct PDFToolsView: View {
 
     @ViewBuilder
     private var leftArea: some View {
-        if store.document == nil || store.fileURL == nil {
+        if store.tab == .merge {
+            mergeArea
+        } else if store.document == nil || store.fileURL == nil {
             emptyState
         } else {
             switch store.tab {
             case .edit: editArea
+            case .merge: mergeArea
             case .word: wordArea
             case .translate: translateArea
             }
@@ -67,7 +70,7 @@ struct PDFToolsView: View {
                     .frame(width: 72, height: 72)
                     .background(Color(hex: 0xEEF0FF), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                 Text("打开一个 PDF 开始").font(.system(size: 16, weight: .semibold))
-                Text("支持页面编辑（移动 / 旋转 / 删除 / 追加）、PDF 转 Word、多语言翻译并保持原版式生成译文 PDF。")
+                Text("支持页面编辑（移动 / 旋转 / 删除 / 追加）、多个 PDF 合并、PDF 转 Word、多语言翻译并保持原版式生成译文 PDF。")
                     .font(.system(size: 12))
                     .foregroundColor(Theme.sub)
                     .multilineTextAlignment(.center)
@@ -177,6 +180,146 @@ struct PDFToolsView: View {
                 .disabled(store.pageCount <= 1)
             }
         }
+    }
+
+    private var mergeArea: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 10) {
+                Text("合并 PDF").font(.system(size: 13, weight: .semibold))
+                if !store.mergeItems.isEmpty {
+                    Text(LF("%@ 个文件 · %@ 页", String(store.mergeItems.count), String(store.mergeTotalPages)))
+                        .font(.system(size: 11))
+                        .foregroundColor(Theme.faint)
+                }
+                Spacer()
+                Button("添加 PDF…") { chooseMergeFiles() }
+                    .buttonStyle(GhostButtonStyle(height: 28, fontSize: 11.5))
+                Button("清空") { store.clearMergeItems() }
+                    .buttonStyle(GhostButtonStyle(height: 28, fontSize: 11.5))
+                    .disabled(store.mergeItems.isEmpty)
+                Button("合并并导出") { store.mergePDFs() }
+                    .buttonStyle(PrimaryButtonStyle(height: 28, horizontal: 10, fontSize: 11.5))
+                    .disabled(store.mergeItems.count < 2)
+            }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 10)
+            Rectangle().fill(Theme.hairline).frame(height: 1)
+            ScrollView {
+                VStack(spacing: 12) {
+                    if store.mergeItems.isEmpty {
+                        mergeDropCard
+                    } else {
+                        VStack(spacing: 0) {
+                            ForEach(Array(store.mergeItems.enumerated()), id: \.element.id) { idx, item in
+                                mergeRow(item, index: idx)
+                                if idx < store.mergeItems.count - 1 {
+                                    Rectangle().fill(Theme.hairline).frame(height: 1).padding(.leading, 54)
+                                }
+                            }
+                        }
+                        .background(Color.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Color(hex: 0xE5E5EA), lineWidth: 1))
+                        HStack(spacing: 6) {
+                            Image(systemName: "plus.circle").font(.system(size: 11)).foregroundColor(Theme.faint)
+                            Text("继续拖入 PDF 或点击「添加 PDF…」追加到列表末尾")
+                                .font(.system(size: 11)).foregroundColor(Theme.faint)
+                            Spacer()
+                        }.padding(.horizontal, 2)
+                        if let out = store.lastOutput, store.lastOutputLabel == L("合并后的 PDF") {
+                            resultCard(out, label: store.lastOutputLabel)
+                        }
+                    }
+                }
+                .padding(18)
+            }
+        }
+    }
+
+    private var mergeDropCard: some View {
+        Button {
+            chooseMergeFiles()
+        } label: {
+            VStack(spacing: 12) {
+                Image(systemName: "doc.on.doc.fill")
+                    .font(.system(size: 28))
+                    .foregroundColor(.white)
+                    .frame(width: 62, height: 62)
+                    .background(
+                        LinearGradient(colors: [Color(hex: 0x98A7FF), Color(hex: 0x4051D6)],
+                                       startPoint: .topLeading, endPoint: .bottomTrailing),
+                        in: RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    )
+                Text("添加要合并的 PDF").font(.system(size: 15, weight: .semibold)).foregroundColor(Theme.text)
+                Text("可一次选择多个 PDF，或把多个 PDF 拖进窗口；合并顺序与列表一致，可随时上移 / 下移调整。")
+                    .font(.system(size: 12))
+                    .foregroundColor(Theme.sub)
+                    .multilineTextAlignment(.center)
+                    .lineSpacing(3)
+                    .frame(maxWidth: 420)
+                Text("合并在本机完成，不会上传文件")
+                    .font(.system(size: 11))
+                    .foregroundColor(Theme.faint)
+                HStack(spacing: 8) {
+                    Image(systemName: "plus")
+                    Text("选择 PDF 文件…")
+                }
+                .font(.system(size: 12, weight: .medium))
+                .foregroundColor(.white)
+                .padding(.horizontal, 14)
+                .frame(height: 32)
+                .background(Theme.accent, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .padding(.top, 2)
+            }
+            .frame(maxWidth: .infinity, minHeight: 280)
+            .padding(26)
+            .background(Color(hex: 0xFAFAFF), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .strokeBorder(Color(hex: 0xB9C1F0), style: StrokeStyle(lineWidth: 1.4, dash: [7, 5]))
+            )
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func mergeRow(_ item: PDFToolsStore.MergeItem, index: Int) -> some View {
+        HStack(spacing: 12) {
+            Text(String(index + 1))
+                .font(.system(size: 11, weight: .semibold, design: .rounded))
+                .foregroundColor(Color(hex: 0x4F5BD5))
+                .frame(width: 22, height: 22)
+                .background(Color(hex: 0xEEF0FF), in: Circle())
+            Image(systemName: "doc.fill")
+                .font(.system(size: 18))
+                .foregroundColor(Color(hex: 0x6C7AE0))
+                .frame(width: 30, height: 36)
+                .background(Color(hex: 0xF3F4FF), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+            VStack(alignment: .leading, spacing: 3) {
+                Text(item.name)
+                    .font(.system(size: 12.5, weight: .medium))
+                    .foregroundColor(Theme.text)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                Text(LF("%@ 页 · %@", String(item.pageCount), formatBytes(item.fileSize)))
+                    .font(.system(size: 11))
+                    .foregroundColor(Theme.sub)
+            }
+            Spacer(minLength: 8)
+            HStack(spacing: 3) {
+                IconButton(systemName: "arrow.up", size: 11.5, tint: index == 0 ? Color(hex: 0xC8C8CE) : Color(hex: 0x6B6B72), help: L("上移")) {
+                    store.moveMergeItem(item.id, by: -1)
+                }
+                .disabled(index == 0)
+                IconButton(systemName: "arrow.down", size: 11.5, tint: index == store.mergeItems.count - 1 ? Color(hex: 0xC8C8CE) : Color(hex: 0x6B6B72), help: L("下移")) {
+                    store.moveMergeItem(item.id, by: 1)
+                }
+                .disabled(index == store.mergeItems.count - 1)
+                IconButton(systemName: "trash", size: 11.5, tint: Color(hex: 0xD9534F), help: L("移除")) {
+                    store.removeMergeItem(item.id)
+                }
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 11)
     }
 
     private var wordArea: some View {
@@ -336,13 +479,24 @@ struct PDFToolsView: View {
     private var rightRail: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                Button("打开 PDF…") { chooseOpen() }
-                    .buttonStyle(PrimaryButtonStyle())
-                    .frame(maxWidth: .infinity)
-                if store.fileURL != nil {
-                    Button("关闭当前文件") { store.reset() }
-                        .buttonStyle(GhostButtonStyle())
+                if store.tab == .merge {
+                    Button("添加 PDF…") { chooseMergeFiles() }
+                        .buttonStyle(PrimaryButtonStyle())
                         .frame(maxWidth: .infinity)
+                    if !store.mergeItems.isEmpty {
+                        Button("清空列表") { store.clearMergeItems() }
+                            .buttonStyle(GhostButtonStyle())
+                            .frame(maxWidth: .infinity)
+                    }
+                } else {
+                    Button("打开 PDF…") { chooseOpen() }
+                        .buttonStyle(PrimaryButtonStyle())
+                        .frame(maxWidth: .infinity)
+                    if store.fileURL != nil {
+                        Button("关闭当前文件") { store.reset() }
+                            .buttonStyle(GhostButtonStyle())
+                            .frame(maxWidth: .infinity)
+                    }
                 }
                 if let msg = store.errorMessage {
                     Text(msg)
@@ -363,6 +517,27 @@ struct PDFToolsView: View {
                     railSection("页面编辑", [
                         "勾选多个页面后可「导出所选」，导出为新 PDF。",
                         "每页支持左移、右移、旋转 90°、删除；「添加 PDF…」可把其他 PDF 的页面追加到末尾。",
+                        "所有操作只在本机处理，不会上传文件。"
+                    ])
+                    railSection("输出位置", ["~/Downloads/手边PDF/"])
+                case .merge:
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("输出文件名").font(.system(size: 12, weight: .semibold)).foregroundColor(Color(hex: 0x55555A))
+                        HStack(spacing: 6) {
+                            TextField("合并文档", text: $store.mergeOutputName)
+                                .textFieldStyle(.plain)
+                                .font(.system(size: 12))
+                                .padding(.horizontal, 9)
+                                .frame(height: 30)
+                                .background(Color.white, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                                .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).stroke(Color(hex: 0xE1E1E5), lineWidth: 1))
+                            Text(".pdf").font(.system(size: 11.5)).foregroundColor(Theme.sub)
+                        }
+                    }
+                    railSection("合并说明", [
+                        "支持一次添加多个 PDF，按列表顺序从上到下合并。",
+                        "可用上下箭头调整顺序，移除不需要的文件；合并前请确认已解锁、未加密。",
+                        "页面尺寸、文字与图片保持原样，输出为新 PDF。",
                         "所有操作只在本机处理，不会上传文件。"
                     ])
                     railSection("输出位置", ["~/Downloads/手边PDF/"])
@@ -440,5 +615,14 @@ struct PDFToolsView: View {
         p.allowsMultipleSelection = false
         p.title = L("选择要追加的 PDF")
         if p.runModal() == .OK, let u = p.url { store.insertPDF(u) }
+    }
+
+    private func chooseMergeFiles() {
+        let p = NSOpenPanel()
+        p.allowedContentTypes = [.pdf]
+        p.allowsOtherFileTypes = false
+        p.allowsMultipleSelection = true
+        p.title = L("选择要合并的 PDF（可多选）")
+        if p.runModal() == .OK { store.addMergeFiles(p.urls) }
     }
 }

@@ -7,8 +7,8 @@ A native SwiftUI toolbox for macOS (Apple silicon, macOS 14+). Current tools: **
 ## Download
 
 **Files are downloaded through mirrors only** (in-app updates also use mirrors only, never GitHub direct):
-- Mirror 1 (gh-proxy.org): https://gh-proxy.org/https://github.com/jonnyman12345/shoubian/releases/download/v0.30.2/Shoubian-0.30.2-arm64.dmg
-- Mirror 2 (ghproxy.net): https://ghproxy.net/https://github.com/jonnyman12345/shoubian/releases/download/v0.30.2/Shoubian-0.30.2-arm64.dmg
+- Mirror 1 (gh-proxy.org): https://gh-proxy.org/https://github.com/jonnyman12345/shoubian/releases/download/v0.31.0/Shoubian-0.31.0-arm64.dmg
+- Mirror 2 (ghproxy.net): https://ghproxy.net/https://github.com/jonnyman12345/shoubian/releases/download/v0.31.0/Shoubian-0.31.0-arm64.dmg
 - Release notes (view only, not for downloading): https://github.com/jonnyman12345/shoubian/releases
 
 > Mirror usage: prepend the mirror prefix directly to the original GitHub URL. Mirrors only accelerate Release downloads and repository clones; GitHub web pages and Issues still need a proxy.
@@ -286,14 +286,17 @@ Medical LLM-powered Q&A and report interpretation:
 
 ### PDF tools
 
-Three tabs:
+Four tabs:
 
 - **Edit pages**: open a PDF and view page thumbnails; move pages left / right, rotate 90°, delete; select pages and export selection, or append pages from another PDF; drag in `.pdf`
+- **Merge PDFs**: no need to open a single file first — choose the Merge PDFs tab. Select multiple PDFs at once or drop one/multiple PDFs into the window (dropping multiple PDFs while in PDF tools opens the merge tab). Each row shows page count and size; use up/down arrows to change merge order and remove unwanted files. Set the output filename and click Merge & Export to create a new PDF in `~/Downloads/手边PDF/` (unique names are generated automatically). Page sizes, text and images stay unchanged; everything runs locally.
 - **PDF to Word (layout preserved)**: uses local `pdf2docx` (Python virtualenv at `~/.shoubian_pdf_venv`, ~380 MB) to keep headings, font sizes, paragraph positions, tables and images; saves `.docx` to `~/Downloads/手边PDF/`; falls back to text mode if the engine is not installed, with an in-app “Install layout engine” button
 - **Translate (layout preserved)**: 90+ target languages; extracts lines, translates them and draws the translation over the original page at the same position with white backing patches and auto-shrunk font size, keeping page size, images, rules and layout; the original PDF is not modified; output `<name>_<language>.pdf`
-- CLI: `--pdf-tools-test <pdf> <outdir>` and `--pdf-translate-test <pdf> <target>`
+- CLI: `--pdf-tools-test <pdf> <outdir>`, `--pdf-translate-test <pdf> <target>` and `--pdf-merge-test <pdf>` (merges two copies, checks page count and order, prints `PDFMERGE OK`)
 
 ![pdf-tools.png](docs/screenshots/pdf-tools.png)
+
+![Merge PDFs](docs/screenshots/pdf-merge.png)
 
 ### OCR
 
@@ -428,6 +431,7 @@ Other CLI checks:
 "build/手边.app/Contents/MacOS/Shoubian" --zlib-test                 # E-Books: bundled zlib version + available domains (add a title to test search)
 "build/手边.app/Contents/MacOS/Shoubian" --pdf-tools-test input.pdf /tmp/out
 "build/手边.app/Contents/MacOS/Shoubian" --pdf-translate-test input.pdf zh-CN
+"build/手边.app/Contents/MacOS/Shoubian" --pdf-merge-test input.pdf  # merge validation
 "build/手边.app/Contents/MacOS/Shoubian" --ocr-test image.png
 "build/手边.app/Contents/MacOS/Shoubian" --img-convert-test in.heic /tmp/out jpeg 1920 0.82
 "build/手边.app/Contents/MacOS/Shoubian" --qr-test "https://example.com" /tmp/qr.png

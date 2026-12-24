@@ -73,7 +73,17 @@ struct ContentView: View {
     }
 
     private func routed<V: View>(_ view: V) -> some View {
-        demoRoutes(filesRoutes(view))
+        pdfMergeRoutes(demoRoutes(filesRoutes(view)))
+    }
+
+    private func pdfMergeRoutes<V: View>(_ view: V) -> some View {
+        view.onReceive(NotificationCenter.default.publisher(for: .shoubianPDFMergeDemo)) { note in
+            app.tool = .pdfTools
+            if let paths = note.object as? [String] {
+                app.pdfTools.addMergeFiles(paths.map { URL(fileURLWithPath: $0) })
+                app.pdfTools.tab = .merge
+            }
+        }
     }
 
     private func filesRoutes<V: View>(_ view: V) -> some View {

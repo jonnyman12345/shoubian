@@ -395,9 +395,21 @@ final class AppState: ObservableObject {
             }
         }
         // 当前所在的新工具：按上下文路由拖入文件
-        if tool == .pdfTools, let pdf = urls.first(where: { $0.pathExtension.lowercased() == "pdf" }) {
-            pdfTools.open(pdf)
-            return
+        let pdfs = urls.filter { $0.pathExtension.lowercased() == "pdf" }
+        if tool == .pdfTools {
+            if pdfTools.tab == .merge && !pdfs.isEmpty {
+                pdfTools.addMergeFiles(pdfs)
+                return
+            }
+            if pdfs.count >= 2 {
+                pdfTools.addMergeFiles(pdfs)
+                pdfTools.tab = .merge
+                return
+            }
+            if let pdf = pdfs.first {
+                pdfTools.open(pdf)
+                return
+            }
         }
         if tool == .ocr, let img = urls.first(where: { isImageURL($0) }) {
             ocr.load(img)
@@ -415,7 +427,13 @@ final class AppState: ObservableObject {
             rename.add(urls: urls)
             return
         }
-        if let pdf = urls.first(where: { $0.pathExtension.lowercased() == "pdf" }) {
+        if pdfs.count >= 2 {
+            tool = .pdfTools
+            pdfTools.addMergeFiles(pdfs)
+            pdfTools.tab = .merge
+            return
+        }
+        if let pdf = pdfs.first {
             tool = .pdfTools
             pdfTools.open(pdf)
             return

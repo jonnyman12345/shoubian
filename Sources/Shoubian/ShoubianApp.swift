@@ -73,6 +73,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let i = args.firstIndex(of: "--pdf-translate-test"), i + 2 < args.count {
             exit(MainActor.assumeIsolated { SelfTest.pdfTranslateCLI(input: args[i + 1], target: args[i + 2]) })
         }
+        if let demo = ProcessInfo.processInfo.environment["SHOUBIAN_PDF_MERGE_DEMO"], !demo.isEmpty {
+            let paths = demo.split(separator: ":").map(String.init)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) {
+                NotificationCenter.default.post(name: .shoubianPDFMergeDemo, object: paths)
+            }
+        }
+        if let i = args.firstIndex(of: "--pdf-merge-test"), i + 1 < args.count {
+            exit(MainActor.assumeIsolated { SelfTest.pdfMergeCLI(input: args[i + 1]) })
+        }
         if let i = args.firstIndex(of: "--pdf-tools-test"), i + 2 < args.count {
             exit(MainActor.assumeIsolated { SelfTest.pdfToolsCLI(input: args[i + 1], outDir: args[i + 2]) })
         }
@@ -397,6 +406,7 @@ extension Notification.Name {
     static let shoubianCurrencyDemo = Notification.Name("shoubian.currencyDemo")
     static let shoubianHealthDemo = Notification.Name("shoubian.healthDemo")
     static let shoubianZlibDemo = Notification.Name("shoubian.zlibDemo")
+    static let shoubianPDFMergeDemo = Notification.Name("shoubian.pdfMergeDemo")
     static let shoubianSystemDetail = Notification.Name("shoubian.systemDetail")
     static let shoubianCurrencyOpen = Notification.Name("shoubian.currencyOpen")
     static let shoubianCutDemo = Notification.Name("shoubian.cutDemo")
