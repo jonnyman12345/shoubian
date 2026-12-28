@@ -53,6 +53,23 @@ enum UpdateEngine {
         (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.0.0"
     }
 
+    /// 当前进程架构：决定更新时选 arm64 还是 x86_64 安装包。
+    static var isAppleSilicon: Bool {
+        #if arch(arm64)
+        return true
+        #else
+        return false
+        #endif
+    }
+
+    static var preferredAssetToken: String { isAppleSilicon ? "arm64" : "x86_64" }
+
+    static func isPreferredAsset(_ name: String) -> Bool {
+        let lower = name.lowercased()
+        if isAppleSilicon { return lower.contains("arm64") }
+        return lower.contains("x86_64") || lower.contains("x64") || lower.contains("intel")
+    }
+
     static func compareVersions(_ a: String, _ b: String) -> Int {
         func parts(_ s: String) -> [Int] {
             s.trimmingCharacters(in: CharacterSet(charactersIn: "vV "))
@@ -74,31 +91,26 @@ enum UpdateEngine {
     }
 
     static func fetchLatest(feed: URL) async throws -> UpdateInfo {
-        // GitHub API 匿名调用每小时只有 60 次（共享出口 IP 很容易 403）。
-        // API 失败时回退到公开的 releases 页面（不经过 API，无速率限制）。
+        // 默认发布源（api.github.com）只通过镜像查询版本，不直接访问 GitHub。
         if feed.host?.lowercased() == "api.github.com" {
             let forceWeb = ProcessInfo.processInfo.environment["SHOUBIAN_UPDATE_FORCE_WEB"] == "1"
-            if forceWeb {
-                return try await fetchLatestFromWeb()
-            }
-            // 国内网络直连 GitHub 很慢/超时：优先走镜像 API
+            if forceWeb { return try await fetchLatestFromWeb() }
+            var lastError: Error = UpdateError.network("镜像查询失败")
             for m in mirrorURLs(for: feed) {
-                if let info = try? await fetchLatestJSON(feed: m) { return info }
+                do { return try await fetchLatestJSON(feed: m) } catch { lastError = error }
             }
-            do {
-                return try await fetchLatestJSON(feed: feed)
-            } catch {
-                if let web = try? await fetchLatestFromWeb() { return web }
-                throw error
-            }
+            if let web = try? await fetchLatestFromWeb() { return web }
+            throw lastError
         }
         return try await fetchLatestJSON(feed: feed)
     }
 
     /// 从公开网页获取最新版本（releases/latest 重定向拿到 tag，再读 expanded_assets 拿 DMG 文件名）。
+    /// 页面与资源列表都只通过 ghproxy.net 镜像访问，不直连 GitHub。
     static func fetchLatestFromWeb() async throws -> UpdateInfo {
         let ua = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15"
-        let latest = URL(string: "https://github.com/jonnyman12345/shoubian/releases/latest")!
+        let canonicalLatest = "https://github.com/jonnyman12345/shoubian/releases/latest"
+        guard let latest = URL(string: "https://ghproxy.net/" + canonicalLatest) else { throw UpdateError.badFeed }
         var req = URLRequest(url: latest)
         req.timeoutInterval = 15
         req.setValue(ua, forHTTPHeaderField: "User-Agent")
@@ -108,9 +120,9 @@ enum UpdateEngine {
         guard let tagIdx = comps.firstIndex(of: "tag"), tagIdx + 1 < comps.count else { throw UpdateError.badFeed }
         let tag = comps[tagIdx + 1]
         let version = tag.hasPrefix("v") ? String(tag.dropFirst()) : tag
-        var assetName = "Shoubian-\(version)-arm64.dmg"
-        var assetURL = URL(string: "https://github.com/jonnyman12345/shoubian/releases/download/\(tag)/\(assetName)")!
-        if let expURL = URL(string: "https://github.com/jonnyman12345/shoubian/releases/expanded_assets/\(tag)") {
+        var assetName = "Shoubian-\(version)-\(preferredAssetToken).dmg"
+        let canonicalExp = "https://github.com/jonnyman12345/shoubian/releases/expanded_assets/\(tag)"
+        if let expURL = URL(string: "https://ghproxy.net/" + canonicalExp) {
             var er = URLRequest(url: expURL)
             er.timeoutInterval = 15
             er.setValue(ua, forHTTPHeaderField: "User-Agent")
@@ -122,7 +134,7 @@ enum UpdateEngine {
                 regex?.enumerateMatches(in: html, range: NSRange(location: 0, length: ns.length)) { m, _, _ in
                     if let m, m.numberOfRanges > 1 { cands.append(ns.substring(with: m.range(at: 1))) }
                 }
-                if let pick = cands.first(where: { $0.lowercased().contains("arm64") }) ?? cands.first {
+                if let pick = cands.first(where: { isPreferredAsset($0) }) {
                     let abs = pick.hasPrefix("http") ? pick : "https://github.com" + (pick.hasPrefix("/") ? pick : "/" + pick)
                     if let u = URL(string: abs.removingPercentEncoding ?? abs), u.pathExtension.lowercased() == "dmg" {
                         assetName = u.lastPathComponent
@@ -130,8 +142,8 @@ enum UpdateEngine {
                 }
             }
         }
-        // Always use the canonical GitHub release URL so the mirror-only downloader can wrap it.
-        assetURL = URL(string: "https://github.com/jonnyman12345/shoubian/releases/download/\(tag)/\(assetName)")!
+        // 只保存标准 GitHub Release 地址，真正下载时统一由 mirrorURLs 包装成镜像地址。
+        let assetURL = URL(string: "https://github.com/jonnyman12345/shoubian/releases/download/\(tag)/\(assetName)")!
         let notes = LF("更新说明：%@", "https://github.com/jonnyman12345/shoubian/releases/tag/\(tag)")
         return UpdateInfo(version: version,
                           tag: tag,
@@ -167,8 +179,9 @@ enum UpdateEngine {
         for a in assets {
             let name = (a["name"] as? String) ?? ""
             guard name.lowercased().hasSuffix(".dmg") else { continue }
-            if name.lowercased().contains("arm64") { best = a; break }
-            if best == nil { best = a }
+            if isPreferredAsset(name) { best = a; break }
+            let lower = name.lowercased()
+            if best == nil && !lower.contains("arm64") && !lower.contains("x86_64") && !lower.contains("x64") { best = a }
         }
         guard let asset = best,
               let name = asset["name"] as? String,

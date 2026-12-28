@@ -1,5 +1,6 @@
 .DS_Store
 .build/
+.build-x86/
 build/
 ofdconverter/.gradle/
 ofdconverter/build/

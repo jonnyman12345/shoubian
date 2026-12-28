@@ -2,7 +2,7 @@
 
 [简体中文](README.md) | [English](README.en.md)
 
-macOS 常用工具合集（原生 SwiftUI，Apple 芯片，macOS 14+）。已包含工具：**OFD 阅读 / 打印**、**图片转 PDF**、**证件照**、**快递查询**、**压缩解压**、**视频下载**、**视频快剪**、**会议纪要**、**MD文档编辑器**、**全球货币换算**、**系统信息**、**系统优化**、**计算器**、**日历**、**健康小助手**、**电子书**、**PDF 工具**、**截图识字**、**图片压缩转换**、**屏幕取色**、**二维码工具**、**批量重命名**。文件只在本机处理；快递查询仅将单号发送至快递100（部分单号回退极数本源）；货币换算会联网获取实时汇率；视频快剪调用本机 ffmpeg；会议纪要本地用 Whisper 转写，翻译时联网；健康小助手会把上传的报告和问题发送到医学大模型接口；电子书通过内置 zlib 命令行访问 Z-Library（需登录自己的账号）。
+macOS 常用工具合集（原生 SwiftUI，Apple 芯片与 Intel，macOS 14+）。已包含工具：**OFD 阅读 / 打印**、**图片转 PDF**、**证件照**、**快递查询**、**压缩解压**、**视频下载**、**视频快剪**、**会议纪要**、**MD文档编辑器**、**全球货币换算**、**系统信息**、**系统优化**、**计算器**、**日历**、**健康小助手**、**电子书**、**PDF 工具**、**截图识字**、**图片压缩转换**、**屏幕取色**、**二维码工具**、**批量重命名**。文件只在本机处理；快递查询仅将单号发送至快递100（部分单号回退极数本源）；货币换算会联网获取实时汇率；视频快剪调用本机 ffmpeg；会议纪要本地用 Whisper 转写，翻译时联网；健康小助手会把上传的报告和问题发送到医学大模型接口；电子书通过内置 zlib 命令行访问 Z-Library（需登录自己的账号）。
 
 ## 下载
 
@@ -378,12 +378,12 @@ HEIC / PNG / WebP / JPG 批量互转，可调质量与尺寸。
 - **全球货币换算**：`CurrencyAPI` 通过 URLSession 请求 `https://open.er-api.com/v6/latest/USD`（ExchangeRate-API 免费接口，无需 Key；结果为 1 USD 兑各币种），默认强制直连，失败时读取 `CFNetworkCopySystemProxySettings` 系统代理重试；`CurrencyStore` 计算交叉汇率（金额 × 目标汇率 / 来源汇率），把 `{base, rates, updatedAt, nextUpdateAt}` 缓存到 UserDefaults（`shoubian.currency.cache.v1`），供离线使用；注意 ISO 4217 是 3 位代码，国旗 emoji 需要单独维护「货币代码 → 2 位国家代码」映射。
 - **会议纪要**：`MeetingView` + `MeetingStore` + `MeetingEngine`；音频先用 `ffprobe` 读时长/音轨，再用 ffmpeg 按 5 分钟切 16 kHz 单声道 wav，调 `mlx_whisper`（不传 `--language` 即自动检测语言，或传 100 种 Whisper 语言代码）输出 SRT，合并为段落；录音用 `AVAudioRecorder` 写 AAC `.m4a`（44.1 kHz 单声道，`isMeteringEnabled` 取电平画音量条），停止后直接复用转写；翻译先调大模型（`llmTranslateText` 分段 ≤2600 字、保留段落），失败回退 `translateLines`（把段落切成 ≤360 字的句子块以适配免费接口限制）；Word 用 `MarkdownDocx.build` 生成（同一份脚本文档可直接导出）。`Info.plist` 需 `NSMicrophoneUsageDescription`。
 - **视频快剪**：调用本机 ffmpeg / ffprobe（优先 `Contents/Resources/bin/`，其次 `/opt/homebrew/bin`、`/usr/local/bin`、`/usr/bin`）。去停顿把音频解成 16 kHz 单声道，每 20 ms 算 RMS dB，取第 95 / 第 5 百分位当说话 / 空白音量，相差 ≥ 15 dB 才剪（否则提示分不出停顿）；静音线 = 说话音量 − 18 dB，切点前后留保护时长，`filter_complex_script` 里用 trim/atrim + concat 一次完成；分割用 `select='gt(scene,0.35)',showinfo` 读 `pts_time`；混剪统一 scale/pad/fps + 缺音频时用 `anullsrc`，再 concat；字幕用自写 SRT 解析 + 生成 ASS（`PlayResX/Y` 取视频尺寸、字号 = 高度 × 0.045/0.06/0.078）再 `ass=...:fontsdir=...`；语音识别优先走本机 Whisper 模型（`~/.whisper_venv/bin/mlx_whisper`，模型直接传 HF 缓存快照目录，`HF_HUB_OFFLINE=1`；每段 300 秒先转 16 kHz 单声道 wav 再 `--output-format srt`，`parseSRT` 后加时间偏移合并，模型文件是符号链接要 `resolvingSymlinksInPath()` 再判断大小），不可用时退回 Apple `SFSpeechRecognizer`（zh-CN / en-US / ja-JP / ko-KR；有离线听写资源的中文、English 用 `requiresOnDeviceRecognition = true`，日/韩自动走 Apple 服务器识别；音频按 40 秒切块识别后把 `segment.timestamp` 加偏移合并成行；Apple 对静音段报 `No speech detected` 时跳过该段而不是判整条失败）；字幕翻译优先用大模型（OpenAI 兼容 `POST /v1/chat/completions`，`baseURL` 去掉末尾 `/`；模型留空时 `GET /v1/models` 取第一个；请求 `temperature 0.2`、`max_tokens 4096`、`stream false`；推理模型的 `content` 若含 `</think>` 只取标签之后；本机地址强制直连，远程走系统代理）；每 24 条 / 1400 字一批，要求逐行输出 `编号|译文`，用 `parseLLMNumberedLines` 校验编号 1…n 齐全、`map.count == n` 才算成功，否则追加提示重试一次，再不行整轮放弃、回退 Google → MyMemory（Google 429/403 整轮切 MyMemory）。字幕翻译用 Google `translate_a/single`（`sl=auto`、整批按换行拼接、行数不匹配时逐行回退），HTTP 429/403 时整轮切换 MyMemory（`api.mymemory.translated.net`，直连，按字符类型猜源语言 zh-CN/ja/ko/en），两者都失败保留原字幕；水印文字用 `drawtext`（`textfile=` 避免转义、字体指向复制的 Arial Unicode），图片用 `scale + colorchannelmixer=aa + overlay`；审片用 `ebur128=peak=true,silencedetect`、`blackdetect,freezedetect`、ffprobe 标签检查；进度通过 `-progress pipe:1` 的 `out_time_us` 换算；所有成品先写临时名再由 `uniqueURL` 确保不覆盖。
-- **打包**：`build.command`（Swift 构建 → Gradle 拉取/构建转换器 → jlink → 组装 .app → ad-hoc 签名 → DMG）
+- **打包**：`build.command`（Apple 芯片）与 `build-x86_64.command`（Intel x86_64），流程均为 Swift 构建 → Gradle 拉取/构建转换器 → jlink → 组装 .app → ad-hoc 签名 → DMG
 
 ## 构建
 
 要求：
-- macOS 14+，Apple 芯片
+- macOS 14+，Apple 芯片或 Intel（Intel 版构建：`./build-x86_64.command`，需要 x86_64 JDK 21）
 - Xcode Command Line Tools（Swift 工具链）
 - JDK 21（例如 `brew install openjdk@21`）
 - 首次构建需要网络访问 Maven Central 下载 Gradle 依赖
@@ -554,14 +554,14 @@ samples/images/           自测用合成图片
 samples/invoice.ofd       （不提交；自备真实 OFD 用于验证）
 docs/screenshots/         README 截图
 assets/                   应用图标
-Info.plist / Package.swift / build.command
+Info.plist / Package.swift / build.command / build-x86_64.command
 ```
 
 ## 说明与限制
 
 - OFD 转换必须使用 ofdrw-converter 的默认 **iText 引擎**；切换 PDFBox 引擎会丢失中文文本（已在真实发票上验证）。
 - iText 7 采用 AGPL 许可，`ofdrw-converter` 为 Apache-2.0。再分发本应用前请确认许可证义务（保留源码公开或购买 iText 商业许可）。
-- 仅支持 Apple 芯片、macOS 14+；ad-hoc 签名，首次打开可能被 Gatekeeper 拦截（右键 → 打开）。
+- 支持 Apple 芯片与 Intel、macOS 14+；ad-hoc 签名，首次打开可能被 Gatekeeper 拦截（右键 → 打开）。
 - 证件照抠图使用 macOS Vision 主体蒙版，发丝/半透明边缘可能有轻微过渡；预览可切换背景色确认后再保存。证件照规格为标准尺寸参考，不同机构可能有额外要求（露耳、表情、着装等），请按需人工微调。
 - 快递查询使用快递100 公共接口（非官方开放的免费接口，可能限流或调整）；物流数据仅供参考，请以快递公司官方结果为准。查询仅发送单号，历史记录只保存在本机。
 - 压缩解压：RAR / RAR5 等格式仅支持解压（7-Zip 不支持创建 RAR）；加密压缩包密码仅用于本次解压，不保存。内置 7-Zip 23.01 遵循 LGPL 与 unRAR 许可（见 `vendor/7zip/License.txt`）；tar 系列使用系统 bsdtar。
