@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { marked } from "marked";
 import { invoke } from "@tauri-apps/api/core";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
 type Msg = { role: "user" | "assistant"; content: string; images?: string[] };
 type Attachment = { id: string; dataUrl: string };
@@ -85,10 +86,16 @@ export default function Health() {
     setError("");
     const imgs = attachments.map((a) => a.dataUrl);
     const next: Msg[] = [...messages, { role: "user", content: content || "请帮我分析这些图片中的医学信息。", images: imgs }];
-    setMessages(next);
+    const requestId = crypto.randomUUID();
+    setMessages([...next, { role: "assistant", content: "" }]);
     setInput("");
     setAttachments([]);
     setBusy(true);
+    let unlisteners: UnlistenFn[] = [];
+    const cleanup = () => {
+      unlisteners.forEach((fn) => fn());
+      unlisteners = [];
+    };
     try {
       const apiMessages = next.map((m) => {
         if (m.role === "user" && m.images && m.images.length > 0) {
@@ -102,17 +109,44 @@ export default function Health() {
         }
         return { role: m.role, content: m.content };
       });
-      const reply = await invoke<string>("chat_completion", {
+      unlisteners.push(
+        await listen<{ id: string; delta: string }>("health-stream", (event) => {
+          if (event.payload.id !== requestId) return;
+          setMessages((prev) => {
+            const arr = [...prev];
+            const last = arr[arr.length - 1];
+            if (last && last.role === "assistant") {
+              arr[arr.length - 1] = { ...last, content: last.content + event.payload.delta };
+            }
+            return arr;
+          });
+        })
+      );
+      unlisteners.push(
+        await listen<{ id: string }>("health-done", (event) => {
+          if (event.payload.id !== requestId) return;
+          setBusy(false);
+          cleanup();
+        })
+      );
+      await invoke("chat_completion_stream", {
         baseUrl,
         model,
         apiKey,
         messages: apiMessages,
+        requestId,
       });
-      setMessages((prev) => [...prev, { role: "assistant", content: reply }]);
     } catch (e: any) {
       setError(String(e?.message ?? e));
+      setMessages((prev) => {
+        const arr = [...prev];
+        const last = arr[arr.length - 1];
+        if (last && last.role === "assistant" && last.content === "") arr.pop();
+        return arr;
+      });
     } finally {
       setBusy(false);
+      cleanup();
     }
   };
 

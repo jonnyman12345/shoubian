@@ -1,5 +1,7 @@
 use serde::{Deserialize, Serialize};
 use tauri::Manager;
+use tauri::Emitter;
+use futures_util::StreamExt;
 use std::collections::{HashMap, HashSet};
 use std::fs::File;
 use std::io;
@@ -263,6 +265,79 @@ async fn chat_completion(
         .as_str()
         .ok_or_else(|| "响应里没有 choices[0].message.content".to_string())?;
     Ok(content.to_string())
+}
+
+#[derive(Serialize, Clone)]
+struct HealthStreamPayload {
+    id: String,
+    delta: String,
+}
+
+#[tauri::command]
+async fn chat_completion_stream(
+    app: tauri::AppHandle,
+    base_url: String,
+    model: String,
+    api_key: String,
+    messages: Vec<ChatMessage>,
+    request_id: String,
+) -> Result<(), String> {
+    let base = base_url.trim().trim_end_matches('/');
+    if base.is_empty() {
+        return Err("请先填写接口地址".to_string());
+    }
+    let model = if model.trim().is_empty() { "Yixue01".to_string() } else { model.trim().to_string() };
+    let url = format!("{base}/chat/completions");
+    let client = reqwest::Client::builder()
+        .timeout(Duration::from_secs(240))
+        .build()
+        .map_err(|e| format!("初始化请求失败：{e}"))?;
+    let mut req = client.post(&url).json(&serde_json::json!({
+        "model": model,
+        "messages": messages,
+        "stream": true,
+        "max_tokens": 2200,
+        "temperature": 0.25,
+    }));
+    if !api_key.trim().is_empty() {
+        req = req.bearer_auth(api_key.trim());
+    }
+    let resp = req.send().await.map_err(|e| format!("请求失败：{e}"))?;
+    let status = resp.status();
+    if !status.is_success() {
+        let text = resp.text().await.unwrap_or_default();
+        return Err(format!("接口返回 HTTP {}：{}", status.as_u16(), text.chars().take(300).collect::<String>()));
+    }
+    let mut stream = resp.bytes_stream();
+    let mut buf = String::new();
+    let mut sent_any = false;
+    while let Some(chunk) = stream.next().await {
+        let bytes = chunk.map_err(|e| format!("读取流失败：{e}"))?;
+        buf.push_str(&String::from_utf8_lossy(&bytes));
+        while let Some(pos) = buf.find('\n') {
+            let line = buf[..pos].trim().to_string();
+            buf = buf[pos + 1..].to_string();
+            let Some(data) = line.strip_prefix("data:") else { continue };
+            let data = data.trim();
+            if data.is_empty() || data == "[DONE]" {
+                continue;
+            }
+            if let Ok(v) = serde_json::from_str::<serde_json::Value>(data) {
+                if let Some(delta) = v["choices"][0]["delta"]["content"].as_str() {
+                    if !delta.is_empty() {
+                        sent_any = true;
+                        let _ = app.emit("health-stream", HealthStreamPayload { id: request_id.clone(), delta: delta.to_string() });
+                    }
+                }
+            }
+        }
+    }
+    if !sent_any {
+        let err = if buf.trim().is_empty() { "接口没有返回内容".to_string() } else { buf.trim().chars().take(300).collect::<String>() };
+        return Err(err);
+    }
+    let _ = app.emit("health-done", serde_json::json!({ "id": request_id }));
+    Ok(())
 }
 
 #[derive(Serialize)]
@@ -1573,6 +1648,7 @@ pub fn run() {
             zip_create,
             unzip_to,
             chat_completion,
+            chat_completion_stream,
             parcel_query,
             video_download,
             system_info,
