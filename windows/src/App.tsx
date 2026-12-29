@@ -115,13 +115,13 @@ export default function App() {
           ))}
         </nav>
         <div className="side-footer">
-          <div>{isAndroid ? "手边 Android 版 0.6.5" : "手边 Windows 版 0.6.5"}</div>
+          <div>{isAndroid ? "手边 Android 版 0.6.6" : "手边 Windows 版 0.6.6"}</div>
           <button className="about-link" onClick={() => setShowAbout(true)}>关于软件</button>
           <div className="side-muted">文件只在本机处理</div>
         </div>
       </aside>
       <main className="main">
-        {tool === "home" && <Home onOpen={setTool} />}
+        {tool === "home" && <Home onOpen={setTool} onAbout={() => setShowAbout(true)} />}
         {tool === "calculator" && <Calculator />}
         {tool === "calendar" && <Calendar />}
         {tool === "currency" && <Currency />}
@@ -152,7 +152,7 @@ export default function App() {
   );
 }
 
-function Home({ onOpen }: { onOpen: (id: ToolId) => void }) {
+function Home({ onOpen, onAbout }: { onOpen: (id: ToolId) => void; onAbout: () => void }) {
   const groups = Array.from(new Set(TOOLS.map((t) => t.group)));
   return (
     <div className="tool-page home-page">
@@ -161,7 +161,10 @@ function Home({ onOpen }: { onOpen: (id: ToolId) => void }) {
           <h1>全部工具</h1>
           <p>常用的小工具，打开即用，文件只在本机处理</p>
         </div>
-        <div className="platform-badge">{isAndroid ? "Android" : "Windows"}</div>
+        <div className="home-head-actions">
+          <button className="btn ghost about-home-btn" onClick={onAbout}>关于软件</button>
+          <div className="platform-badge">{isAndroid ? "Android" : "Windows"}</div>
+        </div>
       </div>
       {isAndroid && (
         <div className="mobile-note">Android 版：文件导出到应用下载目录（应用信息/文件管理里的 Shoubian 目录）；视频、OFD、系统等桌面专属工具暂未包含。</div>
