@@ -1373,6 +1373,84 @@ async fn video_review(app: tauri::AppHandle, input: String) -> Result<ReviewResu
     .map_err(|e| format!("任务失败：{e}"))?
 }
 
+#[cfg(target_os = "android")]
+fn save_android_public_download(filename: &str, contents: &[u8]) -> Result<String, String> {
+    use jni::objects::{JObject, JValue};
+    use jni::JavaVM;
+    let ctx = ndk_context::android_context();
+    let vm = unsafe { JavaVM::from_raw(ctx.vm().cast()) }.map_err(|e| format!("JNI VM: {e}"))?;
+    let mut env = vm.attach_current_thread().map_err(|e| format!("JNI attach: {e}"))?;
+    let activity = unsafe { JObject::from_raw(ctx.context().cast()) };
+    let resolver: JObject = env
+        .call_method(&activity, "getContentResolver", "()Landroid/content/ContentResolver;", &[])
+        .map_err(|e| e.to_string())?
+        .l()
+        .map_err(|e| e.to_string())?;
+    let cv = env.new_object("android/content/ContentValues", "()V", &[]).map_err(|e| e.to_string())?;
+    let lower = filename.to_lowercase();
+    let mime = if lower.ends_with(".pdf") {
+        "application/pdf"
+    } else if lower.ends_with(".png") {
+        "image/png"
+    } else if lower.ends_with(".jpg") || lower.ends_with(".jpeg") {
+        "image/jpeg"
+    } else if lower.ends_with(".webp") {
+        "image/webp"
+    } else if lower.ends_with(".md") || lower.ends_with(".txt") {
+        "text/plain"
+    } else if lower.ends_with(".zip") {
+        "application/zip"
+    } else {
+        "application/octet-stream"
+    };
+    for (k, v) in [("_display_name", filename), ("mime_type", mime), ("relative_path", "Download")] {
+        let key: JObject = env.new_string(k).map_err(|e| e.to_string())?.into();
+        let val: JObject = env.new_string(v).map_err(|e| e.to_string())?.into();
+        env.call_method(
+            &cv,
+            "put",
+            "(Ljava/lang/String;Ljava/lang/String;)V",
+            &[JValue::Object(&key), JValue::Object(&val)],
+        )
+        .map_err(|e| format!("ContentValues: {e}"))?;
+    }
+    let collection: JObject = env
+        .get_static_field(
+            "android/provider/MediaStore$Downloads",
+            "EXTERNAL_CONTENT_URI",
+            "Landroid/net/Uri;",
+        )
+        .map_err(|e| format!("MediaStore: {e}"))?
+        .l()
+        .map_err(|e| e.to_string())?;
+    let uri: JObject = env
+        .call_method(
+            &resolver,
+            "insert",
+            "(Landroid/net/Uri;Landroid/content/ContentValues;)Landroid/net/Uri;",
+            &[JValue::Object(&collection), JValue::Object(&cv)],
+        )
+        .map_err(|e| format!("insert: {e}"))?
+        .l()
+        .map_err(|e| e.to_string())?;
+    let os: JObject = env
+        .call_method(
+            &resolver,
+            "openOutputStream",
+            "(Landroid/net/Uri;)Ljava/io/OutputStream;",
+            &[JValue::Object(&uri)],
+        )
+        .map_err(|e| format!("openOutputStream: {e}"))?
+        .l()
+        .map_err(|e| e.to_string())?;
+    let arr = env.byte_array_from_slice(contents).map_err(|e| e.to_string())?;
+    env.call_method(&os, "write", "([B)V", &[JValue::Object(&arr)])
+        .map_err(|e| format!("write: {e}"))?;
+    env.call_method(&os, "flush", "()V", &[]).map_err(|e| e.to_string())?;
+    env.call_method(&os, "close", "()V", &[]).map_err(|e| e.to_string())?;
+    Ok(format!("Download/{filename}"))
+}
+
 #[tauri::command]
 fn save_to_downloads(app: tauri::AppHandle, filename: String, contents: Vec<u8>) -> Result<String, String> {
     let safe: String = filename
@@ -1380,6 +1458,12 @@ fn save_to_downloads(app: tauri::AppHandle, filename: String, contents: Vec<u8>)
         .map(|c| if "\\/:*?\"<>|".contains(c) { '_' } else { c })
         .collect();
     let safe = if safe.trim().is_empty() { "export.bin".to_string() } else { safe };
+    #[cfg(target_os = "android")]
+    {
+        if let Ok(path) = save_android_public_download(&safe, &contents) {
+            return Ok(path);
+        }
+    }
     let dir = app
         .path()
         .download_dir()
