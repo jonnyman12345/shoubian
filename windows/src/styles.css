@@ -375,3 +375,23 @@ h1, h2, h3 { margin: 0; }
 @media (max-width: 820px) {
   .home-head-actions { flex-direction: column; align-items: flex-end; gap: 6px; }
 }
+
+.about-pill {
+  display: inline-flex; align-items: center; gap: 7px; padding: 8px 15px 8px 10px;
+  border: 1px solid #cfe0fa; border-radius: 99px; cursor: pointer;
+  background: linear-gradient(135deg, #ffffff, #e9f2ff);
+  color: #145dc9; font-size: 13px; font-weight: 650; letter-spacing: .2px;
+  box-shadow: 0 2px 8px rgba(20, 93, 201, .10);
+  transition: transform .14s ease, box-shadow .14s ease, background .14s ease;
+}
+.about-pill:hover { transform: translateY(-1px); background: linear-gradient(135deg, #f7fbff, #dcebff); box-shadow: 0 5px 14px rgba(20, 93, 201, .16); }
+.about-pill:active { transform: translateY(0); }
+.about-pill-icon {
+  width: 19px; height: 19px; border-radius: 50%; background: linear-gradient(145deg, #3b8bff, #0d5fce);
+  color: #fff; font-size: 12px; font-weight: 700; font-family: Georgia, serif; font-style: italic;
+  display: grid; place-items: center; box-shadow: 0 2px 5px rgba(13, 95, 206, .25);
+}
+@media (max-width: 820px) {
+  .home-head-actions { flex-direction: row; align-items: center; }
+  .about-pill { padding: 6px 13px 6px 8px; font-size: 12.5px; }
+}

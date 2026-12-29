@@ -115,7 +115,7 @@ export default function App() {
           ))}
         </nav>
         <div className="side-footer">
-          <div>{isAndroid ? "手边 Android 版 0.6.6" : "手边 Windows 版 0.6.6"}</div>
+          <div>{isAndroid ? "手边 Android 版 0.6.7" : "手边 Windows 版 0.6.7"}</div>
           <button className="about-link" onClick={() => setShowAbout(true)}>关于软件</button>
           <div className="side-muted">文件只在本机处理</div>
         </div>
@@ -162,8 +162,10 @@ function Home({ onOpen, onAbout }: { onOpen: (id: ToolId) => void; onAbout: () =
           <p>常用的小工具，打开即用，文件只在本机处理</p>
         </div>
         <div className="home-head-actions">
-          <button className="btn ghost about-home-btn" onClick={onAbout}>关于软件</button>
-          <div className="platform-badge">{isAndroid ? "Android" : "Windows"}</div>
+          <button className="about-pill" onClick={onAbout}>
+            <span className="about-pill-icon">i</span>
+            关于软件
+          </button>
         </div>
       </div>
       {isAndroid && (
