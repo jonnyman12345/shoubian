@@ -2,6 +2,10 @@
 
 [简体中文](README.md) | [English](README.en.md)
 
+> **全平台仓库**：macOS 版（根目录 SwiftUI 工程）、Windows 版与 Android 版（`windows/` 目录，Tauri 2 + Rust + React）。  
+> 最新 Release `v0.31.1` 已合并三端安装包：macOS arm64 / x86_64 DMG、Windows 0.6.0 exe/MSI、Android 0.6.0 APK。  
+> 下载：https://github.com/jonnyman12345/shoubian/releases/tag/v0.31.1
+
 macOS 常用工具合集（原生 SwiftUI，Apple 芯片与 Intel，macOS 14+）。已包含工具：**OFD 阅读 / 打印**、**图片转 PDF**、**证件照**、**快递查询**、**压缩解压**、**视频下载**、**视频快剪**、**会议纪要**、**MD文档编辑器**、**全球货币换算**、**系统信息**、**系统优化**、**计算器**、**日历**、**健康小助手**、**电子书**、**PDF 工具**、**截图识字**、**图片压缩转换**、**屏幕取色**、**二维码工具**、**批量重命名**。文件只在本机处理；快递查询仅将单号发送至快递100（部分单号回退极数本源）；货币换算会联网获取实时汇率；视频快剪调用本机 ffmpeg；会议纪要本地用 Whisper 转写，翻译时联网；健康小助手会把上传的报告和问题发送到医学大模型接口；电子书通过内置 zlib 命令行访问 Z-Library（需登录自己的账号）。
 
 ## 下载
