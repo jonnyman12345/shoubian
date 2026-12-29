@@ -53,4 +53,4 @@ src-tauri/            Tauri 2 Rust 壳与命令
 
 ## 后续
 
-压缩解压、视频下载/快剪、OCR、OFD、证件照、会议纪要、电子书、健康小助手、系统信息等，按 macOS 版功能逐步移植；sidecar 规划见 `NOTES.md`。
+视频下载/快剪、OCR、OFD、证件照、会议纪要、电子书、健康小助手、系统信息等，按 macOS 版功能逐步移植；sidecar 规划见 `NOTES.md`。
