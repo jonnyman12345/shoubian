@@ -1,0 +1,102 @@
+import { useState } from "react";
+import Calculator from "./tools/Calculator";
+import Calendar from "./tools/Calendar";
+import Currency from "./tools/Currency";
+import QrCodeTool from "./tools/QrCodeTool";
+import MergePdf from "./tools/MergePdf";
+import ImagesToPdf from "./tools/ImagesToPdf";
+import Rename from "./tools/Rename";
+
+type ToolId = "home" | "calculator" | "calendar" | "currency" | "qr" | "mergePdf" | "imagesToPdf" | "rename";
+
+const TOOLS: { id: ToolId; name: string; desc: string; icon: string; color: string; group: string }[] = [
+  { id: "calculator", name: "计算器", desc: "四则运算 · 括号 · 百分比", icon: "＋", color: "#2563EB", group: "日常" },
+  { id: "calendar", name: "日历", desc: "公历 · 农历 · 节气", icon: "日", color: "#DC2626", group: "日常" },
+  { id: "currency", name: "货币换算", desc: "实时汇率 · 离线缓存", icon: "$", color: "#CA8A04", group: "日常" },
+  { id: "qr", name: "二维码", desc: "文字/链接生成二维码 PNG", icon: "▦", color: "#0D9488", group: "文件" },
+  { id: "mergePdf", name: "合并 PDF", desc: "多个 PDF 排序合并", icon: "P", color: "#7C3AED", group: "文件" },
+  { id: "imagesToPdf", name: "图片转 PDF", desc: "JPG / PNG 每张一页", icon: "图", color: "#059669", group: "文件" },
+  { id: "rename", name: "批量重命名", desc: "查找替换 · 统一前缀", icon: "名", color: "#4F46E5", group: "文件" },
+];
+
+export default function App() {
+  const [tool, setTool] = useState<ToolId>("home");
+
+  return (
+    <div className="app-shell">
+      <aside className="sidebar">
+        <div className="brand">
+          <div className="brand-logo">手</div>
+          <div>
+            <div className="brand-name">手边</div>
+            <div className="brand-sub">常用工具合集</div>
+          </div>
+        </div>
+        <div className="side-label">工具</div>
+        <nav className="nav">
+          <button className={"nav-item" + (tool === "home" ? " active" : "")} onClick={() => setTool("home")}>
+            <span className="nav-icon">⌂</span> 全部工具
+          </button>
+          {TOOLS.map((t) => (
+            <button
+              key={t.id}
+              className={"nav-item" + (tool === t.id ? " active" : "")}
+              onClick={() => setTool(t.id)}
+            >
+              <span className="nav-icon" style={{ background: t.color }}>{t.icon}</span> {t.name}
+            </button>
+          ))}
+        </nav>
+        <div className="side-footer">
+          <div>手边 Windows 版 0.1.0</div>
+          <div className="side-muted">文件只在本机处理</div>
+        </div>
+      </aside>
+      <main className="main">
+        {tool === "home" && <Home onOpen={setTool} />}
+        {tool === "calculator" && <Calculator />}
+        {tool === "calendar" && <Calendar />}
+        {tool === "currency" && <Currency />}
+        {tool === "qr" && <QrCodeTool />}
+        {tool === "mergePdf" && <MergePdf />}
+        {tool === "imagesToPdf" && <ImagesToPdf />}
+        {tool === "rename" && <Rename />}
+      </main>
+    </div>
+  );
+}
+
+function Home({ onOpen }: { onOpen: (id: ToolId) => void }) {
+  const groups = Array.from(new Set(TOOLS.map((t) => t.group)));
+  return (
+    <div className="tool-page home-page">
+      <div className="home-head">
+        <div>
+          <h1>全部工具</h1>
+          <p>常用的小工具，打开即用，文件只在本机处理</p>
+        </div>
+        <div className="platform-badge">Windows</div>
+      </div>
+      {groups.map((g) => (
+        <section key={g} className="home-group">
+          <h2 className="group-title">{g}</h2>
+          <div className="card-grid">
+            {TOOLS.filter((t) => t.group === g).map((t) => (
+              <button key={t.id} className="tool-card" onClick={() => onOpen(t.id)}>
+                <span className="tool-icon" style={{ background: t.color }}>{t.icon}</span>
+                <span className="tool-text">
+                  <span className="tool-name">{t.name}</span>
+                  <span className="tool-desc">{t.desc}</span>
+                </span>
+                <span className="tool-arrow">›</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      ))}
+      <div className="home-note">
+        这是 Windows 版的第一批工具：计算器、日历、货币换算、二维码、PDF 合并、图片转 PDF、批量重命名。后续版本会继续加入压缩解压、视频下载、OCR、OFD、证件照等。
+      </div>
+    </div>
+  );
+}
