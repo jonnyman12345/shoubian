@@ -354,3 +354,18 @@ h1, h2, h3 { margin: 0; }
 .update-title { font-size: 18px; font-weight: 700; color: #14171f; }
 .update-desc { margin-top: 8px; color: #6f7787; font-size: 13px; line-height: 1.65; word-break: break-word; }
 .update-actions { display: flex; justify-content: center; gap: 10px; margin-top: 18px; }
+
+/* about modal + update progress */
+.about-modal { text-align: left; }
+.about-logo { width: 52px; height: 52px; border-radius: 15px; background: #145dc9; color: #fff; display: grid; place-items: center; font-size: 24px; font-weight: 700; margin-bottom: 10px; }
+.about-version { color: #1463d9; font-size: 13px; margin-top: 2px; }
+.about-desc { color: #6f7787; font-size: 13px; line-height: 1.65; margin: 10px 0 14px; }
+.about-rows { border-top: 1px solid #edf0f5; }
+.about-rows > div { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid #edf0f5; font-size: 13px; }
+.about-rows span { color: #8a92a1; }
+.about-rows b { color: #1f2937; font-weight: 600; text-align: right; }
+.about-link { border: 0; background: transparent; color: #1463d9; padding: 3px 0; font-size: 12.5px; cursor: pointer; text-align: left; }
+.update-progress-wrap { margin-top: 14px; }
+.update-progress { height: 8px; border-radius: 99px; background: #e8edf5; overflow: hidden; }
+.update-progress-fill { height: 100%; border-radius: 99px; background: linear-gradient(90deg, #1463d9, #3b8bff); transition: width .18s ease; }
+.update-progress-text { margin: 7px 0 4px; font-size: 12.5px; color: #39465c; font-variant-numeric: tabular-nums; }

@@ -24,6 +24,7 @@ import Ebook from "./tools/Ebook";
 import ScreenColor from "./tools/ScreenColor";
 import { isAndroid } from "./lib/platform";
 import UpdateChecker from "./components/UpdateChecker";
+import AboutModal from "./components/AboutModal";
 
 type ToolId =
   | "home"
@@ -86,6 +87,7 @@ const TOOLS = isAndroid ? TOOLS_ALL.filter((t) => MOBILE_IDS.has(t.id)) : TOOLS_
 
 export default function App() {
   const [tool, setTool] = useState<ToolId>("home");
+  const [showAbout, setShowAbout] = useState(false);
 
   return (
     <div className="app-shell">
@@ -113,7 +115,8 @@ export default function App() {
           ))}
         </nav>
         <div className="side-footer">
-          <div>{isAndroid ? "手边 Android 版 0.6.4" : "手边 Windows 版 0.6.4"}</div>
+          <div>{isAndroid ? "手边 Android 版 0.6.5" : "手边 Windows 版 0.6.5"}</div>
+          <button className="about-link" onClick={() => setShowAbout(true)}>关于软件</button>
           <div className="side-muted">文件只在本机处理</div>
         </div>
       </aside>
@@ -144,6 +147,7 @@ export default function App() {
         {tool === "ebook" && <Ebook />}
       </main>
       <UpdateChecker />
+      <AboutModal open={showAbout} onClose={() => setShowAbout(false)} />
     </div>
   );
 }

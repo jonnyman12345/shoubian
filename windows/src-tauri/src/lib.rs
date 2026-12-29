@@ -1525,13 +1525,58 @@ async fn download_update(app: tauri::AppHandle, url: String, filename: String) -
     let mut last_err = String::new();
     for u in candidates {
         match client.get(&u).send().await {
-            Ok(resp) if resp.status().is_success() => match resp.bytes().await {
-                Ok(bytes) => {
-                    std::fs::write(&path, &bytes).map_err(|e| format!("写入安装包失败：{e}"))?;
-                    return Ok(path.to_string_lossy().to_string());
+            Ok(resp) if resp.status().is_success() => {
+                let total = resp.content_length().unwrap_or(0);
+                let mut file = match std::fs::File::create(&path) {
+                    Ok(f) => f,
+                    Err(e) => {
+                        last_err = format!("创建安装包失败：{e}");
+                        continue;
+                    }
+                };
+                use std::io::Write;
+                let mut stream = resp.bytes_stream();
+                let mut downloaded: u64 = 0;
+                let mut last_emit: u64 = 0;
+                let mut failed: Option<String> = None;
+                while let Some(chunk) = stream.next().await {
+                    match chunk {
+                        Ok(bytes) => {
+                            if let Err(e) = file.write_all(&bytes) {
+                                failed = Some(format!("写入安装包失败：{e}"));
+                                break;
+                            }
+                            downloaded += bytes.len() as u64;
+                            if downloaded - last_emit > 200_000 || downloaded == total {
+                                last_emit = downloaded;
+                                let percent = if total > 0 { (downloaded as f64 / total as f64 * 100.0).min(100.0) } else { 0.0 };
+                                let _ = app.emit(
+                                    "update-download-progress",
+                                    serde_json::json!({
+                                        "downloaded": downloaded,
+                                        "total": total,
+                                        "percent": percent,
+                                    }),
+                                );
+                            }
+                        }
+                        Err(e) => {
+                            failed = Some(format!("下载中断：{e}"));
+                            break;
+                        }
+                    }
                 }
-                Err(e) => last_err = e.to_string(),
-            },
+                if let Some(e) = failed {
+                    last_err = e;
+                    continue;
+                }
+                let _ = file.flush();
+                let _ = app.emit(
+                    "update-download-progress",
+                    serde_json::json!({ "downloaded": total, "total": total, "percent": 100.0 }),
+                );
+                return Ok(path.to_string_lossy().to_string());
+            }
             Ok(resp) => last_err = format!("HTTP {}", resp.status()),
             Err(e) => last_err = e.to_string(),
         }
