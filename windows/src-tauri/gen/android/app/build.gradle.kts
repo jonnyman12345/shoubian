@@ -31,7 +31,7 @@ android {
     }
     namespace = "com.shoubian.win"
     defaultConfig {
-        manifestPlaceholders["usesCleartextTraffic"] = "false"
+        manifestPlaceholders["usesCleartextTraffic"] = "true"
         applicationId = "com.shoubian.win"
         minSdk = 24
         targetSdk = 37
