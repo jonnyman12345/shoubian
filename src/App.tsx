@@ -13,6 +13,10 @@ import MarkdownEditor from "./tools/MarkdownEditor";
 import Health from "./tools/Health";
 import Parcel from "./tools/Parcel";
 import VideoDownload from "./tools/VideoDownload";
+import VideoCut from "./tools/VideoCut";
+import Ocr from "./tools/Ocr";
+import SystemInfoView from "./tools/SystemInfo";
+import SystemOptimize from "./tools/SystemOptimize";
 
 type ToolId =
   | "home"
@@ -29,7 +33,11 @@ type ToolId =
   | "rename"
   | "health"
   | "parcel"
-  | "videoDownload";
+  | "videoDownload"
+  | "videoCut"
+  | "ocr"
+  | "systemInfo"
+  | "systemOptimize";
 
 const TOOLS: { id: ToolId; name: string; desc: string; icon: string; color: string; group: string }[] = [
   { id: "calculator", name: "计算器", desc: "四则运算 · 括号 · 百分比", icon: "＋", color: "#2563EB", group: "日常" },
@@ -46,6 +54,10 @@ const TOOLS: { id: ToolId; name: string; desc: string; icon: string; color: stri
   { id: "health", name: "健康小助手", desc: "医学问答 · 接口可配置", icon: "医", color: "#D81B60", group: "网络" },
   { id: "parcel", name: "快递查询", desc: "单号自动识别 · 物流轨迹", icon: "递", color: "#EA580C", group: "网络" },
   { id: "videoDownload", name: "视频下载", desc: "yt-dlp · 链接/分享文本", icon: "↓", color: "#9333EA", group: "网络" },
+  { id: "videoCut", name: "视频快剪", desc: "转码 · 压缩 · 截取 · 提取音频", icon: "剪", color: "#7C3AED", group: "视频" },
+  { id: "ocr", name: "OCR 识字", desc: "图片/截图识别中文英文", icon: "识", color: "#0891B2", group: "文件" },
+  { id: "systemInfo", name: "系统信息", desc: "CPU · 内存 · 磁盘", icon: "系", color: "#0F766E", group: "系统" },
+  { id: "systemOptimize", name: "系统优化", desc: "扫描缓存 · 移入隔离区", icon: "优", color: "#B45309", group: "系统" },
 ];
 
 export default function App() {
@@ -77,7 +89,7 @@ export default function App() {
           ))}
         </nav>
         <div className="side-footer">
-          <div>手边 Windows 版 0.3.0</div>
+          <div>手边 Windows 版 0.4.0</div>
           <div className="side-muted">文件只在本机处理</div>
         </div>
       </aside>
@@ -97,6 +109,10 @@ export default function App() {
         {tool === "health" && <Health />}
         {tool === "parcel" && <Parcel />}
         {tool === "videoDownload" && <VideoDownload />}
+        {tool === "videoCut" && <VideoCut />}
+        {tool === "ocr" && <Ocr />}
+        {tool === "systemInfo" && <SystemInfoView />}
+        {tool === "systemOptimize" && <SystemOptimize />}
       </main>
     </div>
   );
@@ -131,7 +147,7 @@ function Home({ onOpen }: { onOpen: (id: ToolId) => void }) {
         </section>
       ))}
       <div className="home-note">
-        这是 Windows 版的第三批工具：新增健康小助手、快递查询、视频下载。后续版本会继续加入视频快剪、OCR、OFD、证件照、会议纪要、电子书、系统信息等。
+        这是 Windows 版的第四批工具：新增视频快剪（基础）、OCR 识字、系统信息、系统优化。后续版本会继续加入证件照、OFD、会议纪要、电子书和屏幕取色。
       </div>
     </div>
   );

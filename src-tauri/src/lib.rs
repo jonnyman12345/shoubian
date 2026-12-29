@@ -497,6 +497,266 @@ async fn video_download(
     res
 }
 
+#[derive(Serialize)]
+struct DiskInfo {
+    name: String,
+    mount: String,
+    total: u64,
+    available: u64,
+}
+
+#[derive(Serialize)]
+struct SystemInfo {
+    os: String,
+    host: String,
+    cpu_brand: String,
+    cores: usize,
+    cpu_usage: f32,
+    total_mem: u64,
+    used_mem: u64,
+    disks: Vec<DiskInfo>,
+    uptime: u64,
+}
+
+#[tauri::command]
+fn system_info() -> Result<SystemInfo, String> {
+    let mut sys = sysinfo::System::new_all().map_err(|e| format!("读取系统信息失败：{e}"))?;
+    sys.refresh_all();
+    let cpu_brand = sys
+        .cpus()
+        .first()
+        .map(|c| c.brand().to_string())
+        .unwrap_or_default();
+    let mut disks = Vec::new();
+    let disks_list = sysinfo::Disks::new_with_refreshed_list()
+        .map_err(|e| format!("读取磁盘失败：{e}"))?;
+    for d in &disks_list {
+        disks.push(DiskInfo {
+            name: d.name().to_string_lossy().to_string(),
+            mount: d.mount_point().to_string_lossy().to_string(),
+            total: d.total_space(),
+            available: d.available_space(),
+        });
+    }
+    Ok(SystemInfo {
+        os: format!(
+            "{} {}",
+            sysinfo::System::name().unwrap_or_default(),
+            sysinfo::System::os_version().unwrap_or_default()
+        ),
+        host: sysinfo::System::host_name().unwrap_or_default(),
+        cpu_brand,
+        cores: sys.cpus().len(),
+        cpu_usage: sys.global_cpu_usage(),
+        total_mem: sys.total_memory(),
+        used_mem: sys.used_memory(),
+        disks,
+        uptime: sysinfo::System::uptime().unwrap_or(0),
+    })
+}
+
+fn path_size(path: &Path) -> u64 {
+    let meta = match std::fs::symlink_metadata(path) {
+        Ok(m) => m,
+        Err(_) => return 0,
+    };
+    if meta.is_file() {
+        return meta.len();
+    }
+    if !meta.is_dir() {
+        return 0;
+    }
+    let mut total = 0u64;
+    let mut stack = vec![path.to_path_buf()];
+    while let Some(dir) = stack.pop() {
+        let Ok(rd) = std::fs::read_dir(&dir) else { continue };
+        for entry in rd.flatten() {
+            let Ok(m) = entry.metadata() else { continue };
+            if m.is_dir() {
+                stack.push(entry.path());
+            } else if m.is_file() {
+                total += m.len();
+            }
+        }
+    }
+    total
+}
+
+#[derive(Serialize)]
+struct OptimizeItem {
+    label: String,
+    path: String,
+    size: u64,
+    kind: String,
+}
+
+fn optimize_candidates() -> Vec<(String, String, PathBuf)> {
+    let mut out = Vec::new();
+    let home = std::env::var("USERPROFILE")
+        .or_else(|_| std::env::var("HOME"))
+        .unwrap_or_else(|_| ".".to_string());
+    let home = PathBuf::from(&home);
+    #[cfg(windows)]
+    {
+        let local = std::env::var("LOCALAPPDATA").map(PathBuf::from).unwrap_or_else(|_| home.join("AppData").join("Local"));
+        out.push(("npm 缓存".into(), "cache".into(), home.join("AppData").join("Roaming").join("npm-cache").join("_cacache")));
+        out.push(("pip 缓存".into(), "cache".into(), local.join("pip").join("Cache")));
+        out.push(("Gradle 缓存".into(), "cache".into(), home.join(".gradle").join("caches")));
+        out.push(("HuggingFace 缓存".into(), "cache".into(), home.join(".cache").join("huggingface")));
+        out.push(("Edge 浏览器缓存".into(), "browser".into(), local.join("Microsoft").join("Edge").join("User Data").join("Default").join("Cache")));
+        out.push(("Chrome 浏览器缓存".into(), "browser".into(), local.join("Google").join("Chrome").join("User Data").join("Default").join("Cache")));
+        out.push(("崩溃转储".into(), "temp".into(), local.join("CrashDumps")));
+        out.push(("临时文件（用户 Temp）".into(), "temp".into(), local.join("Temp")));
+    }
+    #[cfg(not(windows))]
+    {
+        out.push(("npm 缓存".into(), "cache".into(), home.join(".npm").join("_cacache")));
+        out.push(("Homebrew 缓存".into(), "cache".into(), home.join("Library").join("Caches").join("Homebrew")));
+        out.push(("Gradle 缓存".into(), "cache".into(), home.join(".gradle").join("caches")));
+        out.push(("HuggingFace 缓存".into(), "cache".into(), home.join(".cache").join("huggingface")));
+    }
+    out
+}
+
+#[tauri::command]
+fn optimize_scan() -> Vec<OptimizeItem> {
+    let mut items = Vec::new();
+    for (label, kind, path) in optimize_candidates() {
+        if !path.exists() {
+            continue;
+        }
+        let size = path_size(&path);
+        if size == 0 {
+            continue;
+        }
+        items.push(OptimizeItem {
+            label,
+            path: path.to_string_lossy().to_string(),
+            size,
+            kind,
+        });
+    }
+    items.sort_by(|a, b| b.size.cmp(&a.size));
+    items
+}
+
+#[derive(Serialize)]
+struct QuarantineResult {
+    count: usize,
+    bytes: u64,
+    quarantine_dir: String,
+    errors: Vec<String>,
+}
+
+fn app_data_dir() -> PathBuf {
+    if let Ok(p) = std::env::var("LOCALAPPDATA") {
+        return PathBuf::from(p).join("ShoubianWin");
+    }
+    if let Ok(h) = std::env::var("HOME") {
+        return PathBuf::from(h).join("Library").join("Application Support").join("ShoubianWin");
+    }
+    PathBuf::from(".").join(".shoubian-win")
+}
+
+#[tauri::command]
+fn optimize_quarantine(paths: Vec<String>) -> Result<QuarantineResult, String> {
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let qdir = app_data_dir().join("quarantine").join(stamp.to_string());
+    std::fs::create_dir_all(&qdir).map_err(|e| format!("创建隔离区失败：{e}"))?;
+    let mut count = 0usize;
+    let mut bytes = 0u64;
+    let mut errors = Vec::new();
+    for p in paths {
+        let path = PathBuf::from(&p);
+        if !path.exists() {
+            continue;
+        }
+        let size = path_size(&path);
+        let base = path
+            .file_name()
+            .map(|x| x.to_string_lossy().to_string())
+            .unwrap_or_else(|| "item".to_string());
+        let dest = qdir.join(&base);
+        match std::fs::rename(&path, &dest) {
+            Ok(_) => {
+                count += 1;
+                bytes += size;
+            }
+            Err(e) => errors.push(format!("{}：{}", base, e)),
+        }
+    }
+    Ok(QuarantineResult {
+        count,
+        bytes,
+        quarantine_dir: qdir.to_string_lossy().to_string(),
+        errors,
+    })
+}
+
+#[tauri::command]
+async fn video_process(
+    app: tauri::AppHandle,
+    input: String,
+    output: String,
+    mode: String,
+    start: Option<String>,
+    duration: Option<String>,
+) -> Result<String, String> {
+    if input.trim().is_empty() || output.trim().is_empty() {
+        return Err("请选择输入视频和输出文件".to_string());
+    }
+    let ff = find_ffmpeg(&app).ok_or_else(|| "找不到 ffmpeg 组件".to_string())?;
+    let mut args: Vec<String> = vec!["-y".into()];
+    if mode == "trim" {
+        if let Some(s) = start {
+            if !s.trim().is_empty() {
+                args.push("-ss".into());
+                args.push(s.trim().to_string());
+            }
+        }
+    }
+    args.push("-i".into());
+    args.push(input.clone());
+    match mode.as_str() {
+        "mp3" => args.extend(["-vn", "-c:a", "libmp3lame", "-b:a", "192k"].iter().map(|s| s.to_string())),
+        "mute" => args.extend(["-c:v", "copy", "-an"].iter().map(|s| s.to_string())),
+        "compress" => args.extend(["-c:v", "libx264", "-preset", "medium", "-crf", "27", "-c:a", "aac", "-b:a", "128k"].iter().map(|s| s.to_string())),
+        "trim" => {
+            if let Some(d) = duration {
+                if !d.trim().is_empty() {
+                    args.push("-t".into());
+                    args.push(d.trim().to_string());
+                }
+            }
+            args.extend(["-c:v", "libx264", "-preset", "veryfast", "-crf", "22", "-c:a", "aac", "-b:a", "160k"].iter().map(|s| s.to_string()));
+        }
+        _ => args.extend(["-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart"].iter().map(|s| s.to_string())),
+    }
+    args.push(output.clone());
+    let out_path = output.clone();
+    let res = tauri::async_runtime::spawn_blocking(move || {
+        let mut cmd = Command::new(&ff);
+        cmd.args(&args);
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            cmd.creation_flags(0x0800_0000);
+        }
+        let out = cmd.output().map_err(|e| format!("启动 ffmpeg 失败：{e}"))?;
+        if !out.status.success() {
+            let err = String::from_utf8_lossy(&out.stderr);
+            return Err(format!("ffmpeg 失败：{}", err.chars().rev().take(600).collect::<String>().chars().rev().collect::<String>()));
+        }
+        Ok(out_path)
+    })
+    .await
+    .map_err(|e| format!("任务失败：{e}"))?;
+    res
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -511,7 +771,11 @@ pub fn run() {
             unzip_to,
             chat_completion,
             parcel_query,
-            video_download
+            video_download,
+            system_info,
+            optimize_scan,
+            optimize_quarantine,
+            video_process
         ])
         .run(tauri::generate_context!())
         .expect("error while running Shoubian");
@@ -520,6 +784,13 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sysinfo_smoke() {
+        let info = system_info().unwrap();
+        assert!(info.cores > 0);
+        assert!(info.total_mem > 0);
+    }
 
     #[test]
     fn zip_roundtrip() {
