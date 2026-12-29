@@ -14,7 +14,7 @@ MSI：
 
 界面预览见 `docs/screenshots/`。
 
-## 下载（Android arm64，测试版）
+## 下载（Android arm64）
 
 - 镜像 1：https://gh-proxy.org/https://github.com/jonnyman12345/shoubian-win/releases/download/v0.6.0/Shoubian-0.6.0-android-arm64.apk
 - 镜像 2：https://ghproxy.net/https://github.com/jonnyman12345/shoubian-win/releases/download/v0.6.0/Shoubian-0.6.0-android-arm64.apk
