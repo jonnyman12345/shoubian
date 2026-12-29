@@ -1,11 +1,18 @@
 import { invoke } from "@tauri-apps/api/core";
 import { save } from "@tauri-apps/plugin-dialog";
+import { isAndroid } from "./platform";
 
 export async function saveBytes(
   bytes: Uint8Array,
   defaultName: string,
   filters?: { name: string; extensions: string[] }[]
 ): Promise<string | null> {
+  if (isAndroid) {
+    return await invoke<string>("save_to_downloads", {
+      filename: defaultName,
+      contents: Array.from(bytes),
+    });
+  }
   const path = await save({
     defaultPath: defaultName,
     filters: filters as any,

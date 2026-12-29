@@ -1298,6 +1298,25 @@ async fn video_review(app: tauri::AppHandle, input: String) -> Result<ReviewResu
     .map_err(|e| format!("任务失败：{e}"))?
 }
 
+#[tauri::command]
+fn save_to_downloads(app: tauri::AppHandle, filename: String, contents: Vec<u8>) -> Result<String, String> {
+    let safe: String = filename
+        .chars()
+        .map(|c| if "\\/:*?\"<>|".contains(c) { '_' } else { c })
+        .collect();
+    let safe = if safe.trim().is_empty() { "export.bin".to_string() } else { safe };
+    let dir = app
+        .path()
+        .download_dir()
+        .or_else(|_| app.path().app_data_dir())
+        .map_err(|e| format!("找不到保存目录：{e}"))?
+        .join("Shoubian");
+    std::fs::create_dir_all(&dir).map_err(|e| format!("创建目录失败：{e}"))?;
+    let path = dir.join(&safe);
+    std::fs::write(&path, &contents).map_err(|e| format!("写入失败：{e}"))?;
+    Ok(path.to_string_lossy().to_string())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -1323,7 +1342,8 @@ pub fn run() {
             video_cut_pauses,
             video_burn_subtitle,
             video_watermark,
-            video_review
+            video_review,
+            save_to_downloads
         ])
         .run(tauri::generate_context!())
         .expect("error while running Shoubian");

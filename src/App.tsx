@@ -22,6 +22,7 @@ import Ofd from "./tools/Ofd";
 import Meeting from "./tools/Meeting";
 import Ebook from "./tools/Ebook";
 import ScreenColor from "./tools/ScreenColor";
+import { isAndroid } from "./lib/platform";
 
 type ToolId =
   | "home"
@@ -49,7 +50,7 @@ type ToolId =
   | "ebook"
   | "screenColor";
 
-const TOOLS: { id: ToolId; name: string; desc: string; icon: string; color: string; group: string }[] = [
+const TOOLS_ALL: { id: ToolId; name: string; desc: string; icon: string; color: string; group: string }[] = [
   { id: "calculator", name: "计算器", desc: "四则运算 · 括号 · 百分比", icon: "＋", color: "#2563EB", group: "日常" },
   { id: "calendar", name: "日历", desc: "公历 · 农历 · 节气", icon: "日", color: "#DC2626", group: "日常" },
   { id: "currency", name: "货币换算", desc: "实时汇率 · 离线缓存", icon: "$", color: "#CA8A04", group: "日常" },
@@ -74,6 +75,13 @@ const TOOLS: { id: ToolId; name: string; desc: string; icon: string; color: stri
   { id: "meeting", name: "会议纪要", desc: "录音/音频转写 · Markdown", icon: "会", color: "#BE185D", group: "文档" },
   { id: "ebook", name: "电子书", desc: "Z-Library 搜索下载", icon: "书", color: "#4338CA", group: "网络" },
 ];
+
+const MOBILE_IDS = new Set<ToolId>([
+  "calculator", "calendar", "currency", "qr",
+  "mergePdf", "pdfTools", "imagesToPdf",
+  "markdown", "ocr", "health", "parcel", "meeting", "idPhoto",
+]);
+const TOOLS = isAndroid ? TOOLS_ALL.filter((t) => MOBILE_IDS.has(t.id)) : TOOLS_ALL;
 
 export default function App() {
   const [tool, setTool] = useState<ToolId>("home");
@@ -104,7 +112,7 @@ export default function App() {
           ))}
         </nav>
         <div className="side-footer">
-          <div>手边 Windows 版 0.6.0</div>
+          <div>{isAndroid ? "手边 Android 测试版 0.6.0" : "手边 Windows 版 0.6.0"}</div>
           <div className="side-muted">文件只在本机处理</div>
         </div>
       </aside>
@@ -147,8 +155,11 @@ function Home({ onOpen }: { onOpen: (id: ToolId) => void }) {
           <h1>全部工具</h1>
           <p>常用的小工具，打开即用，文件只在本机处理</p>
         </div>
-        <div className="platform-badge">Windows</div>
+        <div className="platform-badge">{isAndroid ? "Android" : "Windows"}</div>
       </div>
+      {isAndroid && (
+        <div className="mobile-note">Android 测试版：文件导出到应用下载目录（应用信息/文件管理里的 Shoubian 目录）；视频、OFD、系统等桌面专属工具暂未包含。</div>
+      )}
       {groups.map((g) => (
         <section key={g} className="home-group">
           <h2 className="group-title">{g}</h2>
