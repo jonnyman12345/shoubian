@@ -1,0 +1,61 @@
+name: Windows Build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "src-tauri -> target"
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Fetch yt-dlp & ffmpeg (Windows)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path src-tauri/resources/bin | Out-Null
+          Invoke-WebRequest -Uri "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe" -OutFile "src-tauri/resources/bin/yt-dlp.exe"
+          $zip = Join-Path $env:TEMP "ffmpeg-win.zip"
+          Invoke-WebRequest -Uri "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip" -OutFile $zip
+          Expand-Archive -Path $zip -DestinationPath (Join-Path $env:TEMP "ffmpeg-win") -Force
+          $ff = Get-ChildItem (Join-Path $env:TEMP "ffmpeg-win") -Recurse -Filter ffmpeg.exe | Select-Object -First 1
+          Copy-Item $ff.FullName "src-tauri/resources/bin/ffmpeg.exe"
+          $jreZip = Join-Path $env:TEMP "jre-win.zip"
+          Invoke-WebRequest -Uri "https://api.adoptium.net/v3/binary/latest/21/ga/windows/x64/jre/hotspot/normal/eclipse" -OutFile $jreZip
+          $jreDir = Join-Path $env:TEMP "jre-win"
+          if (Test-Path $jreDir) { Remove-Item $jreDir -Recurse -Force }
+          Expand-Archive -Path $jreZip -DestinationPath $jreDir -Force
+          $javaExe = Get-ChildItem $jreDir -Recurse -Filter java.exe | Select-Object -First 1
+          $jreHome = $javaExe.Directory.Parent.FullName
+          if (Test-Path "src-tauri/resources/ofd/jre") { Remove-Item "src-tauri/resources/ofd/jre" -Recurse -Force }
+          Copy-Item $jreHome "src-tauri/resources/ofd/jre" -Recurse -Force
+          Get-Item src-tauri/resources/bin/yt-dlp.exe, src-tauri/resources/bin/ffmpeg.exe, src-tauri/resources/bin/zlib.exe, $javaExe.FullName | Select-Object Name, Length
+
+      - name: Build Tauri app (Windows)
+        run: npm run tauri build
+
+      - name: Upload installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: shoubian-win-installers
+          path: |
+            src-tauri/target/release/bundle/nsis/*.exe
+            src-tauri/target/release/bundle/msi/*.msi
+          if-no-files-found: error
