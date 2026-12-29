@@ -338,3 +338,11 @@ h1, h2, h3 { margin: 0; }
 .attach-remove { position: absolute; right: -5px; top: -5px; width: 20px; height: 20px; border-radius: 50%; border: 1px solid #fff; background: #1f2937; color: #fff; font-size: 13px; line-height: 1; padding: 0; }
 .health-msg-images { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
 .health-msg-images img { max-width: 120px; max-height: 120px; border-radius: 8px; border: 1px solid rgba(255,255,255,.35); object-fit: cover; }
+
+/* update bar */
+.update-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-height: 24px; margin: -6px 0 14px; font-size: 12.5px; }
+.update-text { color: #1f2937; }
+.update-text b { color: #145dc9; }
+.update-ok { color: #157347; }
+.update-error { color: #b42318; }
+.link-btn { border: 0; background: transparent; color: #1463d9; cursor: pointer; padding: 0 2px; font-size: 12.5px; text-decoration: underline; }

@@ -1,6 +1,6 @@
 [package]
 name = "shoubian-win"
-version = "0.6.0"
+version = "0.6.1"
 description = "手边 Windows 版"
 authors = ["Shoubian"]
 edition = "2021"
@@ -24,3 +24,5 @@ serde_json = "1"
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "cookies", "multipart"] }
 zip = { version = "2", default-features = false, features = ["deflate"] }
 sysinfo = "0.40"
+ndk-context = "0.1"
+jni = "0.21"

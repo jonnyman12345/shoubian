@@ -1317,6 +1317,249 @@ fn save_to_downloads(app: tauri::AppHandle, filename: String, contents: Vec<u8>)
     Ok(path.to_string_lossy().to_string())
 }
 
+#[derive(Serialize)]
+struct AppUpdate {
+    version: String,
+    url: String,
+    filename: String,
+}
+
+fn parse_asset_version(name: &str) -> Option<String> {
+    for part in name.replace('_', "-").split('-') {
+        if part.chars().next().map(|c| c.is_ascii_digit()).unwrap_or(false)
+            && part.contains('.')
+            && part.chars().all(|c| c.is_ascii_digit() || c == '.')
+        {
+            return Some(part.to_string());
+        }
+    }
+    None
+}
+
+fn version_gt(a: &str, b: &str) -> bool {
+    let pa: Vec<u32> = a.split('.').filter_map(|x| x.parse().ok()).collect();
+    let pb: Vec<u32> = b.split('.').filter_map(|x| x.parse().ok()).collect();
+    for i in 0..pa.len().max(pb.len()) {
+        let x = *pa.get(i).unwrap_or(&0);
+        let y = *pb.get(i).unwrap_or(&0);
+        if x != y {
+            return x > y;
+        }
+    }
+    false
+}
+
+async fn fetch_text(url: &str) -> Result<String, String> {
+    let client = reqwest::Client::builder()
+        .user_agent("Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/124.0 Mobile Safari/537.36")
+        .timeout(Duration::from_secs(20))
+        .build()
+        .map_err(|e| e.to_string())?;
+    let resp = client.get(url).send().await.map_err(|e| e.to_string())?;
+    if !resp.status().is_success() {
+        return Err(format!("HTTP {}", resp.status()));
+    }
+    resp.text().await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn check_app_update() -> Result<Option<AppUpdate>, String> {
+    let current = env!("CARGO_PKG_VERSION").to_string();
+    let latest_url = "https://ghproxy.net/https://github.com/jonnyman12345/shoubian/releases/latest";
+    let client = reqwest::Client::builder()
+        .user_agent("Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/124.0 Mobile Safari/537.36")
+        .timeout(Duration::from_secs(20))
+        .build()
+        .map_err(|e| e.to_string())?;
+    let resp = client.get(latest_url).send().await.map_err(|e| format!("检查更新失败：{e}"))?;
+    let final_url = resp.url().to_string();
+    let tag = final_url
+        .split("/tag/")
+        .nth(1)
+        .unwrap_or("")
+        .split('?')
+        .next()
+        .unwrap_or("")
+        .trim_end_matches('/')
+        .to_string();
+    if tag.is_empty() {
+        return Err("检查更新失败：没有拿到版本号".to_string());
+    }
+    let exp_url = format!(
+        "https://ghproxy.net/https://github.com/jonnyman12345/shoubian/releases/expanded_assets/{}",
+        tag
+    );
+    let html = fetch_text(&exp_url).await.map_err(|e| format!("检查更新失败：{e}"))?;
+    let mut best: Option<(String, String)> = None;
+    let mut rest = html.as_str();
+    while let Some(i) = rest.find("href=\"") {
+        rest = &rest[i + 6..];
+        let Some(end) = rest.find('"') else { break };
+        let href = &rest[..end];
+        rest = &rest[end..];
+        let name = href.rsplit('/').next().unwrap_or("").trim();
+        let want = if cfg!(target_os = "android") {
+            name.ends_with(".apk") && name.contains("android")
+        } else if cfg!(target_os = "windows") {
+            name.ends_with(".exe") && name.contains("x64-setup")
+        } else {
+            false
+        };
+        if !want {
+            continue;
+        }
+        let Some(ver) = parse_asset_version(name) else { continue };
+        if !version_gt(&ver, &current) {
+            continue;
+        }
+        if best.as_ref().map(|(v, _)| version_gt(&ver, v)).unwrap_or(true) {
+            best = Some((ver, name.to_string()));
+        }
+    }
+    Ok(best.map(|(version, filename)| AppUpdate {
+        version,
+        url: format!(
+            "https://github.com/jonnyman12345/shoubian/releases/download/{}/{}",
+            tag, filename
+        ),
+        filename,
+    }))
+}
+
+#[tauri::command]
+async fn download_update(app: tauri::AppHandle, url: String, filename: String) -> Result<String, String> {
+    let dir = if cfg!(target_os = "android") {
+        app.path().app_cache_dir().map_err(|e| format!("找不到缓存目录：{e}"))?
+    } else {
+        std::env::temp_dir()
+    }
+    .join("shoubian-update");
+    std::fs::create_dir_all(&dir).map_err(|e| format!("创建更新目录失败：{e}"))?;
+    let safe: String = filename.chars().map(|c| if "\\/:*?\"<>|".contains(c) { '_' } else { c }).collect();
+    let path = dir.join(if safe.is_empty() { "update.apk".to_string() } else { safe });
+    let client = reqwest::Client::builder()
+        .user_agent("Shoubian-Update")
+        .timeout(Duration::from_secs(300))
+        .build()
+        .map_err(|e| e.to_string())?;
+    let candidates = [
+        format!("https://gh-proxy.org/{}", url),
+        format!("https://ghproxy.net/{}", url),
+        url.clone(),
+    ];
+    let mut last_err = String::new();
+    for u in candidates {
+        match client.get(&u).send().await {
+            Ok(resp) if resp.status().is_success() => match resp.bytes().await {
+                Ok(bytes) => {
+                    std::fs::write(&path, &bytes).map_err(|e| format!("写入安装包失败：{e}"))?;
+                    return Ok(path.to_string_lossy().to_string());
+                }
+                Err(e) => last_err = e.to_string(),
+            },
+            Ok(resp) => last_err = format!("HTTP {}", resp.status()),
+            Err(e) => last_err = e.to_string(),
+        }
+    }
+    Err(format!("下载更新失败：{last_err}"))
+}
+
+#[cfg(target_os = "android")]
+fn install_apk_android(path: &str) -> Result<(), String> {
+    use jni::objects::{JObject, JValue};
+    use jni::JavaVM;
+    let ctx = ndk_context::android_context();
+    let vm = unsafe { JavaVM::from_raw(ctx.vm().cast()) }.map_err(|e| format!("JNI VM: {e}"))?;
+    let mut env = vm.attach_current_thread().map_err(|e| format!("JNI attach: {e}"))?;
+    let activity = unsafe { JObject::from_raw(ctx.context().cast()) };
+    let path_obj: JObject = env.new_string(path).map_err(|e| e.to_string())?.into();
+    let file = env
+        .new_object("java/io/File", "(Ljava/lang/String;)V", &[JValue::Object(&path_obj)])
+        .map_err(|e| format!("File: {e}"))?;
+    let pkg_obj: JObject = env
+        .call_method(&activity, "getPackageName", "()Ljava/lang/String;", &[])
+        .map_err(|e| e.to_string())?
+        .l()
+        .map_err(|e| e.to_string())?;
+    let pkg_js = jni::objects::JString::from(pkg_obj);
+    let pkg: String = env.get_string(&pkg_js).map_err(|e| e.to_string())?.into();
+    let authority_obj: JObject = env
+        .new_string(format!("{}.fileprovider", pkg))
+        .map_err(|e| e.to_string())?
+        .into();
+    let provider = env
+        .find_class("androidx/core/content/FileProvider")
+        .map_err(|e| format!("FileProvider: {e}"))?;
+    let uri = env
+        .call_static_method(
+            provider,
+            "getUriForFile",
+            "(Landroid/content/Context;Ljava/lang/String;Ljava/io/File;)Landroid/net/Uri;",
+            &[
+                JValue::Object(&activity),
+                JValue::Object(&authority_obj),
+                JValue::Object(&file),
+            ],
+        )
+        .map_err(|e| format!("getUriForFile: {e}"))?
+        .l()
+        .map_err(|e| e.to_string())?;
+    let action_obj: JObject = env.new_string("android.intent.action.VIEW").map_err(|e| e.to_string())?.into();
+    let intent = env
+        .new_object(
+            "android/content/Intent",
+            "(Ljava/lang/String;Landroid/net/Uri;)V",
+            &[JValue::Object(&action_obj), JValue::Object(&uri)],
+        )
+        .map_err(|e| format!("Intent: {e}"))?;
+    let mime_obj: JObject = env
+        .new_string("application/vnd.android.package-archive")
+        .map_err(|e| e.to_string())?
+        .into();
+    env.call_method(
+        &intent,
+        "setDataAndType",
+        "(Landroid/net/Uri;Ljava/lang/String;)Landroid/content/Intent;",
+        &[JValue::Object(&uri), JValue::Object(&mime_obj)],
+    )
+    .map_err(|e| format!("setDataAndType: {e}"))?;
+    env.call_method(
+        &intent,
+        "addFlags",
+        "(I)Landroid/content/Intent;",
+        &[JValue::Int(1 | 0x1000_0000)],
+    )
+    .map_err(|e| format!("addFlags: {e}"))?;
+    env.call_method(&activity, "startActivity", "(Landroid/content/Intent;)V", &[JValue::Object(&intent)])
+        .map_err(|e| format!("startActivity: {e}"))?;
+    Ok(())
+}
+
+#[tauri::command]
+fn install_update(app: tauri::AppHandle, path: String) -> Result<String, String> {
+    let _ = &app;
+    #[cfg(target_os = "android")]
+    {
+        install_apk_android(&path)?;
+        return Ok("已打开系统安装界面".to_string());
+    }
+    #[cfg(target_os = "windows")]
+    {
+        Command::new(&path)
+            .arg("/S")
+            .spawn()
+            .map_err(|e| format!("启动安装程序失败：{e}"))?;
+        let app2 = app.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(1200));
+            app2.exit(0);
+        });
+        return Ok("安装程序已启动，手边会自动退出".to_string());
+    }
+    #[allow(unreachable_code)]
+    Err("当前平台不支持应用内更新".to_string())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -1343,7 +1586,10 @@ pub fn run() {
             video_burn_subtitle,
             video_watermark,
             video_review,
-            save_to_downloads
+            save_to_downloads,
+            check_app_update,
+            download_update,
+            install_update
         ])
         .run(tauri::generate_context!())
         .expect("error while running Shoubian");
