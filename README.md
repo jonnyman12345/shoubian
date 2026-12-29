@@ -14,6 +14,13 @@ MSI：
 
 界面预览见 `docs/screenshots/`。
 
+## 下载（Android arm64，测试版）
+
+- 镜像 1：https://gh-proxy.org/https://github.com/jonnyman12345/shoubian-win/releases/download/v0.6.0/Shoubian-0.6.0-android-arm64.apk
+- 镜像 2：https://ghproxy.net/https://github.com/jonnyman12345/shoubian-win/releases/download/v0.6.0/Shoubian-0.6.0-android-arm64.apk
+
+Android 版包含 13 个移动端工具（不含视频、OFD、系统、电子书）；文件导出到应用下载目录的 `Shoubian` 文件夹。release 签名，自用测试；首次安装需允许未知来源。
+
 当前为 0.6.0 完整快剪工具：
 
 - 计算器（四则运算、括号、百分比、键盘输入）

@@ -16,6 +16,19 @@ val tauriProperties = Properties().apply {
 
 android {
     compileSdk = 37
+    signingConfigs {
+        create("release") {
+            val ksFile = rootProject.file("keystore.properties")
+            if (ksFile.exists()) {
+                val ks = Properties()
+                ksFile.inputStream().use { ks.load(it) }
+                storeFile = file(ks.getProperty("storeFile"))
+                storePassword = ks.getProperty("storePassword")
+                keyAlias = ks.getProperty("keyAlias")
+                keyPassword = ks.getProperty("keyPassword")
+            }
+        }
+    }
     namespace = "com.shoubian.win"
     defaultConfig {
         manifestPlaceholders["usesCleartextTraffic"] = "false"
@@ -39,6 +52,7 @@ android {
             }
         }
         getByName("release") {
+            signingConfig = signingConfigs.getByName("release")
             optimization {
                enable = true
             }
