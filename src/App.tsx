@@ -104,7 +104,7 @@ export default function App() {
           ))}
         </nav>
         <div className="side-footer">
-          <div>手边 Windows 版 0.5.0</div>
+          <div>手边 Windows 版 0.6.0</div>
           <div className="side-muted">文件只在本机处理</div>
         </div>
       </aside>
@@ -167,7 +167,7 @@ function Home({ onOpen }: { onOpen: (id: ToolId) => void }) {
         </section>
       ))}
       <div className="home-note">
-        这是 Windows 版的第五批工具：新增证件照、屏幕取色、OFD 转换、会议纪要、电子书。至此 macOS 版的主要工具都已移植到 Windows。
+        Windows 版 23 个工具已全部就位：视频快剪也补齐了去停顿、字幕烧录、文字水印和审片。
       </div>
     </div>
   );

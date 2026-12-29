@@ -2,19 +2,19 @@
 
 手边（macOS 工具集）的 Windows 重写版。架构：**Tauri 2 + Rust 核心 + React/TypeScript 前端**。
 
-## 下载（Windows 10/11 x64，v0.5.0）
+## 下载（Windows 10/11 x64，v0.6.0）
 
 安装版（推荐，NSIS）：
-- 镜像 1：https://gh-proxy.org/https://github.com/jonnyman12345/shoubian-win/releases/download/v0.5.0/Shoubian_0.5.0_x64-setup.exe
-- 镜像 2：https://ghproxy.net/https://github.com/jonnyman12345/shoubian-win/releases/download/v0.5.0/Shoubian_0.5.0_x64-setup.exe
+- 镜像 1：https://gh-proxy.org/https://github.com/jonnyman12345/shoubian-win/releases/download/v0.6.0/Shoubian_0.6.0_x64-setup.exe
+- 镜像 2：https://ghproxy.net/https://github.com/jonnyman12345/shoubian-win/releases/download/v0.6.0/Shoubian_0.6.0_x64-setup.exe
 
 MSI：
-- 镜像 1：https://gh-proxy.org/https://github.com/jonnyman12345/shoubian-win/releases/download/v0.5.0/Shoubian_0.5.0_x64_en-US.msi
-- 镜像 2：https://ghproxy.net/https://github.com/jonnyman12345/shoubian-win/releases/download/v0.5.0/Shoubian_0.5.0_x64_en-US.msi
+- 镜像 1：https://gh-proxy.org/https://github.com/jonnyman12345/shoubian-win/releases/download/v0.6.0/Shoubian_0.6.0_x64_en-US.msi
+- 镜像 2：https://ghproxy.net/https://github.com/jonnyman12345/shoubian-win/releases/download/v0.6.0/Shoubian_0.6.0_x64_en-US.msi
 
 界面预览见 `docs/screenshots/`。
 
-当前为 0.5.0 第五批工具：
+当前为 0.6.0 完整快剪工具：
 
 - 计算器（四则运算、括号、百分比、键盘输入）
 - 日历（公历、农历、节气、ISO 周）
@@ -30,7 +30,7 @@ MSI：
 - 健康小助手（医学大模型接口，可配置地址/模型/Key）
 - 快递查询（单号识别 + 物流轨迹）
 - 视频下载（内置 yt-dlp + ffmpeg，支持合并音视频）
-- 视频快剪（转 MP4、压缩、截取片段、提取 MP3、去声音）
+- 视频快剪（去停顿、字幕烧录、文字水印、审片、转 MP4、压缩、截取片段、提取 MP3、去声音）
 - OCR 识字（中文/英文图片，tesseract.js，首次需联网下载语言数据）
 - 系统信息（CPU、内存、磁盘、系统概况）
 - 系统优化（扫描 npm/pip/Gradle/HF/浏览器缓存，移入隔离区）
@@ -67,4 +67,4 @@ src-tauri/            Tauri 2 Rust 壳与命令
 
 ## 后续
 
-完整版视频快剪（去停顿/字幕/水印/审片）待补；其余工具已移植。sidecar 规划见 `NOTES.md`。
+macOS 版主要工具已全部移植。sidecar 规划见 `NOTES.md`。

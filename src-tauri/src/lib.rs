@@ -946,6 +946,358 @@ async fn transcribe_audio(
     Ok(text)
 }
 
+fn parse_duration(stderr: &str) -> Option<f64> {
+    let idx = stderr.find("Duration: ")?;
+    let rest = &stderr[idx + 10..];
+    let token = rest.split(',').next()?.trim();
+    let parts: Vec<&str> = token.split(':').collect();
+    if parts.len() != 3 {
+        return None;
+    }
+    let h: f64 = parts[0].parse().ok()?;
+    let m: f64 = parts[1].parse().ok()?;
+    let s: f64 = parts[2].parse().ok()?;
+    Some(h * 3600.0 + m * 60.0 + s)
+}
+
+fn parse_silences(stderr: &str, duration: f64, min_silence: f64) -> Vec<(f64, f64)> {
+    let mut out = Vec::new();
+    let mut start: Option<f64> = None;
+    for line in stderr.lines() {
+        if let Some(i) = line.find("silence_start: ") {
+            if let Ok(v) = line[i + 15..].trim().parse::<f64>() {
+                start = Some(v.max(0.0));
+            }
+        } else if let Some(i) = line.find("silence_end: ") {
+            if let Some(s) = start.take() {
+                let tail = &line[i + 14..];
+                if let Some(v) = tail.split_whitespace().next().and_then(|x| x.parse::<f64>().ok()) {
+                    if v - s >= min_silence * 0.8 {
+                        out.push((s, v.min(duration)));
+                    }
+                }
+            }
+        }
+    }
+    if let Some(s) = start {
+        if duration - s >= min_silence * 0.8 {
+            out.push((s, duration));
+        }
+    }
+    out
+}
+
+#[derive(Serialize)]
+struct PauseCutResult {
+    output: String,
+    segments: usize,
+    kept_seconds: f64,
+    removed_seconds: f64,
+}
+
+#[tauri::command]
+async fn video_cut_pauses(
+    app: tauri::AppHandle,
+    input: String,
+    output: String,
+    threshold_db: Option<f32>,
+    min_silence: Option<f32>,
+    padding: Option<f32>,
+) -> Result<PauseCutResult, String> {
+    let ff = find_ffmpeg(&app).ok_or_else(|| "找不到 ffmpeg 组件".to_string())?;
+    let threshold = threshold_db.unwrap_or(-35.0) as f64;
+    let min_sil = min_silence.unwrap_or(0.6).max(0.1) as f64;
+    let pad = padding.unwrap_or(0.08).max(0.0) as f64;
+    let input2 = input.clone();
+    let output2 = output.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut cmd = Command::new(&ff);
+        cmd.args(["-hide_banner", "-i", &input2, "-af", &format!("silencedetect=noise={}dB:d={}", threshold, min_sil), "-f", "null", "-"]);
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            cmd.creation_flags(0x0800_0000);
+        }
+        let probe = cmd.output().map_err(|e| format!("启动 ffmpeg 失败：{e}"))?;
+        let log = String::from_utf8_lossy(&probe.stderr).to_string();
+        let duration = parse_duration(&log).ok_or_else(|| "读取视频时长失败".to_string())?;
+        let silences = parse_silences(&log, duration, min_sil);
+        if silences.is_empty() {
+            return Err("没有检测到可去除的停顿（可以调低阈值或缩短最短停顿）".to_string());
+        }
+        let mut segments: Vec<(f64, f64)> = Vec::new();
+        let mut cur = 0.0f64;
+        for (s, e) in &silences {
+            let end = (s - pad).max(cur);
+            if end - cur > 0.05 {
+                segments.push((cur, end));
+            }
+            cur = (e + pad).min(duration);
+        }
+        if duration - cur > 0.05 {
+            segments.push((cur, duration));
+        }
+        if segments.len() < 2 {
+            return Err("去除停顿后内容过短".to_string());
+        }
+        let mut filter = String::new();
+        for (i, (a, b)) in segments.iter().enumerate() {
+            filter.push_str(&format!(
+                "[0:v]trim=start={a:.3}:end={b:.3},setpts=PTS-STARTPTS[v{i}];[0:a]atrim=start={a:.3}:end={b:.3},asetpts=PTS-STARTPTS[a{i}];"
+            ));
+        }
+        for (i, _) in segments.iter().enumerate() {
+            filter.push_str(&format!("[v{i}][a{i}]"));
+        }
+        filter.push_str(&format!("concat=n={}:v=1:a=1[vout][aout]", segments.len()));
+        let mut cut = Command::new(&ff);
+        cut.arg("-y")
+            .arg("-i")
+            .arg(&input2)
+            .arg("-filter_complex")
+            .arg(&filter)
+            .arg("-map")
+            .arg("[vout]")
+            .arg("-map")
+            .arg("[aout]")
+            .args(["-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-c:a", "aac", "-b:a", "128k"])
+            .arg(&output2);
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            cut.creation_flags(0x0800_0000);
+        }
+        let out = cut.output().map_err(|e| format!("启动 ffmpeg 失败：{e}"))?;
+        if !out.status.success() {
+            let err = String::from_utf8_lossy(&out.stderr);
+            return Err(format!("去停顿失败：{}", err.chars().rev().take(500).collect::<String>().chars().rev().collect::<String>()));
+        }
+        let kept: f64 = segments.iter().map(|(a, b)| b - a).sum();
+        Ok(PauseCutResult {
+            output: output2,
+            segments: segments.len(),
+            kept_seconds: kept,
+            removed_seconds: (duration - kept).max(0.0),
+        })
+    })
+    .await
+    .map_err(|e| format!("任务失败：{e}"))?
+}
+
+fn make_temp_dir(prefix: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("{prefix}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::create_dir_all(&dir);
+    dir
+}
+
+#[tauri::command]
+async fn video_burn_subtitle(
+    app: tauri::AppHandle,
+    input: String,
+    output: String,
+    srt: String,
+) -> Result<String, String> {
+    let ff = find_ffmpeg(&app).ok_or_else(|| "找不到 ffmpeg 组件".to_string())?;
+    let tmp = make_temp_dir("shoubian-sub");
+    std::fs::copy(&srt, tmp.join("sub.srt")).map_err(|e| format!("读取字幕文件失败：{e}"))?;
+    let output2 = output.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut cmd = Command::new(&ff);
+        cmd.current_dir(&tmp)
+            .arg("-y")
+            .arg("-i")
+            .arg(&input)
+            .arg("-vf")
+            .arg("subtitles=sub.srt:force_style='FontName=Microsoft YaHei,FontSize=18,Outline=1,Shadow=0.5'")
+            .args(["-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-c:a", "copy"])
+            .arg(&output2);
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            cmd.creation_flags(0x0800_0000);
+        }
+        let out = cmd.output().map_err(|e| format!("启动 ffmpeg 失败：{e}"))?;
+        if !out.status.success() {
+            let err = String::from_utf8_lossy(&out.stderr);
+            return Err(format!("字幕烧录失败：{}", err.chars().rev().take(600).collect::<String>().chars().rev().collect::<String>()));
+        }
+        let _ = std::fs::remove_dir_all(&tmp);
+        Ok(output2)
+    })
+    .await
+    .map_err(|e| format!("任务失败：{e}"))?
+}
+
+#[tauri::command]
+async fn video_watermark(
+    app: tauri::AppHandle,
+    input: String,
+    output: String,
+    text: String,
+    font_size: Option<u32>,
+    position: Option<String>,
+) -> Result<String, String> {
+    if text.trim().is_empty() {
+        return Err("请输入水印文字".to_string());
+    }
+    let ff = find_ffmpeg(&app).ok_or_else(|| "找不到 ffmpeg 组件".to_string())?;
+    let tmp = make_temp_dir("shoubian-wm");
+    std::fs::write(tmp.join("wm.txt"), text.trim()).map_err(|e| format!("写入水印文字失败：{e}"))?;
+    let font_candidates = [
+        "C:/Windows/Fonts/msyh.ttc",
+        "C:/Windows/Fonts/msyhbd.ttc",
+        "C:/Windows/Fonts/simhei.ttf",
+        "C:/Windows/Fonts/arial.ttf",
+        "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
+        "/Library/Fonts/Arial Unicode.ttf",
+    ];
+    let mut font_name = "font.ttf".to_string();
+    for f in font_candidates {
+        if Path::new(f).is_file() {
+            let ext = Path::new(f).extension().map(|x| x.to_string_lossy().to_string()).unwrap_or_else(|| "ttf".to_string());
+            font_name = format!("font.{ext}");
+            std::fs::copy(f, tmp.join(&font_name)).map_err(|e| format!("复制字体失败：{e}"))?;
+            break;
+        }
+    }
+    let size = font_size.unwrap_or(36).clamp(12, 200);
+    let pos = position.unwrap_or_else(|| "右下".to_string());
+    let xy = match pos.as_str() {
+        "左上" => "x=30:y=30",
+        "右上" => "x=w-tw-30:y=30",
+        "左下" => "x=30:y=h-th-30",
+        "居中" => "x=(w-tw)/2:y=(h-th)/2",
+        _ => "x=w-tw-30:y=h-th-30",
+    };
+    let filter = format!(
+        "drawtext=textfile=wm.txt:fontfile={font_name}:fontsize={size}:fontcolor=white@0.85:borderw=2:bordercolor=black@0.5:{xy}"
+    );
+    let output2 = output.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut cmd = Command::new(&ff);
+        cmd.current_dir(&tmp)
+            .arg("-y")
+            .arg("-i")
+            .arg(&input)
+            .arg("-vf")
+            .arg(&filter)
+            .args(["-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-c:a", "copy"])
+            .arg(&output2);
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            cmd.creation_flags(0x0800_0000);
+        }
+        let out = cmd.output().map_err(|e| format!("启动 ffmpeg 失败：{e}"))?;
+        if !out.status.success() {
+            let err = String::from_utf8_lossy(&out.stderr);
+            return Err(format!("水印失败：{}", err.chars().rev().take(600).collect::<String>().chars().rev().collect::<String>()));
+        }
+        let _ = std::fs::remove_dir_all(&tmp);
+        Ok(output2)
+    })
+    .await
+    .map_err(|e| format!("任务失败：{e}"))?
+}
+
+#[derive(Serialize)]
+struct ReviewResult {
+    duration: f64,
+    lufs: Option<f64>,
+    black_seconds: f64,
+    black_count: usize,
+    freeze_seconds: f64,
+    freeze_count: usize,
+    silence_seconds: f64,
+}
+
+#[tauri::command]
+async fn video_review(app: tauri::AppHandle, input: String) -> Result<ReviewResult, String> {
+    let ff = find_ffmpeg(&app).ok_or_else(|| "找不到 ffmpeg 组件".to_string())?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut cmd = Command::new(&ff);
+        cmd.args([
+            "-hide_banner",
+            "-i",
+            &input,
+            "-vf",
+            "blackdetect=d=0.3:pix_th=0.10,freezedetect=n=-50dB:d=1",
+            "-af",
+            "silencedetect=noise=-40dB:d=2.5,ebur128=peak=true",
+            "-f",
+            "null",
+            "-",
+        ]);
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            cmd.creation_flags(0x0800_0000);
+        }
+        let out = cmd.output().map_err(|e| format!("启动 ffmpeg 失败：{e}"))?;
+        let log = String::from_utf8_lossy(&out.stderr).to_string();
+        let duration = parse_duration(&log).unwrap_or(0.0);
+        let mut lufs: Option<f64> = None;
+        for line in log.lines() {
+            if let Some(i) = line.find("I: ") {
+                if let Some(j) = line[i..].find(" LUFS") {
+                    if let Ok(v) = line[i + 3..i + j].trim().parse::<f64>() {
+                        lufs = Some(v);
+                    }
+                }
+            }
+        }
+        let mut black_seconds = 0.0;
+        let mut black_count = 0;
+        let mut freeze_seconds = 0.0;
+        let mut freeze_count = 0;
+        let mut silence_seconds = 0.0;
+        let mut sil_start: Option<f64> = None;
+        for line in log.lines() {
+            if line.contains("black_start:") {
+                black_count += 1;
+                if let Some(i) = line.find("black_duration:") {
+                    if let Ok(v) = line[i + 15..].split_whitespace().next().unwrap_or("").parse::<f64>() {
+                        black_seconds += v;
+                    }
+                }
+            } else if line.contains("freeze_start:") {
+                freeze_count += 1;
+            } else if line.contains("freeze_duration:") {
+                if let Some(i) = line.find("freeze_duration:") {
+                    if let Ok(v) = line[i + 16..].split_whitespace().next().unwrap_or("").parse::<f64>() {
+                        freeze_seconds += v;
+                    }
+                }
+            } else if let Some(i) = line.find("silence_start: ") {
+                if let Ok(v) = line[i + 15..].trim().parse::<f64>() {
+                    sil_start = Some(v);
+                }
+            } else if let Some(i) = line.find("silence_end: ") {
+                if let Some(s) = sil_start.take() {
+                    if let Ok(v) = line[i + 14..].split_whitespace().next().unwrap_or("").parse::<f64>() {
+                        silence_seconds += (v - s).max(0.0);
+                    }
+                }
+            }
+        }
+        if let Some(s) = sil_start {
+            silence_seconds += (duration - s).max(0.0);
+        }
+        Ok(ReviewResult {
+            duration,
+            lufs,
+            black_seconds,
+            black_count,
+            freeze_seconds,
+            freeze_count,
+            silence_seconds,
+        })
+    })
+    .await
+    .map_err(|e| format!("任务失败：{e}"))?
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -967,7 +1319,11 @@ pub fn run() {
             video_process,
             zlib_cmd,
             ofd_to_pdf,
-            transcribe_audio
+            transcribe_audio,
+            video_cut_pauses,
+            video_burn_subtitle,
+            video_watermark,
+            video_review
         ])
         .run(tauri::generate_context!())
         .expect("error while running Shoubian");

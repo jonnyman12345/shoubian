@@ -286,3 +286,10 @@ h1, h2, h3 { margin: 0; }
 .ebook-list li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid #f0f2f6; }
 .ebook-info { flex: 1; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .ebook-info b { font-size: 13.5px; }
+
+/* video review */
+.review-box { margin-top: 14px; border: 1px solid #dbe6f7; background: #f7faff; border-radius: 11px; padding: 14px; }
+.review-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px 16px; }
+.review-grid div { display: flex; flex-direction: column; gap: 2px; }
+.review-grid span { font-size: 11.5px; color: #7e8696; }
+.review-grid b { font-size: 13.5px; }
