@@ -2,19 +2,19 @@
 
 手边（macOS 工具集）的 Windows 重写版。架构：**Tauri 2 + Rust 核心 + React/TypeScript 前端**。
 
-## 下载（Windows 10/11 x64，v0.2.0）
+## 下载（Windows 10/11 x64，v0.3.0）
 
 安装版（推荐，NSIS）：
-- 镜像 1：https://gh-proxy.org/https://github.com/jonnyman12345/shoubian-win/releases/download/v0.2.0/Shoubian_0.2.0_x64-setup.exe
-- 镜像 2：https://ghproxy.net/https://github.com/jonnyman12345/shoubian-win/releases/download/v0.2.0/Shoubian_0.2.0_x64-setup.exe
+- 镜像 1：https://gh-proxy.org/https://github.com/jonnyman12345/shoubian-win/releases/download/v0.3.0/Shoubian_0.3.0_x64-setup.exe
+- 镜像 2：https://ghproxy.net/https://github.com/jonnyman12345/shoubian-win/releases/download/v0.3.0/Shoubian_0.3.0_x64-setup.exe
 
 MSI：
-- 镜像 1：https://gh-proxy.org/https://github.com/jonnyman12345/shoubian-win/releases/download/v0.2.0/Shoubian_0.2.0_x64_en-US.msi
-- 镜像 2：https://ghproxy.net/https://github.com/jonnyman12345/shoubian-win/releases/download/v0.2.0/Shoubian_0.2.0_x64_en-US.msi
+- 镜像 1：https://gh-proxy.org/https://github.com/jonnyman12345/shoubian-win/releases/download/v0.3.0/Shoubian_0.3.0_x64_en-US.msi
+- 镜像 2：https://ghproxy.net/https://github.com/jonnyman12345/shoubian-win/releases/download/v0.3.0/Shoubian_0.3.0_x64_en-US.msi
 
 界面预览见 `docs/screenshots/`。
 
-当前为 0.2.0 第二批工具：
+当前为 0.3.0 第三批工具：
 
 - 计算器（四则运算、括号、百分比、键盘输入）
 - 日历（公历、农历、节气、ISO 周）
@@ -27,6 +27,9 @@ MSI：
 - 图片压缩转换（缩放 + JPG/PNG/WebP）
 - 压缩解压（ZIP）
 - MD 文档编辑器（实时预览 + 保存 .md + 导出 HTML）
+- 健康小助手（医学大模型接口，可配置地址/模型/Key）
+- 快递查询（单号识别 + 物流轨迹）
+- 视频下载（内置 yt-dlp + ffmpeg，支持合并音视频）
 
 ## 开发
 
@@ -46,11 +49,12 @@ Windows 安装包由 GitHub Actions 的 `windows-latest` 构建（`.github/workf
 ```
 src/                  React 前端（tools/ 每个工具一个组件）
 src-tauri/            Tauri 2 Rust 壳与命令
-  src/lib.rs          fetch_rates / write_file / list_dir / rename_batch / read_text_file / zip_create / unzip_to
+  src/lib.rs          fetch_rates / write_file / list_dir / rename_batch / read_text_file / zip_create / unzip_to / chat_completion / parcel_query / video_download
+  resources/bin/       CI 下载的 yt-dlp.exe 与 ffmpeg.exe（不进 git）
   capabilities/       权限（core + dialog）
 .github/workflows/    Windows 构建
 ```
 
 ## 后续
 
-视频下载/快剪、OCR、OFD、证件照、会议纪要、电子书、健康小助手、系统信息等，按 macOS 版功能逐步移植；sidecar 规划见 `NOTES.md`。
+视频快剪、OCR、OFD、证件照、会议纪要、电子书、系统信息、系统优化等，按 macOS 版功能逐步移植；sidecar 规划见 `NOTES.md`。

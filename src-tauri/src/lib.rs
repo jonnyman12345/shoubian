@@ -1,8 +1,11 @@
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+use tauri::Manager;
 use std::collections::{HashMap, HashSet};
 use std::fs::File;
 use std::io;
 use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::time::Duration;
 
 #[derive(Serialize)]
 struct RatesResponse {
@@ -216,6 +219,284 @@ fn unzip_to(archive: String, dest: String) -> Result<usize, String> {
     Ok(count)
 }
 
+#[derive(Deserialize, Serialize, Clone)]
+struct ChatMessage {
+    role: String,
+    content: String,
+}
+
+#[tauri::command]
+async fn chat_completion(
+    base_url: String,
+    model: String,
+    api_key: String,
+    messages: Vec<ChatMessage>,
+) -> Result<String, String> {
+    let base = base_url.trim().trim_end_matches('/');
+    if base.is_empty() {
+        return Err("请先填写接口地址".to_string());
+    }
+    let model = if model.trim().is_empty() { "Yixue01".to_string() } else { model.trim().to_string() };
+    let url = format!("{base}/chat/completions");
+    let client = reqwest::Client::builder()
+        .timeout(Duration::from_secs(200))
+        .build()
+        .map_err(|e| format!("初始化请求失败：{e}"))?;
+    let mut req = client.post(&url).json(&serde_json::json!({
+        "model": model,
+        "messages": messages,
+        "stream": false,
+        "max_tokens": 2200,
+        "temperature": 0.25,
+    }));
+    if !api_key.trim().is_empty() {
+        req = req.bearer_auth(api_key.trim());
+    }
+    let resp = req.send().await.map_err(|e| format!("请求失败：{e}"))?;
+    let status = resp.status();
+    let text = resp.text().await.map_err(|e| format!("读取响应失败：{e}"))?;
+    if !status.is_success() {
+        return Err(format!("接口返回 HTTP {}：{}", status.as_u16(), text.chars().take(300).collect::<String>()));
+    }
+    let v: serde_json::Value = serde_json::from_str(&text).map_err(|e| format!("解析响应失败：{e}"))?;
+    let content = v["choices"][0]["message"]["content"]
+        .as_str()
+        .ok_or_else(|| "响应里没有 choices[0].message.content".to_string())?;
+    Ok(content.to_string())
+}
+
+#[derive(Serialize)]
+struct ParcelEvent {
+    time: String,
+    context: String,
+    location: String,
+}
+
+#[derive(Serialize)]
+struct ParcelResult {
+    carrier: String,
+    carrier_name: String,
+    number: String,
+    state: String,
+    status: String,
+    events: Vec<ParcelEvent>,
+}
+
+fn parcel_state(code: &str) -> String {
+    match code {
+        "0" => "运输中",
+        "1" => "已揽收",
+        "2" => "疑难件",
+        "3" => "已签收",
+        "4" => "退签",
+        "5" => "派件中",
+        "6" => "退回",
+        "7" => "转投",
+        "14" => "拒签",
+        _ => "未知",
+    }
+    .to_string()
+}
+
+#[tauri::command]
+async fn parcel_query(number: String) -> Result<ParcelResult, String> {
+    let number = number.trim().to_string();
+    if number.is_empty() {
+        return Err("请输入快递单号".to_string());
+    }
+    let client = reqwest::Client::builder()
+        .user_agent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36")
+        .cookie_store(true)
+        .timeout(Duration::from_secs(15))
+        .build()
+        .map_err(|e| format!("初始化请求失败：{e}"))?;
+    let _ = client.get("https://www.kuaidi100.com/").send().await;
+    let auto_url = format!(
+        "https://www.kuaidi100.com/autonumber/autoComNum?resultv2=1&text={}",
+        number
+    );
+    let auto: serde_json::Value = client
+        .get(&auto_url)
+        .header("Referer", "https://www.kuaidi100.com/")
+        .send()
+        .await
+        .map_err(|e| format!("查询承运商失败：{e}"))?
+        .json()
+        .await
+        .map_err(|e| format!("解析承运商失败：{e}"))?;
+    let first = auto["auto"][0].clone();
+    let carrier = first["comCode"].as_str().unwrap_or("").to_string();
+    let carrier_name = first["name"].as_str().unwrap_or("").to_string();
+    if carrier.is_empty() {
+        return Err("识别不出快递公司，请检查单号".to_string());
+    }
+    let temp = format!("{}.{}", std::process::id(), number.len());
+    let q: serde_json::Value = client
+        .get("https://www.kuaidi100.com/query")
+        .query(&[("type", carrier.as_str()), ("postid", number.as_str()), ("temp", temp.as_str())])
+        .header("Referer", "https://www.kuaidi100.com/")
+        .send()
+        .await
+        .map_err(|e| format!("查询物流失败：{e}"))?
+        .json()
+        .await
+        .map_err(|e| format!("解析物流失败：{e}"))?;
+    let msg = q["message"].as_str().unwrap_or("");
+    if msg != "ok" {
+        let detail = q["returnCode"]
+            .as_str()
+            .map(|s| s.to_string())
+            .unwrap_or_else(|| q["returnCode"].as_i64().map(|n| n.to_string()).unwrap_or_default());
+        return Err(format!("物流接口返回：{} {}", msg, detail).trim().to_string());
+    }
+    let data = q["data"].as_array().cloned().unwrap_or_default();
+    if data.is_empty() || data.iter().any(|x| x["context"].as_str().unwrap_or("").contains("查无结果")) {
+        return Err("没有查到物流信息（可能单号有误，或还没揽收）".to_string());
+    }
+    let events: Vec<ParcelEvent> = data
+        .iter()
+        .map(|x| ParcelEvent {
+            time: x["ftime"].as_str().or(x["time"].as_str()).unwrap_or("").to_string(),
+            context: x["context"].as_str().unwrap_or("").to_string(),
+            location: x["location"].as_str().unwrap_or("").to_string(),
+        })
+        .collect();
+    let state_code = q["state"].as_str().unwrap_or("");
+    Ok(ParcelResult {
+        carrier,
+        carrier_name,
+        number,
+        state: parcel_state(state_code),
+        status: q["status"].as_str().unwrap_or("").to_string(),
+        events,
+    })
+}
+
+fn find_ytdlp(app: &tauri::AppHandle) -> Option<PathBuf> {
+    if let Ok(p) = std::env::var("SHOUBIAN_YTDLP") {
+        let pb = PathBuf::from(p);
+        if pb.is_file() {
+            return Some(pb);
+        }
+    }
+    if let Ok(res) = app.path().resource_dir() {
+        let candidates = [
+            res.join("bin").join("yt-dlp.exe"),
+            res.join("resources").join("bin").join("yt-dlp.exe"),
+            res.join("yt-dlp.exe"),
+            res.join("bin").join("yt-dlp"),
+            res.join("resources").join("bin").join("yt-dlp"),
+        ];
+        for c in candidates {
+            if c.is_file() {
+                return Some(c);
+            }
+        }
+    }
+    let name = if cfg!(windows) { "yt-dlp.exe" } else { "yt-dlp" };
+    for dir in std::env::var("PATH").unwrap_or_default().split(if cfg!(windows) { ';' } else { ':' }) {
+        let p = Path::new(dir).join(name);
+        if p.is_file() {
+            return Some(p);
+        }
+    }
+    None
+}
+
+fn find_ffmpeg(app: &tauri::AppHandle) -> Option<PathBuf> {
+    if let Ok(p) = std::env::var("SHOUBIAN_FFMPEG") {
+        let pb = PathBuf::from(p);
+        if pb.is_file() {
+            return Some(pb);
+        }
+    }
+    if let Ok(res) = app.path().resource_dir() {
+        for c in [
+            res.join("bin").join("ffmpeg.exe"),
+            res.join("resources").join("bin").join("ffmpeg.exe"),
+            res.join("ffmpeg.exe"),
+            res.join("bin").join("ffmpeg"),
+        ] {
+            if c.is_file() {
+                return Some(c);
+            }
+        }
+    }
+    let name = if cfg!(windows) { "ffmpeg.exe" } else { "ffmpeg" };
+    for dir in std::env::var("PATH").unwrap_or_default().split(if cfg!(windows) { ';' } else { ':' }) {
+        let p = Path::new(dir).join(name);
+        if p.is_file() {
+            return Some(p);
+        }
+    }
+    None
+}
+
+#[derive(Serialize)]
+struct VideoDownloadResult {
+    path: String,
+    log: String,
+}
+
+#[tauri::command]
+async fn video_download(
+    app: tauri::AppHandle,
+    url: String,
+    out_dir: String,
+) -> Result<VideoDownloadResult, String> {
+    let url = url.trim().to_string();
+    if url.is_empty() {
+        return Err("请输入视频链接".to_string());
+    }
+    let bin = find_ytdlp(&app).ok_or_else(|| "找不到 yt-dlp 组件，请重新安装或把 yt-dlp 加入 PATH".to_string())?;
+    let ffmpeg = find_ffmpeg(&app);
+    let dir = if out_dir.trim().is_empty() {
+        let home = std::env::var("USERPROFILE")
+            .or_else(|_| std::env::var("HOME"))
+            .unwrap_or_else(|_| ".".to_string());
+        PathBuf::from(home).join("Downloads").join("手边视频")
+    } else {
+        PathBuf::from(out_dir.trim())
+    };
+    std::fs::create_dir_all(&dir).map_err(|e| format!("创建下载目录失败：{e}"))?;
+    let output_tpl = dir.join("%(title).150s.%(ext)s").to_string_lossy().to_string();
+    let url2 = url.clone();
+    let res = tauri::async_runtime::spawn_blocking(move || {
+        let mut cmd = Command::new(&bin);
+        cmd.args(["--no-playlist", "--no-warnings", "--newline", "--no-mtime", "-o", &output_tpl]);
+        if let Some(ff) = &ffmpeg {
+            if let Some(parent) = ff.parent() {
+                cmd.arg("--ffmpeg-location").arg(parent);
+            }
+            cmd.arg("-f").arg("bv*[ext=mp4][vcodec^=avc1]+ba[ext=m4a]/b[ext=mp4]/b");
+        } else {
+            cmd.arg("-f").arg("b[ext=mp4][vcodec^=avc1]/b[ext=mp4]/b");
+        }
+        cmd.arg("--print").arg("after_move:filepath").arg(&url2);
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            cmd.creation_flags(0x0800_0000);
+        }
+        let out = cmd.output().map_err(|e| format!("启动 yt-dlp 失败：{e}"))?;
+        let stdout = String::from_utf8_lossy(&out.stdout).to_string();
+        let stderr = String::from_utf8_lossy(&out.stderr).to_string();
+        if !out.status.success() {
+            return Err(format!("下载失败：{}", stderr.chars().rev().take(600).collect::<String>().chars().rev().collect::<String>()));
+        }
+        let path = stdout
+            .lines()
+            .rev()
+            .map(|l| l.trim().to_string())
+            .find(|l| !l.is_empty() && Path::new(l).is_file())
+            .ok_or_else(|| "下载完成但没找到输出文件".to_string())?;
+        Ok(VideoDownloadResult { path, log: stdout.chars().rev().take(400).collect::<String>().chars().rev().collect() })
+    })
+    .await
+    .map_err(|e| format!("任务失败：{e}"))?;
+    res
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -227,7 +508,10 @@ pub fn run() {
             rename_batch,
             read_text_file,
             zip_create,
-            unzip_to
+            unzip_to,
+            chat_completion,
+            parcel_query,
+            video_download
         ])
         .run(tauri::generate_context!())
         .expect("error while running Shoubian");

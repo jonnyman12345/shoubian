@@ -10,6 +10,9 @@ import PdfTools from "./tools/PdfTools";
 import Archive from "./tools/Archive";
 import ImageConvert from "./tools/ImageConvert";
 import MarkdownEditor from "./tools/MarkdownEditor";
+import Health from "./tools/Health";
+import Parcel from "./tools/Parcel";
+import VideoDownload from "./tools/VideoDownload";
 
 type ToolId =
   | "home"
@@ -23,7 +26,10 @@ type ToolId =
   | "imageConvert"
   | "archive"
   | "markdown"
-  | "rename";
+  | "rename"
+  | "health"
+  | "parcel"
+  | "videoDownload";
 
 const TOOLS: { id: ToolId; name: string; desc: string; icon: string; color: string; group: string }[] = [
   { id: "calculator", name: "计算器", desc: "四则运算 · 括号 · 百分比", icon: "＋", color: "#2563EB", group: "日常" },
@@ -37,6 +43,9 @@ const TOOLS: { id: ToolId; name: string; desc: string; icon: string; color: stri
   { id: "archive", name: "压缩解压", desc: "ZIP 压缩与解压", icon: "压", color: "#B45309", group: "文件" },
   { id: "rename", name: "批量重命名", desc: "查找替换 · 统一前缀", icon: "名", color: "#4F46E5", group: "文件" },
   { id: "markdown", name: "MD 文档编辑器", desc: "Markdown 实时预览 · 导出 HTML", icon: "M", color: "#3B5BDB", group: "文档" },
+  { id: "health", name: "健康小助手", desc: "医学问答 · 接口可配置", icon: "医", color: "#D81B60", group: "网络" },
+  { id: "parcel", name: "快递查询", desc: "单号自动识别 · 物流轨迹", icon: "递", color: "#EA580C", group: "网络" },
+  { id: "videoDownload", name: "视频下载", desc: "yt-dlp · 链接/分享文本", icon: "↓", color: "#9333EA", group: "网络" },
 ];
 
 export default function App() {
@@ -68,7 +77,7 @@ export default function App() {
           ))}
         </nav>
         <div className="side-footer">
-          <div>手边 Windows 版 0.2.0</div>
+          <div>手边 Windows 版 0.3.0</div>
           <div className="side-muted">文件只在本机处理</div>
         </div>
       </aside>
@@ -85,6 +94,9 @@ export default function App() {
         {tool === "archive" && <Archive />}
         {tool === "markdown" && <MarkdownEditor />}
         {tool === "rename" && <Rename />}
+        {tool === "health" && <Health />}
+        {tool === "parcel" && <Parcel />}
+        {tool === "videoDownload" && <VideoDownload />}
       </main>
     </div>
   );
@@ -119,7 +131,7 @@ function Home({ onOpen }: { onOpen: (id: ToolId) => void }) {
         </section>
       ))}
       <div className="home-note">
-        这是 Windows 版的第二批工具：在第一批 7 个工具基础上，新增 PDF 提取/删除/旋转、图片压缩转换、ZIP 压缩解压和 MD 文档编辑器。后续版本会继续加入视频下载/快剪、OCR、OFD、证件照、会议纪要、电子书、健康小助手、系统信息等。
+        这是 Windows 版的第三批工具：新增健康小助手、快递查询、视频下载。后续版本会继续加入视频快剪、OCR、OFD、证件照、会议纪要、电子书、系统信息等。
       </div>
     </div>
   );
