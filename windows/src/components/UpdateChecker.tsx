@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { isAndroid } from "../lib/platform";
 
@@ -8,6 +8,8 @@ export default function UpdateChecker() {
   const [info, setInfo] = useState<AppUpdate | null>(null);
   const [state, setState] = useState<"idle" | "checking" | "latest" | "available" | "downloading" | "done" | "error">("idle");
   const [message, setMessage] = useState("");
+  const [dismissed, setDismissed] = useState(false);
+  const started = useRef(false);
 
   const check = async () => {
     setState("checking");
@@ -21,13 +23,14 @@ export default function UpdateChecker() {
         setInfo(null);
         setState("latest");
       }
-    } catch (e: any) {
+    } catch {
       setState("error");
-      setMessage(String(e?.message ?? e));
     }
   };
 
   useEffect(() => {
+    if (started.current) return;
+    started.current = true;
     check();
   }, []);
 
@@ -51,28 +54,45 @@ export default function UpdateChecker() {
     }
   };
 
+  const visible = !dismissed && !!info && (state === "available" || state === "downloading" || state === "done" || state === "error");
+  if (!visible || !info) return null;
+
   return (
-    <div className="update-bar">
-      {state === "checking" && <span className="muted small">正在检查更新…</span>}
-      {state === "latest" && (
-        <span className="muted small">
-          已是最新版本 <button className="link-btn" onClick={check}>重新检查</button>
-        </span>
-      )}
-      {state === "available" && info && (
-        <>
-          <span className="update-text">发现新版本 <b>v{info.version}</b></span>
-          <button className="btn primary" onClick={install}>下载并更新</button>
-        </>
-      )}
-      {state === "downloading" && <span className="muted small">{message}</span>}
-      {(state === "done" || state === "error") && (
-        <span className={state === "error" ? "update-error" : "update-ok"}>
-          {message}
-          {state === "error" && <button className="link-btn" onClick={check}>重试</button>}
-        </span>
-      )}
-      {state === "idle" && <button className="link-btn" onClick={check}>检查更新</button>}
+    <div className="update-backdrop">
+      <div className="update-modal">
+        <div className="update-icon">↑</div>
+        <div className="update-title">发现新版本 v{info.version}</div>
+        <div className="update-desc">
+          {state === "available" && "启动时自动检测到更新；安装包会从国内镜像下载。"}
+          {state === "downloading" && message}
+          {state === "done" && message}
+          {state === "error" && (
+            <span className="update-error">{message || "更新失败，请检查网络后重试。"}</span>
+          )}
+        </div>
+        {state === "available" && (
+          <div className="update-actions">
+            <button className="btn ghost" onClick={() => setDismissed(true)}>稍后</button>
+            <button className="btn primary" onClick={install}>立即更新</button>
+          </div>
+        )}
+        {state === "downloading" && (
+          <div className="update-actions">
+            <span className="muted small">请保持应用打开</span>
+          </div>
+        )}
+        {state === "done" && (
+          <div className="update-actions">
+            <button className="btn primary" onClick={() => setDismissed(true)}>知道了</button>
+          </div>
+        )}
+        {state === "error" && (
+          <div className="update-actions">
+            <button className="btn ghost" onClick={() => setDismissed(true)}>关闭</button>
+            <button className="btn primary" onClick={install}>重试</button>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

@@ -113,7 +113,7 @@ export default function App() {
           ))}
         </nav>
         <div className="side-footer">
-          <div>{isAndroid ? "手边 Android 测试版 0.6.2" : "手边 Windows 版 0.6.2"}</div>
+          <div>{isAndroid ? "手边 Android 测试版 0.6.3" : "手边 Windows 版 0.6.3"}</div>
           <div className="side-muted">文件只在本机处理</div>
         </div>
       </aside>
@@ -143,6 +143,7 @@ export default function App() {
         {tool === "meeting" && <Meeting />}
         {tool === "ebook" && <Ebook />}
       </main>
+      <UpdateChecker />
     </div>
   );
 }
@@ -161,7 +162,6 @@ function Home({ onOpen }: { onOpen: (id: ToolId) => void }) {
       {isAndroid && (
         <div className="mobile-note">Android 测试版：文件导出到应用下载目录（应用信息/文件管理里的 Shoubian 目录）；视频、OFD、系统等桌面专属工具暂未包含。</div>
       )}
-      <UpdateChecker />
       {groups.map((g) => (
         <section key={g} className="home-group">
           <h2 className="group-title">{g}</h2>

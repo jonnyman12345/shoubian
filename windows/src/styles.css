@@ -346,3 +346,11 @@ h1, h2, h3 { margin: 0; }
 .update-ok { color: #157347; }
 .update-error { color: #b42318; }
 .link-btn { border: 0; background: transparent; color: #1463d9; cursor: pointer; padding: 0 2px; font-size: 12.5px; text-decoration: underline; }
+
+/* update modal */
+.update-backdrop { position: fixed; inset: 0; background: rgba(15, 23, 42, .42); display: flex; align-items: center; justify-content: center; z-index: 9999; padding: 20px; }
+.update-modal { width: min(390px, 100%); background: #fff; border-radius: 16px; padding: 24px 22px 20px; box-shadow: 0 20px 60px rgba(15,23,42,.28); text-align: center; }
+.update-icon { width: 46px; height: 46px; border-radius: 14px; margin: 0 auto 12px; background: #e8f1ff; color: #1463d9; display: grid; place-items: center; font-size: 25px; font-weight: 700; }
+.update-title { font-size: 18px; font-weight: 700; color: #14171f; }
+.update-desc { margin-top: 8px; color: #6f7787; font-size: 13px; line-height: 1.65; word-break: break-word; }
+.update-actions { display: flex; justify-content: center; gap: 10px; margin-top: 18px; }
