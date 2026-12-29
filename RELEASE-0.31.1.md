@@ -16,7 +16,7 @@ Windows（0.6.0，MSI）：
 - 镜像 1：https://gh-proxy.org/https://github.com/jonnyman12345/shoubian/releases/download/v0.31.1/Shoubian_0.6.0_x64_en-US.msi
 - 镜像 2：https://ghproxy.net/https://github.com/jonnyman12345/shoubian/releases/download/v0.31.1/Shoubian_0.6.0_x64_en-US.msi
 
-Android（0.6.0，arm64，13 个移动端工具，release 签名）：
+Android（0.6.0，arm64，13 个移动端工具，release 签名；健康小助手支持图片/报告上传）：
 - 镜像 1：https://gh-proxy.org/https://github.com/jonnyman12345/shoubian/releases/download/v0.31.1/Shoubian-0.6.0-android-arm64.apk
 - 镜像 2：https://ghproxy.net/https://github.com/jonnyman12345/shoubian/releases/download/v0.31.1/Shoubian-0.6.0-android-arm64.apk
 

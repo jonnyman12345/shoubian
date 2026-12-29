@@ -222,7 +222,7 @@ fn unzip_to(archive: String, dest: String) -> Result<usize, String> {
 #[derive(Deserialize, Serialize, Clone)]
 struct ChatMessage {
     role: String,
-    content: String,
+    content: serde_json::Value,
 }
 
 #[tauri::command]
