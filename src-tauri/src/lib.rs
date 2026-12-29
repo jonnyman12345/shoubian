@@ -757,6 +757,195 @@ async fn video_process(
     res
 }
 
+fn find_zlib(app: &tauri::AppHandle) -> Option<PathBuf> {
+    if let Ok(p) = std::env::var("SHOUBIAN_ZLIB") {
+        let pb = PathBuf::from(p);
+        if pb.is_file() {
+            return Some(pb);
+        }
+    }
+    if let Ok(res) = app.path().resource_dir() {
+        for c in [
+            res.join("bin").join("zlib.exe"),
+            res.join("resources").join("bin").join("zlib.exe"),
+            res.join("bin").join("zlib"),
+            res.join("resources").join("bin").join("zlib"),
+        ] {
+            if c.is_file() {
+                return Some(c);
+            }
+        }
+    }
+    let name = if cfg!(windows) { "zlib.exe" } else { "zlib" };
+    for dir in std::env::var("PATH").unwrap_or_default().split(if cfg!(windows) { ';' } else { ':' }) {
+        let p = Path::new(dir).join(name);
+        if p.is_file() {
+            return Some(p);
+        }
+    }
+    None
+}
+
+#[derive(Serialize)]
+struct CmdResult {
+    status: i32,
+    stdout: String,
+    stderr: String,
+}
+
+#[tauri::command]
+async fn zlib_cmd(app: tauri::AppHandle, args: Vec<String>) -> Result<CmdResult, String> {
+    let bin = find_zlib(&app).ok_or_else(|| "找不到 zlib 组件".to_string())?;
+    let res = tauri::async_runtime::spawn_blocking(move || {
+        let mut cmd = Command::new(&bin);
+        cmd.args(&args);
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            cmd.creation_flags(0x0800_0000);
+        }
+        let out = cmd.output().map_err(|e| format!("启动 zlib 失败：{e}"))?;
+        Ok::<CmdResult, String>(CmdResult {
+            status: out.status.code().unwrap_or(-1),
+            stdout: String::from_utf8_lossy(&out.stdout).to_string(),
+            stderr: String::from_utf8_lossy(&out.stderr).to_string(),
+        })
+    })
+    .await
+    .map_err(|e| format!("任务失败：{e}"))?;
+    res
+}
+
+fn find_java(app: &tauri::AppHandle) -> Option<PathBuf> {
+    if let Ok(p) = std::env::var("SHOUBIAN_JAVA") {
+        let pb = PathBuf::from(p);
+        if pb.is_file() {
+            return Some(pb);
+        }
+    }
+    if let Ok(res) = app.path().resource_dir() {
+        for c in [
+            res.join("ofd").join("jre").join("bin").join("java.exe"),
+            res.join("resources").join("ofd").join("jre").join("bin").join("java.exe"),
+            res.join("ofd").join("jre").join("bin").join("java"),
+            res.join("resources").join("ofd").join("jre").join("bin").join("java"),
+        ] {
+            if c.is_file() {
+                return Some(c);
+            }
+        }
+    }
+    None
+}
+
+fn find_ofd_lib(app: &tauri::AppHandle) -> Option<PathBuf> {
+    if let Ok(p) = std::env::var("SHOUBIAN_OFD_LIB") {
+        let pb = PathBuf::from(p);
+        if pb.is_dir() {
+            return Some(pb);
+        }
+    }
+    if let Ok(res) = app.path().resource_dir() {
+        for c in [
+            res.join("ofd").join("lib"),
+            res.join("resources").join("ofd").join("lib"),
+        ] {
+            if c.is_dir() {
+                return Some(c);
+            }
+        }
+    }
+    None
+}
+
+#[tauri::command]
+async fn ofd_to_pdf(
+    app: tauri::AppHandle,
+    input: String,
+    output: String,
+) -> Result<String, String> {
+    let java = find_java(&app).ok_or_else(|| "找不到内置 Java 运行时".to_string())?;
+    let lib = find_ofd_lib(&app).ok_or_else(|| "找不到 OFD 转换组件".to_string())?;
+    let input2 = input.clone();
+    let output2 = output.clone();
+    let res = tauri::async_runtime::spawn_blocking(move || {
+        let mut cmd = Command::new(&java);
+        cmd.arg("-Djava.awt.headless=true")
+            .arg("-cp")
+            .arg(format!("{}/*", lib.to_string_lossy()))
+            .arg("local.shoubian.OfdConvert")
+            .arg("toPdf")
+            .arg(&input2)
+            .arg(&output2);
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            cmd.creation_flags(0x0800_0000);
+        }
+        let out = cmd.output().map_err(|e| format!("启动 Java 失败：{e}"))?;
+        if !out.status.success() {
+            let err = String::from_utf8_lossy(&out.stderr);
+            let log = String::from_utf8_lossy(&out.stdout);
+            return Err(format!("OFD 转换失败：{} {}", log.chars().rev().take(300).collect::<String>().chars().rev().collect::<String>(), err.chars().rev().take(600).collect::<String>().chars().rev().collect::<String>()));
+        }
+        Ok(output2)
+    })
+    .await
+    .map_err(|e| format!("任务失败：{e}"))?;
+    res
+}
+
+#[tauri::command]
+async fn transcribe_audio(
+    base_url: String,
+    model: String,
+    api_key: String,
+    filename: String,
+    audio: Vec<u8>,
+) -> Result<String, String> {
+    let base = base_url.trim().trim_end_matches('/');
+    if base.is_empty() {
+        return Err("请先填写转写接口地址".to_string());
+    }
+    let url = format!("{base}/audio/transcriptions");
+    let client = reqwest::Client::builder()
+        .timeout(Duration::from_secs(300))
+        .build()
+        .map_err(|e| format!("初始化请求失败：{e}"))?;
+    let mime = if filename.to_lowercase().ends_with(".mp3") {
+        "audio/mpeg"
+    } else if filename.to_lowercase().ends_with(".wav") {
+        "audio/wav"
+    } else if filename.to_lowercase().ends_with(".m4a") {
+        "audio/mp4"
+    } else {
+        "audio/webm"
+    };
+    let part = reqwest::multipart::Part::bytes(audio)
+        .file_name(filename)
+        .mime_str(mime)
+        .map_err(|e| format!("构造上传失败：{e}"))?;
+    let form = reqwest::multipart::Form::new()
+        .text("model", if model.trim().is_empty() { "whisper-1".to_string() } else { model.trim().to_string() })
+        .part("file", part);
+    let mut req = client.post(&url).multipart(form);
+    if !api_key.trim().is_empty() {
+        req = req.bearer_auth(api_key.trim());
+    }
+    let resp = req.send().await.map_err(|e| format!("请求失败：{e}"))?;
+    let status = resp.status();
+    let text = resp.text().await.map_err(|e| format!("读取响应失败：{e}"))?;
+    if !status.is_success() {
+        return Err(format!("转写接口返回 HTTP {}：{}", status.as_u16(), text.chars().take(300).collect::<String>()));
+    }
+    if let Ok(v) = serde_json::from_str::<serde_json::Value>(&text) {
+        if let Some(t) = v["text"].as_str() {
+            return Ok(t.to_string());
+        }
+    }
+    Ok(text)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -775,7 +964,10 @@ pub fn run() {
             system_info,
             optimize_scan,
             optimize_quarantine,
-            video_process
+            video_process,
+            zlib_cmd,
+            ofd_to_pdf,
+            transcribe_audio
         ])
         .run(tauri::generate_context!())
         .expect("error while running Shoubian");

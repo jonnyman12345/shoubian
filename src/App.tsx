@@ -17,6 +17,11 @@ import VideoCut from "./tools/VideoCut";
 import Ocr from "./tools/Ocr";
 import SystemInfoView from "./tools/SystemInfo";
 import SystemOptimize from "./tools/SystemOptimize";
+import IDPhoto from "./tools/IDPhoto";
+import Ofd from "./tools/Ofd";
+import Meeting from "./tools/Meeting";
+import Ebook from "./tools/Ebook";
+import ScreenColor from "./tools/ScreenColor";
 
 type ToolId =
   | "home"
@@ -37,7 +42,12 @@ type ToolId =
   | "videoCut"
   | "ocr"
   | "systemInfo"
-  | "systemOptimize";
+  | "systemOptimize"
+  | "idPhoto"
+  | "ofd"
+  | "meeting"
+  | "ebook"
+  | "screenColor";
 
 const TOOLS: { id: ToolId; name: string; desc: string; icon: string; color: string; group: string }[] = [
   { id: "calculator", name: "计算器", desc: "四则运算 · 括号 · 百分比", icon: "＋", color: "#2563EB", group: "日常" },
@@ -58,6 +68,11 @@ const TOOLS: { id: ToolId; name: string; desc: string; icon: string; color: stri
   { id: "ocr", name: "OCR 识字", desc: "图片/截图识别中文英文", icon: "识", color: "#0891B2", group: "文件" },
   { id: "systemInfo", name: "系统信息", desc: "CPU · 内存 · 磁盘", icon: "系", color: "#0F766E", group: "系统" },
   { id: "systemOptimize", name: "系统优化", desc: "扫描缓存 · 移入隔离区", icon: "优", color: "#B45309", group: "系统" },
+  { id: "idPhoto", name: "证件照", desc: "抠图 · 底色 · 规格裁剪", icon: "照", color: "#7C5CFF", group: "图像" },
+  { id: "screenColor", name: "屏幕取色", desc: "截屏/图片点击取色", icon: "色", color: "#DB2777", group: "图像" },
+  { id: "ofd", name: "OFD 转换", desc: "OFD 转 PDF", icon: "O", color: "#0E7490", group: "文件" },
+  { id: "meeting", name: "会议纪要", desc: "录音/音频转写 · Markdown", icon: "会", color: "#BE185D", group: "文档" },
+  { id: "ebook", name: "电子书", desc: "Z-Library 搜索下载", icon: "书", color: "#4338CA", group: "网络" },
 ];
 
 export default function App() {
@@ -89,7 +104,7 @@ export default function App() {
           ))}
         </nav>
         <div className="side-footer">
-          <div>手边 Windows 版 0.4.0</div>
+          <div>手边 Windows 版 0.5.0</div>
           <div className="side-muted">文件只在本机处理</div>
         </div>
       </aside>
@@ -113,6 +128,11 @@ export default function App() {
         {tool === "ocr" && <Ocr />}
         {tool === "systemInfo" && <SystemInfoView />}
         {tool === "systemOptimize" && <SystemOptimize />}
+        {tool === "idPhoto" && <IDPhoto />}
+        {tool === "screenColor" && <ScreenColor />}
+        {tool === "ofd" && <Ofd />}
+        {tool === "meeting" && <Meeting />}
+        {tool === "ebook" && <Ebook />}
       </main>
     </div>
   );
@@ -147,7 +167,7 @@ function Home({ onOpen }: { onOpen: (id: ToolId) => void }) {
         </section>
       ))}
       <div className="home-note">
-        这是 Windows 版的第四批工具：新增视频快剪（基础）、OCR 识字、系统信息、系统优化。后续版本会继续加入证件照、OFD、会议纪要、电子书和屏幕取色。
+        这是 Windows 版的第五批工具：新增证件照、屏幕取色、OFD 转换、会议纪要、电子书。至此 macOS 版的主要工具都已移植到 Windows。
       </div>
     </div>
   );

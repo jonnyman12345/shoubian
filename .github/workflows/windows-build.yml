@@ -37,7 +37,16 @@ jobs:
           Expand-Archive -Path $zip -DestinationPath (Join-Path $env:TEMP "ffmpeg-win") -Force
           $ff = Get-ChildItem (Join-Path $env:TEMP "ffmpeg-win") -Recurse -Filter ffmpeg.exe | Select-Object -First 1
           Copy-Item $ff.FullName "src-tauri/resources/bin/ffmpeg.exe"
-          Get-Item src-tauri/resources/bin/yt-dlp.exe, src-tauri/resources/bin/ffmpeg.exe | Select-Object Name, Length
+          $jreZip = Join-Path $env:TEMP "jre-win.zip"
+          Invoke-WebRequest -Uri "https://api.adoptium.net/v3/binary/latest/21/ga/windows/x64/jre/hotspot/normal/eclipse" -OutFile $jreZip
+          $jreDir = Join-Path $env:TEMP "jre-win"
+          if (Test-Path $jreDir) { Remove-Item $jreDir -Recurse -Force }
+          Expand-Archive -Path $jreZip -DestinationPath $jreDir -Force
+          $javaExe = Get-ChildItem $jreDir -Recurse -Filter java.exe | Select-Object -First 1
+          $jreHome = $javaExe.Directory.Parent.FullName
+          if (Test-Path "src-tauri/resources/ofd/jre") { Remove-Item "src-tauri/resources/ofd/jre" -Recurse -Force }
+          Copy-Item $jreHome "src-tauri/resources/ofd/jre" -Recurse -Force
+          Get-Item src-tauri/resources/bin/yt-dlp.exe, src-tauri/resources/bin/ffmpeg.exe, src-tauri/resources/bin/zlib.exe, $javaExe.FullName | Select-Object Name, Length
 
       - name: Build Tauri app (Windows)
         run: npm run tauri build
