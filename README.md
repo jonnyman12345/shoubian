@@ -2,6 +2,18 @@
 
 手边（macOS 工具集）的 Windows 重写版。架构：**Tauri 2 + Rust 核心 + React/TypeScript 前端**。
 
+## 下载（Windows 10/11 x64，v0.1.0）
+
+安装版（推荐，NSIS）：
+- 镜像 1：https://gh-proxy.org/https://github.com/jonnyman12345/shoubian-win/releases/download/v0.1.0/Shoubian_0.1.0_x64-setup.exe
+- 镜像 2：https://ghproxy.net/https://github.com/jonnyman12345/shoubian-win/releases/download/v0.1.0/Shoubian_0.1.0_x64-setup.exe
+
+MSI：
+- 镜像 1：https://gh-proxy.org/https://github.com/jonnyman12345/shoubian-win/releases/download/v0.1.0/Shoubian_0.1.0_x64_en-US.msi
+- 镜像 2：https://ghproxy.net/https://github.com/jonnyman12345/shoubian-win/releases/download/v0.1.0/Shoubian_0.1.0_x64_en-US.msi
+
+界面预览见 `docs/screenshots/`。
+
 当前为 0.1.0 第一批工具：
 
 - 计算器（四则运算、括号、百分比、键盘输入）
