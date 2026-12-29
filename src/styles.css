@@ -177,3 +177,23 @@ h1, h2, h3 { margin: 0; }
   .calc-wrap, .calendar-wrap, .currency-wrap, .qr-wrap, .pdf-wrap { grid-template-columns: 1fr; }
   .form-grid { grid-template-columns: 1fr; }
 }
+
+/* markdown */
+.md-wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.md-editor { padding: 0; overflow: hidden; }
+.md-textarea { width: 100%; height: 520px; border: 0; outline: none; resize: none; padding: 18px; font-family: "Cascadia Code", Consolas, "Microsoft YaHei", monospace; font-size: 13.5px; line-height: 1.7; color: #1d2431; background: #fff; }
+.md-preview-card { padding: 18px 22px; height: 556px; overflow: auto; }
+.md-preview { font-size: 14px; line-height: 1.75; color: #1f2430; }
+.md-preview h1 { font-size: 26px; margin: 0 0 16px; padding-bottom: 8px; border-bottom: 1px solid #edf0f5; }
+.md-preview h2 { font-size: 20px; margin: 20px 0 10px; }
+.md-preview h3 { font-size: 16px; margin: 16px 0 8px; }
+.md-preview p { margin: 10px 0; }
+.md-preview ul, .md-preview ol { padding-left: 22px; margin: 8px 0; }
+.md-preview code { background: #f1f3f8; border-radius: 4px; padding: 2px 5px; font-family: Consolas, monospace; font-size: 12.5px; }
+.md-preview pre { background: #f5f7fb; border: 1px solid #e8ecf3; border-radius: 9px; padding: 12px 14px; overflow: auto; }
+.md-preview pre code { background: transparent; padding: 0; }
+.md-preview blockquote { border-left: 3px solid #c9d6ee; margin: 10px 0; padding: 2px 12px; color: #5e6879; background: #fafbfe; }
+.md-preview table { border-collapse: collapse; margin: 12px 0; }
+.md-preview td, .md-preview th { border: 1px solid #dfe5ef; padding: 6px 10px; }
+.md-preview th { background: #f5f7fb; }
+@media (max-width: 980px) { .md-wrap { grid-template-columns: 1fr; } }

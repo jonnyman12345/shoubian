@@ -1,5 +1,7 @@
 use serde::Serialize;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+use std::fs::File;
+use std::io;
 use std::path::{Path, PathBuf};
 
 #[derive(Serialize)]
@@ -137,6 +139,83 @@ fn rename_batch(
     Ok(renamed)
 }
 
+#[tauri::command]
+fn read_text_file(path: String) -> Result<String, String> {
+    let bytes = std::fs::read(&path).map_err(|e| format!("读取文件失败：{e}"))?;
+    match String::from_utf8(bytes) {
+        Ok(s) => Ok(s),
+        Err(e) => Ok(String::from_utf8_lossy(e.as_bytes()).to_string()),
+    }
+}
+
+#[tauri::command]
+fn zip_create(paths: Vec<String>, out: String) -> Result<usize, String> {
+    let file = File::create(&out).map_err(|e| format!("创建压缩包失败：{e}"))?;
+    let mut zw = zip::ZipWriter::new(file);
+    let opts = zip::write::SimpleFileOptions::default()
+        .compression_method(zip::CompressionMethod::Deflated);
+    let mut used = HashSet::new();
+    let mut count = 0usize;
+    for p in paths {
+        let path = PathBuf::from(&p);
+        if !path.is_file() {
+            continue;
+        }
+        let base = path
+            .file_name()
+            .map(|x| x.to_string_lossy().to_string())
+            .unwrap_or_else(|| "file".to_string());
+        let mut name = base.clone();
+        let mut n = 1;
+        while !used.insert(name.clone()) {
+            n += 1;
+            let stem = Path::new(&base)
+                .file_stem()
+                .map(|x| x.to_string_lossy().to_string())
+                .unwrap_or_else(|| base.clone());
+            let ext = Path::new(&base)
+                .extension()
+                .map(|x| format!(".{}", x.to_string_lossy()))
+                .unwrap_or_default();
+            name = format!("{stem} ({n}){ext}");
+        }
+        zw.start_file(&name, opts)
+            .map_err(|e| format!("写入压缩包失败：{e}"))?;
+        let mut f = File::open(&path).map_err(|e| format!("打开文件失败：{e}"))?;
+        io::copy(&mut f, &mut zw).map_err(|e| format!("压缩失败：{e}"))?;
+        count += 1;
+    }
+    zw.finish().map_err(|e| format!("完成压缩包失败：{e}"))?;
+    Ok(count)
+}
+
+#[tauri::command]
+fn unzip_to(archive: String, dest: String) -> Result<usize, String> {
+    let file = File::open(&archive).map_err(|e| format!("打开压缩包失败：{e}"))?;
+    let mut za = zip::ZipArchive::new(file).map_err(|e| format!("不是有效的 zip 文件：{e}"))?;
+    let dest_path = PathBuf::from(&dest);
+    std::fs::create_dir_all(&dest_path).map_err(|e| format!("创建目录失败：{e}"))?;
+    let mut count = 0usize;
+    for i in 0..za.len() {
+        let mut f = za.by_index(i).map_err(|e| format!("读取压缩包失败：{e}"))?;
+        let Some(rel) = f.enclosed_name().map(|p| p.to_path_buf()) else {
+            continue;
+        };
+        let out = dest_path.join(rel);
+        if f.is_dir() {
+            std::fs::create_dir_all(&out).map_err(|e| format!("创建目录失败：{e}"))?;
+            continue;
+        }
+        if let Some(parent) = out.parent() {
+            std::fs::create_dir_all(parent).map_err(|e| format!("创建目录失败：{e}"))?;
+        }
+        let mut o = File::create(&out).map_err(|e| format!("解压写入失败：{e}"))?;
+        io::copy(&mut f, &mut o).map_err(|e| format!("解压失败：{e}"))?;
+        count += 1;
+    }
+    Ok(count)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -145,8 +224,34 @@ pub fn run() {
             fetch_rates,
             write_file,
             list_dir,
-            rename_batch
+            rename_batch,
+            read_text_file,
+            zip_create,
+            unzip_to
         ])
         .run(tauri::generate_context!())
         .expect("error while running Shoubian");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn zip_roundtrip() {
+        let base = std::env::temp_dir().join(format!("shoubian-zip-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(base.join("src")).unwrap();
+        let src = base.join("src").join("hello.txt");
+        std::fs::write(&src, b"hello shoubian").unwrap();
+        let archive = base.join("out.zip");
+        let n = zip_create(vec![src.to_string_lossy().to_string()], archive.to_string_lossy().to_string()).unwrap();
+        assert_eq!(n, 1);
+        let dest = base.join("dest");
+        let m = unzip_to(archive.to_string_lossy().to_string(), dest.to_string_lossy().to_string()).unwrap();
+        assert_eq!(m, 1);
+        let content = std::fs::read_to_string(dest.join("hello.txt")).unwrap();
+        assert_eq!(content, "hello shoubian");
+        let _ = std::fs::remove_dir_all(&base);
+    }
 }

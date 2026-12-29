@@ -6,17 +6,37 @@ import QrCodeTool from "./tools/QrCodeTool";
 import MergePdf from "./tools/MergePdf";
 import ImagesToPdf from "./tools/ImagesToPdf";
 import Rename from "./tools/Rename";
+import PdfTools from "./tools/PdfTools";
+import Archive from "./tools/Archive";
+import ImageConvert from "./tools/ImageConvert";
+import MarkdownEditor from "./tools/MarkdownEditor";
 
-type ToolId = "home" | "calculator" | "calendar" | "currency" | "qr" | "mergePdf" | "imagesToPdf" | "rename";
+type ToolId =
+  | "home"
+  | "calculator"
+  | "calendar"
+  | "currency"
+  | "qr"
+  | "mergePdf"
+  | "pdfTools"
+  | "imagesToPdf"
+  | "imageConvert"
+  | "archive"
+  | "markdown"
+  | "rename";
 
 const TOOLS: { id: ToolId; name: string; desc: string; icon: string; color: string; group: string }[] = [
   { id: "calculator", name: "计算器", desc: "四则运算 · 括号 · 百分比", icon: "＋", color: "#2563EB", group: "日常" },
   { id: "calendar", name: "日历", desc: "公历 · 农历 · 节气", icon: "日", color: "#DC2626", group: "日常" },
   { id: "currency", name: "货币换算", desc: "实时汇率 · 离线缓存", icon: "$", color: "#CA8A04", group: "日常" },
-  { id: "qr", name: "二维码", desc: "文字/链接生成二维码 PNG", icon: "▦", color: "#0D9488", group: "文件" },
+  { id: "qr", name: "二维码", desc: "文字/链接生成二维码 PNG", icon: "▦", color: "#0D9488", group: "日常" },
   { id: "mergePdf", name: "合并 PDF", desc: "多个 PDF 排序合并", icon: "P", color: "#7C3AED", group: "文件" },
+  { id: "pdfTools", name: "PDF 工具", desc: "提取 · 删除 · 旋转页面", icon: "页", color: "#6D28D9", group: "文件" },
   { id: "imagesToPdf", name: "图片转 PDF", desc: "JPG / PNG 每张一页", icon: "图", color: "#059669", group: "文件" },
+  { id: "imageConvert", name: "图片压缩转换", desc: "缩放 · JPG/PNG/WebP", icon: "缩", color: "#0891B2", group: "文件" },
+  { id: "archive", name: "压缩解压", desc: "ZIP 压缩与解压", icon: "压", color: "#B45309", group: "文件" },
   { id: "rename", name: "批量重命名", desc: "查找替换 · 统一前缀", icon: "名", color: "#4F46E5", group: "文件" },
+  { id: "markdown", name: "MD 文档编辑器", desc: "Markdown 实时预览 · 导出 HTML", icon: "M", color: "#3B5BDB", group: "文档" },
 ];
 
 export default function App() {
@@ -48,7 +68,7 @@ export default function App() {
           ))}
         </nav>
         <div className="side-footer">
-          <div>手边 Windows 版 0.1.0</div>
+          <div>手边 Windows 版 0.2.0</div>
           <div className="side-muted">文件只在本机处理</div>
         </div>
       </aside>
@@ -59,7 +79,11 @@ export default function App() {
         {tool === "currency" && <Currency />}
         {tool === "qr" && <QrCodeTool />}
         {tool === "mergePdf" && <MergePdf />}
+        {tool === "pdfTools" && <PdfTools />}
         {tool === "imagesToPdf" && <ImagesToPdf />}
+        {tool === "imageConvert" && <ImageConvert />}
+        {tool === "archive" && <Archive />}
+        {tool === "markdown" && <MarkdownEditor />}
         {tool === "rename" && <Rename />}
       </main>
     </div>
@@ -95,7 +119,7 @@ function Home({ onOpen }: { onOpen: (id: ToolId) => void }) {
         </section>
       ))}
       <div className="home-note">
-        这是 Windows 版的第一批工具：计算器、日历、货币换算、二维码、PDF 合并、图片转 PDF、批量重命名。后续版本会继续加入压缩解压、视频下载、OCR、OFD、证件照等。
+        这是 Windows 版的第二批工具：在第一批 7 个工具基础上，新增 PDF 提取/删除/旋转、图片压缩转换、ZIP 压缩解压和 MD 文档编辑器。后续版本会继续加入视频下载/快剪、OCR、OFD、证件照、会议纪要、电子书、健康小助手、系统信息等。
       </div>
     </div>
   );

@@ -11,8 +11,9 @@
 - **网络**：Rust `reqwest`（rustls），避免 WebView CORS。
 - **构建**：本机 macOS 只跑 `npm run build` + `cargo check`；Windows 安装包由 GitHub Actions `windows-latest` 构建。
 
-## 已实现（0.1.0）
-计算器、日历、货币、二维码、合并 PDF、图片转 PDF、批量重命名。
+## 已实现
+- 0.1.0：计算器、日历、货币、二维码、合并 PDF、图片转 PDF、批量重命名。
+- 0.2.0：新增 PDF 工具（提取/删除/旋转）、图片压缩转换、ZIP 压缩解压、MD 文档编辑器；Rust zip 单元测试通过，PDF 提取输出 `%PDF-1.7` 验证通过。
 
 ## Sidecar 规划（后续版本）
 | 能力 | 方案 |
