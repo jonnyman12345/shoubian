@@ -2,11 +2,53 @@ import { useEffect, useRef, useState } from "react";
 import { removeBackground } from "@imgly/background-removal";
 import { saveBytes } from "../lib/save";
 
-const SPECS = [
-  { id: "one", name: "一寸 25×35mm", w: 295, h: 413 },
-  { id: "small", name: "小一寸 22×32mm", w: 260, h: 378 },
-  { id: "two", name: "二寸 35×49mm", w: 413, h: 579 },
-  { id: "us", name: "美国 2×2in", w: 600, h: 600 },
+type Spec = { id: string; group: string; name: string; w: number; h: number };
+
+// 300dpi 换算：px = mm / 25.4 * 300
+const px = (mm: number) => Math.round((mm * 300) / 25.4);
+
+const SPECS: Spec[] = [
+  // 中国常用证件
+  { id: "cn-1", group: "中国常用", name: "一寸 25×35mm", w: 295, h: 413 },
+  { id: "cn-s1", group: "中国常用", name: "小一寸 22×32mm", w: 260, h: 378 },
+  { id: "cn-b1", group: "中国常用", name: "大一寸 33×48mm", w: 390, h: 567 },
+  { id: "cn-2", group: "中国常用", name: "二寸 35×49mm", w: 413, h: 579 },
+  { id: "cn-s2", group: "中国常用", name: "小二寸 35×45mm", w: px(35), h: px(45) },
+  { id: "cn-id", group: "中国常用", name: "身份证 26×32mm", w: px(26), h: px(32) },
+  { id: "cn-passport", group: "中国常用", name: "护照/通行证 33×48mm", w: px(33), h: px(48) },
+  { id: "cn-drive", group: "中国常用", name: "驾驶证 22×32mm", w: px(22), h: px(32) },
+
+  // 各国签证 / 护照
+  { id: "us-visa", group: "各国签证", name: "美国签证 2×2in（51×51mm）", w: 600, h: 600 },
+  { id: "schengen", group: "各国签证", name: "申根签证 35×45mm", w: px(35), h: px(45) },
+  { id: "uk", group: "各国签证", name: "英国签证 35×45mm", w: px(35), h: px(45) },
+  { id: "ca", group: "各国签证", name: "加拿大签证 50×70mm", w: px(50), h: px(70) },
+  { id: "au", group: "各国签证", name: "澳大利亚签证 35×45mm", w: px(35), h: px(45) },
+  { id: "nz", group: "各国签证", name: "新西兰签证 35×45mm", w: px(35), h: px(45) },
+  { id: "jp-visa", group: "各国签证", name: "日本签证 45×45mm", w: px(45), h: px(45) },
+  { id: "kr", group: "各国签证", name: "韩国签证 35×45mm", w: px(35), h: px(45) },
+  { id: "sg", group: "各国签证", name: "新加坡签证 35×45mm", w: px(35), h: px(45) },
+  { id: "my", group: "各国签证", name: "马来西亚签证 35×50mm", w: px(35), h: px(50) },
+  { id: "th", group: "各国签证", name: "泰国签证 40×60mm", w: px(40), h: px(60) },
+  { id: "vn", group: "各国签证", name: "越南签证 40×60mm", w: px(40), h: px(60) },
+  { id: "in", group: "各国签证", name: "印度签证 51×51mm", w: 600, h: 600 },
+  { id: "id", group: "各国签证", name: "印尼签证 30×40mm", w: px(30), h: px(40) },
+  { id: "ph", group: "各国签证", name: "菲律宾签证 35×45mm", w: px(35), h: px(45) },
+  { id: "br", group: "各国签证", name: "巴西签证 50×70mm", w: px(50), h: px(70) },
+  { id: "ru", group: "各国签证", name: "俄罗斯签证 35×45mm", w: px(35), h: px(45) },
+  { id: "tr", group: "各国签证", name: "土耳其签证 50×60mm", w: px(50), h: px(60) },
+  { id: "ae", group: "各国签证", name: "阿联酋签证 43×55mm", w: px(43), h: px(55) },
+  { id: "sa", group: "各国签证", name: "沙特签证 40×60mm", w: px(40), h: px(60) },
+  { id: "hk", group: "各国签证", name: "香港护照 40×50mm", w: px(40), h: px(50) },
+  { id: "tw", group: "各国签证", name: "台湾 35×45mm", w: px(35), h: px(45) },
+  { id: "ie", group: "各国签证", name: "爱尔兰签证 35×45mm", w: px(35), h: px(45) },
+  { id: "mx", group: "各国签证", name: "墨西哥签证 32×26mm", w: px(32), h: px(26) },
+
+  // 其他
+  { id: "jp-res", group: "其他", name: "日本在留卡 30×40mm", w: px(30), h: px(40) },
+  { id: "idp", group: "其他", name: "国际驾照 35×45mm", w: px(35), h: px(45) },
+  { id: "resume", group: "其他", name: "简历照 25×35mm", w: 295, h: 413 },
+  { id: "degree", group: "其他", name: "毕业证/学位证 33×48mm", w: px(33), h: px(48) },
 ];
 
 const BGS = [
@@ -19,7 +61,7 @@ const BGS = [
 export default function IDPhoto() {
   const [srcUrl, setSrcUrl] = useState("");
   const [cutUrl, setCutUrl] = useState("");
-  const [specId, setSpecId] = useState("one");
+  const [specId, setSpecId] = useState("cn-1");
   const [bg, setBg] = useState("white");
   const [zoom, setZoom] = useState(1.1);
   const [offsetY, setOffsetY] = useState(0);
@@ -179,7 +221,13 @@ export default function IDPhoto() {
                 <div>
                   <label>规格</label>
                   <select className="input" value={specId} onChange={(e) => setSpecId(e.target.value)}>
-                    {SPECS.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                    {Array.from(new Set(SPECS.map((s) => s.group))).map((g) => (
+                      <optgroup key={g} label={g}>
+                        {SPECS.filter((s) => s.group === g).map((s) => (
+                          <option key={s.id} value={s.id}>{s.name}</option>
+                        ))}
+                      </optgroup>
+                    ))}
                   </select>
                 </div>
                 <div>
@@ -218,7 +266,7 @@ export default function IDPhoto() {
           <p className="muted">「用相机拍摄」会打开前置摄像头，把头部放进取景框中央后按快门即可。</p>
           <p className="muted">点「去除背景」会下载本地抠图模型（首次需联网），然后选择底色与规格。</p>
           <p className="muted">预览为近似效果，导出会按规格像素重新绘制；可用缩放/上下位置微调。</p>
-          <p className="muted">不同机构对头部比例、露耳等有额外要求，请自行确认。</p>
+          <p className="muted">规格按各国常见要求（300dpi 换算），实际以使领馆或办证机构的最新要求为准；头部比例、露耳、底色等细节请自行核对。</p>
         </div>
       </div>
       {camOpen && (
