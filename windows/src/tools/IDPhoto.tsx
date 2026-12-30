@@ -224,8 +224,20 @@ export default function IDPhoto() {
       {camOpen && (
         <div className="idphoto-cam">
           <video ref={videoRef} className="idphoto-cam-video" autoPlay playsInline muted />
-          <div className="idphoto-cam-guide">
-            <span>头部放入框内</span>
+          <div className="idphoto-cam-wrap" aria-hidden="true">
+            <svg viewBox="0 0 300 420">
+              <defs>
+                <mask id="sbCamMask">
+                  <rect x="0" y="0" width="300" height="420" fill="#fff" />
+                  <ellipse cx="150" cy="150" rx="64" ry="78" fill="#000" />
+                  <path d="M40 372 C 40 302 84 258 150 258 C 216 258 260 302 260 372 Z" fill="#000" />
+                </mask>
+              </defs>
+              <rect x="0" y="0" width="300" height="420" fill="rgba(0,0,0,.42)" mask="url(#sbCamMask)" />
+              <ellipse cx="150" cy="150" rx="64" ry="78" fill="none" stroke="rgba(255,255,255,.92)" strokeWidth="2" strokeDasharray="7 5" />
+              <path d="M40 372 C 40 302 84 258 150 258 C 216 258 260 302 260 372" fill="none" stroke="rgba(255,255,255,.92)" strokeWidth="2" strokeDasharray="7 5" />
+            </svg>
+            <span>头部居中、肩膀放入框内</span>
           </div>
           <button className="idphoto-cam-cancel" onClick={() => setCamOpen(false)}>取消</button>
           <div className="idphoto-cam-bottom">
