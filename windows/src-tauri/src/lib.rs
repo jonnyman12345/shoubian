@@ -1579,68 +1579,124 @@ async fn fetch_text(url: &str) -> Result<String, String> {
     resp.text().await.map_err(|e| e.to_string())
 }
 
+fn want_update_asset(name: &str) -> bool {
+    if cfg!(target_os = "android") {
+        name.ends_with(".apk") && name.contains("android")
+    } else if cfg!(target_os = "windows") {
+        name.ends_with(".exe") && name.contains("x64-setup")
+    } else {
+        false
+    }
+}
+
 #[tauri::command]
 async fn check_app_update() -> Result<Option<AppUpdate>, String> {
     let current = env!("CARGO_PKG_VERSION").to_string();
-    let latest_url = "https://ghproxy.net/https://github.com/jonnyman12345/shoubian/releases/latest";
     let client = reqwest::Client::builder()
         .user_agent("Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/124.0 Mobile Safari/537.36")
-        .timeout(Duration::from_secs(20))
+        .timeout(Duration::from_secs(15))
         .build()
         .map_err(|e| e.to_string())?;
-    let resp = client.get(latest_url).send().await.map_err(|e| format!("检查更新失败：{e}"))?;
-    let final_url = resp.url().to_string();
-    let tag = final_url
-        .split("/tag/")
-        .nth(1)
-        .unwrap_or("")
-        .split('?')
-        .next()
-        .unwrap_or("")
-        .trim_end_matches('/')
-        .to_string();
-    if tag.is_empty() {
-        return Err("检查更新失败：没有拿到版本号".to_string());
-    }
-    let exp_url = format!(
-        "https://ghproxy.net/https://github.com/jonnyman12345/shoubian/releases/expanded_assets/{}",
-        tag
-    );
-    let html = fetch_text(&exp_url).await.map_err(|e| format!("检查更新失败：{e}"))?;
-    let mut best: Option<(String, String)> = None;
-    let mut rest = html.as_str();
-    while let Some(i) = rest.find("href=\"") {
-        rest = &rest[i + 6..];
-        let Some(end) = rest.find('"') else { break };
-        let href = &rest[..end];
-        rest = &rest[end..];
-        let name = href.rsplit('/').next().unwrap_or("").trim();
-        let want = if cfg!(target_os = "android") {
-            name.ends_with(".apk") && name.contains("android")
-        } else if cfg!(target_os = "windows") {
-            name.ends_with(".exe") && name.contains("x64-setup")
-        } else {
-            false
+
+    let mut errs: Vec<String> = Vec::new();
+
+    // 1) 镜像优先 + 直连兜底：HTML 流程
+    for prefix in ["https://gh-proxy.org/", "https://ghproxy.net/", ""] {
+        let latest_url = format!("{prefix}https://github.com/jonnyman12345/shoubian/releases/latest");
+        let resp = match client.get(&latest_url).send().await {
+            Ok(r) => r,
+            Err(e) => {
+                errs.push(format!("{prefix}: {e}"));
+                continue;
+            }
         };
-        if !want {
+        let final_url = resp.url().to_string();
+        let tag = final_url
+            .split("/tag/")
+            .nth(1)
+            .unwrap_or("")
+            .split('?')
+            .next()
+            .unwrap_or("")
+            .trim_end_matches('/')
+            .to_string();
+        if tag.is_empty() {
+            errs.push(format!("{prefix}: 没有拿到版本号"));
             continue;
         }
-        let Some(ver) = parse_asset_version(name) else { continue };
-        if !version_gt(&ver, &current) {
-            continue;
+        let exp_url = format!(
+            "{prefix}https://github.com/jonnyman12345/shoubian/releases/expanded_assets/{tag}"
+        );
+        let html = match fetch_text(&exp_url).await {
+            Ok(h) => h,
+            Err(e) => {
+                errs.push(format!("{prefix}: {e}"));
+                continue;
+            }
+        };
+        let mut best: Option<(String, String)> = None;
+        let mut rest = html.as_str();
+        while let Some(i) = rest.find("href=\"") {
+            rest = &rest[i + 6..];
+            let Some(end) = rest.find('"') else { break };
+            let href = &rest[..end];
+            rest = &rest[end..];
+            let name = href.rsplit('/').next().unwrap_or("").trim();
+            if !want_update_asset(name) {
+                continue;
+            }
+            let Some(ver) = parse_asset_version(name) else { continue };
+            if !version_gt(&ver, &current) {
+                continue;
+            }
+            if best.as_ref().map(|(v, _)| version_gt(&ver, v)).unwrap_or(true) {
+                best = Some((ver, name.to_string()));
+            }
         }
-        if best.as_ref().map(|(v, _)| version_gt(&ver, v)).unwrap_or(true) {
-            best = Some((ver, name.to_string()));
+        return Ok(best.map(|(version, filename)| AppUpdate {
+            version,
+            url: format!(
+                "https://github.com/jonnyman12345/shoubian/releases/download/{tag}/{filename}"
+            ),
+            filename,
+        }));
+    }
+
+    // 2) GitHub API 兜底
+    match fetch_text("https://api.github.com/repos/jonnyman12345/shoubian/releases/latest").await {
+        Ok(body) => {
+            let v: serde_json::Value =
+                serde_json::from_str(&body).map_err(|e| format!("检查更新失败：解析失败 {e}"))?;
+            let assets = v["assets"].as_array().cloned().unwrap_or_default();
+            let mut best: Option<(String, String, String)> = None;
+            for a in assets {
+                let name = a["name"].as_str().unwrap_or("");
+                let url = a["browser_download_url"].as_str().unwrap_or("").to_string();
+                if !want_update_asset(name) {
+                    continue;
+                }
+                let Some(ver) = parse_asset_version(name) else { continue };
+                if !version_gt(&ver, &current) {
+                    continue;
+                }
+                if best.as_ref().map(|(v, _, _)| version_gt(&ver, v)).unwrap_or(true) {
+                    best = Some((ver, name.to_string(), url));
+                }
+            }
+            Ok(best.map(|(version, filename, url)| AppUpdate {
+                version,
+                url,
+                filename,
+            }))
+        }
+        Err(e) => {
+            errs.push(format!("api.github.com: {e}"));
+            Err(format!(
+                "检查更新失败：无法连接更新服务器（已尝试 {} 个地址），请检查网络后重试",
+                errs.len()
+            ))
         }
     }
-    Ok(best.map(|(version, filename)| AppUpdate {
-        version,
-        url: format!(
-            "https://github.com/jonnyman12345/shoubian/releases/download/{}/{}",
-            tag, filename
-        ),
-        filename,
-    }))
 }
 
 #[tauri::command]

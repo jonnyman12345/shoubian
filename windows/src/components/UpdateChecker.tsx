@@ -38,7 +38,7 @@ export default function UpdateChecker() {
       }
     } catch (e: any) {
       setState("error");
-      setMessage(String(e?.message ?? "检查更新失败"));
+      setMessage(typeof e === "string" ? e : String(e?.message ?? "检查更新失败"));
     }
   };
 
@@ -73,7 +73,7 @@ export default function UpdateChecker() {
       );
     } catch (e: any) {
       setState("error");
-      setMessage(String(e?.message ?? e));
+      setMessage(typeof e === "string" ? e : String(e?.message ?? e));
     } finally {
       unlisten();
     }
