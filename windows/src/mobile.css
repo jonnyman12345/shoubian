@@ -38,8 +38,8 @@
 .m-scroll {
   flex: 1;
   overflow-y: auto;
-  padding: calc(14px + var(--sb-top, 0px)) 16px 0;
-  padding-bottom: calc(104px + var(--sb-bottom, 0px));
+  padding: calc(30px + var(--sb-top, 0px)) 16px 0;
+  padding-bottom: calc(116px + var(--sb-bottom, 0px));
   scrollbar-width: none;
 }
 .m-scroll::-webkit-scrollbar { display: none; }
@@ -148,8 +148,8 @@
 .m-tabbar {
   flex: none;
   display: flex;
-  height: calc(56px + var(--sb-bottom, 0px) + 10px);
-  padding-bottom: calc(var(--sb-bottom, 0px) + 10px);
+  height: calc(56px + var(--sb-bottom, 0px) + 22px);
+  padding-bottom: calc(var(--sb-bottom, 0px) + 22px);
   background: rgba(255, 255, 255, .92);
   backdrop-filter: blur(12px);
   border-top: 1px solid var(--m-line);
@@ -170,7 +170,7 @@
 .m-topbar {
   flex: none;
   display: flex; align-items: center; gap: 8px;
-  padding: calc(10px + var(--sb-top, 0px)) 16px 10px;
+  padding: calc(26px + var(--sb-top, 0px)) 16px 10px;
 }
 .m-topbar strong { flex: 1; font-size: 17px; font-weight: 600; }
 .m-topbar-pad { width: 38px; }
