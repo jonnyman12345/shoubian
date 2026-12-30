@@ -30,7 +30,7 @@ export default function MobileApp() {
   const [tool, setTool] = useState<ToolId | "home">("home");
   const [q, setQ] = useState("");
   const [about, setAbout] = useState(false);
-  const [version, setVersion] = useState("0.6.18");
+  const [version, setVersion] = useState("0.6.19");
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
