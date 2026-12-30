@@ -477,3 +477,6 @@ h1, h2, h3 { margin: 0; }
 .alm-time b { font-size: 13px; }
 .alm-time.good { background: #f2fbf6; color: #157347; }
 .alm-time.bad { background: #f6f7f9; color: #94a3b8; }
+
+/* OCR 拍照：不镜像，避免文字左右颠倒 */
+.ocr-cam .idphoto-cam-video { transform: none; }

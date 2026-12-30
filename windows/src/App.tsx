@@ -41,7 +41,7 @@ function DesktopApp() {
           ))}
         </nav>
         <div className="side-footer">
-          <div>手边 Windows 版 0.6.30</div>
+          <div>手边 Windows 版 0.6.31</div>
           <button className="about-link" onClick={() => setShowAbout(true)}>关于软件</button>
           <div className="side-muted">文件只在本机处理</div>
         </div>
