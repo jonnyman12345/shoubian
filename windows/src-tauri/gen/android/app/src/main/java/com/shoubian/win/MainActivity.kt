@@ -19,9 +19,14 @@ class MainActivity : TauriActivity() {
 
     val root = findViewById<View>(android.R.id.content)
     ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
-      val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-      insetTopPx = bars.top.toFloat()
-      insetBottomPx = bars.bottom.toFloat()
+      val sys = insets.getInsets(
+        WindowInsetsCompat.Type.systemBars() or
+          WindowInsetsCompat.Type.tappableElement() or
+          WindowInsetsCompat.Type.mandatorySystemGestures() or
+          WindowInsetsCompat.Type.displayCutout()
+      )
+      insetTopPx = sys.top.toFloat()
+      insetBottomPx = sys.bottom.toFloat()
       insets
     }
 

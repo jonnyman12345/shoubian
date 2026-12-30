@@ -39,7 +39,7 @@
   flex: 1;
   overflow-y: auto;
   padding: calc(14px + var(--sb-top, 0px)) 16px 0;
-  padding-bottom: calc(96px + var(--sb-bottom, 0px));
+  padding-bottom: calc(104px + var(--sb-bottom, 0px));
   scrollbar-width: none;
 }
 .m-scroll::-webkit-scrollbar { display: none; }
@@ -148,8 +148,8 @@
 .m-tabbar {
   flex: none;
   display: flex;
-  height: calc(58px + var(--sb-bottom, 0px));
-  padding-bottom: var(--sb-bottom, 0px);
+  height: calc(56px + var(--sb-bottom, 0px) + 10px);
+  padding-bottom: calc(var(--sb-bottom, 0px) + 10px);
   background: rgba(255, 255, 255, .92);
   backdrop-filter: blur(12px);
   border-top: 1px solid var(--m-line);
@@ -264,12 +264,15 @@
 }
 .m-hero strong { margin-top: 6px; font-size: 21px; font-weight: 700; letter-spacing: .4px; }
 .m-hero em { margin-top: 4px; font-style: normal; font-size: 12px; opacity: .88; }
+.m-app .m-hero { color: #fff; }
 .m-hero-btn {
   margin-top: 13px;
-  height: 34px; padding: 0 14px;
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 108px;
+  height: 36px; padding: 0 16px;
   border: 0; border-radius: 10px;
   background: #fff; color: #0B4ED0;
-  font-size: 12.5px; font-weight: 700;
+  font-size: 12.5px; font-weight: 700; text-align: center;
   box-shadow: 0 4px 12px rgba(0, 20, 80, .18);
 }
 
