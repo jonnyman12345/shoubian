@@ -2,29 +2,25 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { marked } from "marked";
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import {
+  MAX_IMAGES,
+  MAX_TEXT_FILES,
+  buildUserContent,
+  extractAttachment,
+  type Attachment,
+} from "../lib/healthFiles";
 
-type Msg = { role: "user" | "assistant"; content: string; images?: string[] };
-type Attachment = { id: string; dataUrl: string };
+type Msg = {
+  role: "user" | "assistant";
+  content: string;
+  /** 气泡里显示的文字（不含文件正文） */
+  display?: string;
+  images?: string[];
+  files?: string[];
+};
 
 const DEFAULT_BASE = "http://166.88.99.160:3065/v1";
 const DEFAULT_MODEL = "Yixue01";
-const MAX_IMAGES = 4;
-
-async function fileToDataUrl(file: File, maxEdge = 1400): Promise<string> {
-  const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, maxEdge / Math.max(bitmap.width, bitmap.height));
-  const w = Math.max(1, Math.round(bitmap.width * scale));
-  const h = Math.max(1, Math.round(bitmap.height * scale));
-  const canvas = document.createElement("canvas");
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext("2d")!;
-  ctx.fillStyle = "#fff";
-  ctx.fillRect(0, 0, w, h);
-  ctx.drawImage(bitmap, 0, 0, w, h);
-  bitmap.close?.();
-  return canvas.toDataURL("image/jpeg", 0.86);
-}
 
 export default function Health() {
   const [baseUrl, setBaseUrl] = useState(DEFAULT_BASE);
@@ -62,36 +58,62 @@ export default function Health() {
   const addFiles = async (list: FileList | null) => {
     if (!list || list.length === 0) return;
     setError("");
-    const remain = MAX_IMAGES - attachments.length;
-    if (remain <= 0) {
-      setError(`一次最多发送 ${MAX_IMAGES} 张图片`);
-      return;
-    }
-    const picked = Array.from(list).slice(0, remain);
+    let imgs = attachments.filter((a) => a.kind === "image").length;
+    let texts = attachments.filter((a) => a.kind === "text").length;
     const next: Attachment[] = [];
-    for (const file of picked) {
+    for (const file of Array.from(list)) {
       try {
-        const dataUrl = await fileToDataUrl(file);
-        next.push({ id: `${file.name}-${file.size}-${Math.random().toString(36).slice(2)}`, dataUrl });
+        const parts = await extractAttachment(file);
+        for (const part of parts) {
+          if (part.kind === "image") {
+            if (imgs >= MAX_IMAGES) {
+              setError(`一次最多发送 ${MAX_IMAGES} 张图片`);
+              continue;
+            }
+            imgs += 1;
+          } else {
+            if (texts >= MAX_TEXT_FILES) {
+              setError(`一次最多发送 ${MAX_TEXT_FILES} 个文档`);
+              continue;
+            }
+            texts += 1;
+          }
+          next.push(part);
+        }
       } catch (e: any) {
-        setError(`图片读取失败：${file.name}（${e?.message ?? e}）`);
+        setError(`${file.name}：${e?.message ?? e}`);
       }
     }
-    if (next.length) setAttachments((prev) => [...prev, ...next].slice(0, MAX_IMAGES));
+    if (next.length) setAttachments((prev) => [...prev, ...next]);
   };
 
   const send = async (text?: string) => {
     const content = (text ?? input).trim();
     if ((!content && attachments.length === 0) || busy) return;
     setError("");
-    const imgs = attachments.map((a) => a.dataUrl);
-    const next: Msg[] = [...messages, { role: "user", content: content || "请帮我分析这些图片中的医学信息。", images: imgs }];
-    const requestId = crypto.randomUUID();
+    const imgs = attachments.filter((a) => a.kind === "image" && a.dataUrl).map((a) => a.dataUrl!);
+    const textFiles = attachments.filter((a) => a.kind === "text");
+    const prompt =
+      content ||
+      (textFiles.length
+        ? "请帮我分析这个文件中的医学信息。"
+        : "请帮我分析这些图片中的医学信息。");
+    const next: Msg[] = [
+      ...messages,
+      {
+        role: "user",
+        content: buildUserContent(prompt, attachments),
+        display: prompt,
+        images: imgs,
+        files: textFiles.map((a) => a.name),
+      },
+    ];
     setMessages([...next, { role: "assistant", content: "" }]);
     setInput("");
     setAttachments([]);
     setBusy(true);
     let unlisteners: UnlistenFn[] = [];
+    let receivedDelta = false;
     const cleanup = () => {
       unlisteners.forEach((fn) => fn());
       unlisteners = [];
@@ -109,33 +131,62 @@ export default function Health() {
         }
         return { role: m.role, content: m.content };
       });
-      unlisteners.push(
-        await listen<{ id: string; delta: string }>("health-stream", (event) => {
-          if (event.payload.id !== requestId) return;
-          setMessages((prev) => {
-            const arr = [...prev];
-            const last = arr[arr.length - 1];
-            if (last && last.role === "assistant") {
-              arr[arr.length - 1] = { ...last, content: last.content + event.payload.delta };
-            }
-            return arr;
-          });
-        })
-      );
-      unlisteners.push(
-        await listen<{ id: string }>("health-done", (event) => {
-          if (event.payload.id !== requestId) return;
-          setBusy(false);
+
+      const requestOnce = async (rid: string) => {
+        receivedDelta = false;
+        unlisteners.push(
+          await listen<{ id: string; delta: string }>("health-stream", (event) => {
+            if (event.payload.id !== rid) return;
+            receivedDelta = true;
+            setMessages((prev) => {
+              const arr = [...prev];
+              const last = arr[arr.length - 1];
+              if (last && last.role === "assistant") {
+                arr[arr.length - 1] = { ...last, content: last.content + event.payload.delta };
+              }
+              return arr;
+            });
+          })
+        );
+        unlisteners.push(
+          await listen<{ id: string }>("health-done", (event) => {
+            if (event.payload.id !== rid) return;
+            cleanup();
+          })
+        );
+        await invoke("chat_completion_stream", {
+          baseUrl,
+          model,
+          apiKey,
+          messages: apiMessages,
+          requestId: rid,
+        });
+      };
+
+      let failure: any = null;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          await requestOnce(crypto.randomUUID());
+          failure = null;
+          break;
+        } catch (e: any) {
+          failure = e;
           cleanup();
-        })
-      );
-      await invoke("chat_completion_stream", {
-        baseUrl,
-        model,
-        apiKey,
-        messages: apiMessages,
-        requestId,
-      });
+          if (attempt === 0 && !receivedDelta) {
+            setError("连接中断，正在自动重试…");
+            setMessages((prev) => {
+              const arr = [...prev];
+              const last = arr[arr.length - 1];
+              if (last && last.role === "assistant") arr[arr.length - 1] = { ...last, content: "" };
+              return arr;
+            });
+            continue;
+          }
+          break;
+        }
+      }
+      if (failure) throw failure;
+      setError("");
     } catch (e: any) {
       setError(String(e?.message ?? e));
       setMessages((prev) => {
@@ -208,7 +259,7 @@ export default function Health() {
                     <button key={q} className="chip" onClick={() => send(q)}>{q}</button>
                   ))}
                 </div>
-                <p className="muted small">点下方「图片」上传体检报告、化验单或截图，可一次发多张（最多 4 张）。</p>
+                <p className="muted small">点下方「图片」或「文件」上传体检报告、化验单、病历（图片最多 4 张，文档最多 3 个：PDF / Word .docx / TXT）。</p>
               </div>
             )}
             {messages.map((m, i) => (
@@ -222,7 +273,14 @@ export default function Health() {
                         ))}
                       </div>
                     )}
-                    {m.content}
+                    {m.files && m.files.length > 0 && (
+                      <div className="health-msg-files">
+                        {m.files.map((name, idx) => (
+                          <span key={idx} className="msg-file-chip">📄 {name}</span>
+                        ))}
+                      </div>
+                    )}
+                    {m.display ?? m.content}
                   </div>
                 ) : (
                   <div className="bubble assistant-bubble md-preview" dangerouslySetInnerHTML={{ __html: rendered[i] ?? m.content }} />
@@ -235,19 +293,37 @@ export default function Health() {
           {error && <div className="error-box">{error}</div>}
           {attachments.length > 0 && (
             <div className="health-attach-preview">
-              {attachments.map((a) => (
-                <div key={a.id} className="attach-thumb">
-                  <img src={a.dataUrl} alt="待发送图片" />
-                  <button
-                    className="attach-remove"
-                    onClick={() => setAttachments((prev) => prev.filter((x) => x.id !== a.id))}
-                    aria-label="移除"
-                  >
-                    ×
-                  </button>
-                </div>
-              ))}
-              <span className="muted small">已选 {attachments.length} 张</span>
+              {attachments.map((a) =>
+                a.kind === "image" ? (
+                  <div key={a.id} className="attach-thumb">
+                    <img src={a.dataUrl} alt="待发送图片" />
+                    <button
+                      className="attach-remove"
+                      onClick={() => setAttachments((prev) => prev.filter((x) => x.id !== a.id))}
+                      aria-label="移除"
+                    >
+                      ×
+                    </button>
+                  </div>
+                ) : (
+                  <div key={a.id} className="attach-file">
+                    <span className="attach-file-name">📄 {a.name}</span>
+                    <span className="muted small">{a.text?.length ?? 0} 字</span>
+                    <button
+                      className="attach-remove attach-remove-file"
+                      onClick={() => setAttachments((prev) => prev.filter((x) => x.id !== a.id))}
+                      aria-label="移除"
+                    >
+                      ×
+                    </button>
+                  </div>
+                )
+              )}
+              <span className="muted small">
+                已选 {attachments.filter((a) => a.kind === "image").length} 张图片
+                {attachments.some((a) => a.kind === "text") &&
+                  `、${attachments.filter((a) => a.kind === "text").length} 个文档`}
+              </span>
             </div>
           )}
           <div className="health-attach-row">
@@ -259,13 +335,17 @@ export default function Health() {
               拍照
               <input type="file" accept="image/*" capture="environment" style={{ display: "none" }} onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
             </label>
+            <label className="btn attach-btn">
+              文件
+              <input type="file" accept="*/*" multiple style={{ display: "none" }} onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
+            </label>
           </div>
           <div className="health-input-row">
             <textarea
               className="input health-input"
               rows={2}
               value={input}
-              placeholder="描述症状或健康问题；可附上检查报告图片"
+              placeholder="描述症状或健康问题；可附上报告图片或文件"
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !e.shiftKey) {
@@ -282,7 +362,7 @@ export default function Health() {
         <div className="card note-card">
           <h3>使用说明</h3>
           <p className="muted">先在右上角「接口设置」里填写医学大模型接口地址、模型和 API Key。</p>
-          <p className="muted">支持上传检查报告、化验单、病历的照片或截图（最多 4 张，自动压缩到最长边 1400px）。</p>
+          <p className="muted">支持上传检查报告、化验单、病历的图片/截图（最多 4 张，自动压缩到最长边 1400px），也可上传文件：PDF（文字型提取文字，扫描件按页转图）、Word .docx、TXT/MD/CSV。</p>
           <p className="muted">图片会随问题一起发送给你配置的接口，模型需要支持视觉（多模态）；音频/视频暂不支持。</p>
           <p className="muted">回答由大模型生成，仅供参考，不能替代医生的诊断与处方。对话和 Key 只保存在本机。</p>
         </div>

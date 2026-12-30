@@ -295,7 +295,8 @@ async fn chat_completion_stream(
     let model = if model.trim().is_empty() { "Yixue01".to_string() } else { model.trim().to_string() };
     let url = format!("{base}/chat/completions");
     let client = reqwest::Client::builder()
-        .timeout(Duration::from_secs(240))
+        .connect_timeout(Duration::from_secs(20))
+        .read_timeout(Duration::from_secs(300))
         .build()
         .map_err(|e| format!("初始化请求失败：{e}"))?;
     let mut req = client.post(&url).json(&serde_json::json!({
