@@ -1,7 +1,6 @@
-// OFD -> PDF on-device converter (pure JS, no JVM).
-// Used by the Android build where the bundled Java/iText converter is unavailable.
+// OFD -> preview / PDF on-device renderer (pure JS, no JVM).
 // Pipeline: OFD zip -> preload embedded fonts (opentype.js) -> EasyOFD renders each
-// page to a canvas -> embed JPEG pages into a PDF with pdf-lib.
+// page to a canvas -> JPEG data URLs for preview / pdf-lib pages for export.
 
 import JSZip from "jszip";
 import * as opentype from "opentype.js";
@@ -77,7 +76,7 @@ function dataUrlBytes(dataUrl: string): Uint8Array {
 
 // The renderer draws on a transparent canvas (white comes from CSS); JPEG needs
 // an opaque background, so flatten onto white first.
-function canvasToJpeg(canvas: HTMLCanvasElement, quality: number): Uint8Array {
+function canvasJpegDataUrl(canvas: HTMLCanvasElement, quality: number): string {
   const tmp = document.createElement("canvas");
   tmp.width = canvas.width;
   tmp.height = canvas.height;
@@ -85,21 +84,18 @@ function canvasToJpeg(canvas: HTMLCanvasElement, quality: number): Uint8Array {
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, tmp.width, tmp.height);
   ctx.drawImage(canvas, 0, 0);
-  return dataUrlBytes(tmp.toDataURL("image/jpeg", quality));
+  return tmp.toDataURL("image/jpeg", quality);
 }
 
-export type OfdConvertOptions = {
-  /** Output raster resolution (dots per inch). Default 160. */
-  dpi?: number;
-  onProgress?: (message: string) => void;
+type RenderedOfd = {
+  canvases: HTMLCanvasElement[];
+  pageBoxes: ({ w: number; h: number } | null)[];
 };
 
-export async function convertOfdToPdf(bytes: Uint8Array, opts: OfdConvertOptions = {}): Promise<Uint8Array> {
-  const dpi = Math.min(Math.max(opts.dpi ?? 160, 96), 300);
-  const progress = opts.onProgress ?? (() => {});
+async function renderOfd(bytes: Uint8Array, dpi: number, onProgress: (message: string) => void): Promise<RenderedOfd> {
   const buf = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
 
-  progress("正在解析 OFD…");
+  onProgress("正在解析 OFD…");
   const zip = await JSZip.loadAsync(buf);
   const fonts = await preloadFonts(zip);
   // EasyOFD looks up glyphs on window.glyFont by font file name; feed it everything
@@ -116,11 +112,10 @@ export async function convertOfdToPdf(bytes: Uint8Array, opts: OfdConvertOptions
     ofd.loadFromBlob(new Blob([buf]));
 
     await waitFor(() => (ofd.doc && ofd.doc.ofd && ofd.doc.ofd.docBody ? ofd.doc : null), 20000);
-    progress("正在渲染页面…");
+    onProgress("正在渲染页面…");
 
     const docPages = ofd.doc.ofd.docBody[0]?.docRoot?.pages?.page;
     const pages: any[] = Array.isArray(docPages) ? docPages : docPages ? [docPages] : [];
-    const total = Math.max(pages.length, 1);
 
     // Canvas pixels = (96 dpi CSS px) * devicePixelRatio * zoomSize.
     const dpr = window.devicePixelRatio || 1;
@@ -150,25 +145,52 @@ export async function convertOfdToPdf(bytes: Uint8Array, opts: OfdConvertOptions
     const canvases = Array.from(host.querySelectorAll("canvas")) as HTMLCanvasElement[];
     if (!canvases.length) throw new Error("渲染失败：没有生成页面图像");
 
-    progress(`正在生成 PDF（${canvases.length}/${total} 页）…`);
-    const pdf = await PDFDocument.create();
-    for (let i = 0; i < canvases.length; i++) {
-      const canvas = canvases[i];
-      const jpeg = canvasToJpeg(canvas, 0.9);
-      const img = await pdf.embedJpg(jpeg);
-      const box = pagePhysicalBox(pages, i) ?? {
-        w: (canvas.width / dpi) * MM_PER_INCH,
-        h: (canvas.height / dpi) * MM_PER_INCH,
-      };
-      const pw = (box.w / MM_PER_INCH) * 72;
-      const ph = (box.h / MM_PER_INCH) * 72;
-      const page = pdf.addPage([pw, ph]);
-      page.drawImage(img, { x: 0, y: 0, width: pw, height: ph });
-    }
-    return await pdf.save();
+    const pageBoxes = canvases.map((_, i) => pagePhysicalBox(pages, i));
+    return { canvases, pageBoxes };
   } finally {
     host.remove();
-    const wp = (globalThis as any).watermarkDiv;
-    if (wp && wp.parentNode) wp.parentNode.removeChild(wp);
   }
+}
+
+export type OfdConvertOptions = {
+  /** Output raster resolution (dots per inch). Default 160. */
+  dpi?: number;
+  onProgress?: (message: string) => void;
+};
+
+export type OfdPreviewOptions = {
+  /** Preview raster resolution (dots per inch). Default 110. */
+  dpi?: number;
+  jpegQuality?: number;
+  onProgress?: (message: string) => void;
+};
+
+/** Render the OFD and return one JPEG data URL per page (white background). */
+export async function previewOfd(bytes: Uint8Array, opts: OfdPreviewOptions = {}): Promise<string[]> {
+  const dpi = Math.min(Math.max(opts.dpi ?? 110, 72), 200);
+  const { canvases } = await renderOfd(bytes, dpi, opts.onProgress ?? (() => {}));
+  return canvases.map((c) => canvasJpegDataUrl(c, opts.jpegQuality ?? 0.82));
+}
+
+export async function convertOfdToPdf(bytes: Uint8Array, opts: OfdConvertOptions = {}): Promise<Uint8Array> {
+  const dpi = Math.min(Math.max(opts.dpi ?? 160, 96), 300);
+  const progress = opts.onProgress ?? (() => {});
+  const { canvases, pageBoxes } = await renderOfd(bytes, dpi, progress);
+
+  progress(`正在生成 PDF（${canvases.length} 页）…`);
+  const pdf = await PDFDocument.create();
+  for (let i = 0; i < canvases.length; i++) {
+    const canvas = canvases[i];
+    const jpeg = dataUrlBytes(canvasJpegDataUrl(canvas, 0.9));
+    const img = await pdf.embedJpg(jpeg);
+    const box = pageBoxes[i] ?? {
+      w: (canvas.width / dpi) * MM_PER_INCH,
+      h: (canvas.height / dpi) * MM_PER_INCH,
+    };
+    const pw = (box.w / MM_PER_INCH) * 72;
+    const ph = (box.h / MM_PER_INCH) * 72;
+    const page = pdf.addPage([pw, ph]);
+    page.drawImage(img, { x: 0, y: 0, width: pw, height: ph });
+  }
+  return await pdf.save();
 }

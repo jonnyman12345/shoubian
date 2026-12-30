@@ -11,6 +11,25 @@ export default function Ofd() {
   const [progress, setProgress] = useState("");
   const [output, setOutput] = useState("");
   const [error, setError] = useState("");
+  const [pages, setPages] = useState<string[]>([]);
+  const [previewBusy, setPreviewBusy] = useState(false);
+  const [previewError, setPreviewError] = useState("");
+
+  const startPreview = async (getBytes: () => Promise<Uint8Array>) => {
+    setPages([]);
+    setPreviewError("");
+    setPreviewBusy(true);
+    try {
+      const bytes = await getBytes();
+      const { previewOfd } = await import("../lib/ofd");
+      const imgs = await previewOfd(bytes, { dpi: 110 });
+      setPages(imgs);
+    } catch (e: any) {
+      setPreviewError(String(e?.message ?? e));
+    } finally {
+      setPreviewBusy(false);
+    }
+  };
 
   const pick = async () => {
     const p = await open({ multiple: false, filters: [{ name: "OFD", extensions: ["ofd"] }] });
@@ -18,6 +37,10 @@ export default function Ofd() {
       setInput(p);
       setOutput("");
       setError("");
+      startPreview(async () => {
+        const buf = await invoke<ArrayBuffer>("read_file_bytes", { path: p });
+        return new Uint8Array(buf);
+      });
     }
   };
 
@@ -27,6 +50,7 @@ export default function Ofd() {
     setInput(f.name);
     setOutput("");
     setError("");
+    startPreview(async () => new Uint8Array(await f.arrayBuffer()));
   };
 
   const convert = async () => {
@@ -71,6 +95,8 @@ export default function Ofd() {
     }
   };
 
+  const hasPreview = previewBusy || previewError || pages.length > 0;
+
   return (
     <div className="tool-page">
       <div className="tool-head">
@@ -80,30 +106,54 @@ export default function Ofd() {
         </div>
       </div>
       <div className="pdf-wrap">
-        <div className="card form-card">
-          <div className="row gap">
-            {isAndroid ? (
-              <label className="btn" style={{ margin: 0 }}>
-                选择 OFD…
-                <input
-                  type="file"
-                  accept="*/*"
-                  style={{ display: "none" }}
-                  onChange={(e) => pickAndroid(e.target.files?.[0] ?? null)}
-                />
-              </label>
-            ) : (
-              <button className="btn" onClick={pick}>选择 OFD…</button>
-            )}
-            <span className="file-name">{input || "还没有选择文件"}</span>
+        <div className="ofd-main">
+          <div className="card form-card">
+            <div className="row gap">
+              {isAndroid ? (
+                <label className="btn" style={{ margin: 0 }}>
+                  选择 OFD…
+                  <input
+                    type="file"
+                    accept="*/*"
+                    style={{ display: "none" }}
+                    onChange={(e) => pickAndroid(e.target.files?.[0] ?? null)}
+                  />
+                </label>
+              ) : (
+                <button className="btn" onClick={pick}>选择 OFD…</button>
+              )}
+              <span className="file-name">{input || "还没有选择文件"}</span>
+            </div>
+            <button className="btn primary" style={{ marginTop: 16 }} onClick={convert} disabled={busy || !input}>
+              {busy ? "转换中…" : "转换并保存 PDF"}
+            </button>
+            {progress && <div className="muted small" style={{ marginTop: 8 }}>{progress}</div>}
+            {output && <div className="ok-box">已生成：{output}</div>}
+            {error && <div className="error-box">{error}</div>}
           </div>
-          <button className="btn primary" style={{ marginTop: 16 }} onClick={convert} disabled={busy || !input}>
-            {busy ? "转换中…" : "转换并保存 PDF"}
-          </button>
-          {progress && <div className="muted small" style={{ marginTop: 8 }}>{progress}</div>}
-          {output && <div className="ok-box">已生成：{output}</div>}
-          {error && <div className="error-box">{error}</div>}
+
+          {hasPreview && (
+            <div className="card ofd-preview-card">
+              <div className="ofd-preview-head">
+                <h3>文档预览</h3>
+                {pages.length > 0 && <span className="muted small">共 {pages.length} 页</span>}
+              </div>
+              {previewBusy && <p className="muted">正在渲染预览…</p>}
+              {previewError && <div className="error-box">预览失败：{previewError}</div>}
+              {pages.length > 0 && (
+                <div className="ofd-preview-scroll">
+                  {pages.map((src, i) => (
+                    <div className="ofd-preview-page" key={i}>
+                      <img src={src} alt={`第 ${i + 1} 页`} />
+                      <span className="ofd-preview-num">{i + 1} / {pages.length}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </div>
+
         <div className="card note-card">
           <h3>说明</h3>
           <p className="muted">
@@ -111,7 +161,7 @@ export default function Ofd() {
               ? "在手机上直接解析 OFD 并生成 PDF，保存到 Download 目录；文字以图像形式呈现，适合查看、转发与打印。"
               : "使用 ofdrw-converter 的 iText 引擎，保留中文文本与版式。"}
           </p>
-          <p className="muted">当前版本提供 OFD → PDF 转换；OFD 原样预览/打印可先用转换后的 PDF。</p>
+          <p className="muted">选中文件后先在本页显示各页预览，确认无误再转换并保存 PDF。</p>
         </div>
       </div>
     </div>

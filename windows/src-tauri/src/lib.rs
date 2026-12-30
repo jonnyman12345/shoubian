@@ -154,6 +154,12 @@ fn read_text_file(path: String) -> Result<String, String> {
 }
 
 #[tauri::command]
+fn read_file_bytes(path: String) -> Result<tauri::ipc::Response, String> {
+    let bytes = std::fs::read(&path).map_err(|e| format!("读取文件失败：{e}"))?;
+    Ok(tauri::ipc::Response::new(bytes))
+}
+
+#[tauri::command]
 fn zip_create(paths: Vec<String>, out: String) -> Result<usize, String> {
     let file = File::create(&out).map_err(|e| format!("创建压缩包失败：{e}"))?;
     let mut zw = zip::ZipWriter::new(file);
@@ -1774,6 +1780,7 @@ pub fn run() {
             list_dir,
             rename_batch,
             read_text_file,
+            read_file_bytes,
             zip_create,
             unzip_to,
             chat_completion,
