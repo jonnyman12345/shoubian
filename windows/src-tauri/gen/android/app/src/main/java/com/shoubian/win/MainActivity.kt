@@ -12,38 +12,58 @@ import androidx.core.view.WindowInsetsCompat
 class MainActivity : TauriActivity() {
   private var insetTopPx = 0f
   private var insetBottomPx = 0f
+  private var webView: WebView? = null
 
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
 
-    val root = findViewById<View>(android.R.id.content)
-    ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
-      val sys = insets.getInsets(
-        WindowInsetsCompat.Type.systemBars() or
-          WindowInsetsCompat.Type.tappableElement() or
-          WindowInsetsCompat.Type.mandatorySystemGestures() or
-          WindowInsetsCompat.Type.displayCutout()
-      )
-      insetTopPx = sys.top.toFloat()
-      insetBottomPx = sys.bottom.toFloat()
+    val decor = window.decorView
+    ViewCompat.setOnApplyWindowInsetsListener(decor) { _, insets ->
+      readInsets(insets)
+      pushCssVars()
       insets
     }
 
-    // edge-to-edge 下 WebView 会画到状态栏 / 导航栏下面，把系统栏高度暴露给页面
-    // WebView 由 Tauri 稍后创建，轮询直到找到为止
-    val decor = window.decorView
+    // WebView 由 Tauri 稍后创建：找到后注册 JS 桥 + 周期性把系统栏高度写进 CSS 变量
+    // （addJavascriptInterface 若晚于页面加载，已有页面上下文拿不到，所以再用 evaluateJavascript 兜底）
     object : Runnable {
-      var tries = 0
+      private var ticks = 0
       override fun run() {
-        val wv = findWebView(decor)
-        if (wv != null) {
-          wv.addJavascriptInterface(SafeAreaBridge(), "__sbInsets")
-          return
+        if (webView == null) {
+          webView = findWebView(decor)
+          webView?.let {
+            it.addJavascriptInterface(SafeAreaBridge(), "__sbInsets")
+            ViewCompat.getRootWindowInsets(decor)?.let { ins -> readInsets(ins) }
+          }
         }
-        if (tries++ < 60) decor.postDelayed(this, 200)
+        pushCssVars()
+        ticks++
+        if (ticks < 60) decor.postDelayed(this, 500)
       }
     }.run()
+  }
+
+  private fun readInsets(insets: androidx.core.view.WindowInsetsCompat) {
+    val sys = insets.getInsets(
+      WindowInsetsCompat.Type.systemBars() or
+        WindowInsetsCompat.Type.tappableElement() or
+        WindowInsetsCompat.Type.mandatorySystemGestures() or
+        WindowInsetsCompat.Type.displayCutout()
+    )
+    insetTopPx = sys.top.toFloat()
+    insetBottomPx = sys.bottom.toFloat()
+  }
+
+  private fun pushCssVars() {
+    val wv = webView ?: return
+    val d = resources.displayMetrics.density
+    val top = insetTopPx / d
+    val bottom = insetBottomPx / d
+    if (top <= 0f && bottom <= 0f) return
+    val js = "document.documentElement.style.setProperty('--sb-top','" + top +
+      "px');document.documentElement.style.setProperty('--sb-bottom','" + bottom + "px');"
+    wv.post { wv.evaluateJavascript(js, null) }
   }
 
   inner class SafeAreaBridge {

@@ -12,8 +12,8 @@ function applySystemInsets() {
   try {
     const top = Number(bridge.top()) || 0;
     const bottom = Number(bridge.bottom()) || 0;
-    root.style.setProperty("--sb-top", top.toFixed(1) + "px");
-    root.style.setProperty("--sb-bottom", bottom.toFixed(1) + "px");
+    if (top > 0) root.style.setProperty("--sb-top", top.toFixed(1) + "px");
+    if (bottom > 0) root.style.setProperty("--sb-bottom", bottom.toFixed(1) + "px");
   } catch {
     /* 忽略 */
   }
