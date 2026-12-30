@@ -81,7 +81,7 @@ const TOOLS_ALL: { id: ToolId; name: string; desc: string; icon: string; color: 
 const MOBILE_IDS = new Set<ToolId>([
   "calculator", "calendar", "currency", "qr",
   "mergePdf", "pdfTools", "imagesToPdf",
-  "markdown", "ocr", "health", "parcel", "meeting", "idPhoto",
+  "markdown", "ocr", "health", "parcel", "meeting", "idPhoto", "ofd",
 ]);
 const TOOLS = isAndroid ? TOOLS_ALL.filter((t) => MOBILE_IDS.has(t.id)) : TOOLS_ALL;
 
@@ -115,7 +115,7 @@ export default function App() {
           ))}
         </nav>
         <div className="side-footer">
-          <div>{isAndroid ? "手边 Android 版 0.6.8" : "手边 Windows 版 0.6.8"}</div>
+          <div>{isAndroid ? "手边 Android 版 0.6.9" : "手边 Windows 版 0.6.9"}</div>
           <button className="about-link" onClick={() => setShowAbout(true)}>关于软件</button>
           <div className="side-muted">文件只在本机处理</div>
         </div>
@@ -169,7 +169,7 @@ function Home({ onOpen, onAbout }: { onOpen: (id: ToolId) => void; onAbout: () =
         </div>
       </div>
       {isAndroid && (
-        <div className="mobile-note">Android 版：文件保存到手机「下载」目录（Download）；视频、OFD、系统等桌面专属工具暂未包含。</div>
+        <div className="mobile-note">Android 版：文件保存到手机「下载」目录（Download）；视频、系统、电子书等桌面专属工具暂未包含。</div>
       )}
       {groups.map((g) => (
         <section key={g} className="home-group">
