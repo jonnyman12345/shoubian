@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getVersion } from "@tauri-apps/api/app";
-import { mobileGroupTools, TOOLS, ToolId } from "./toolMeta";
+import { TOOLS, ToolId, ToolMeta } from "./toolMeta";
 import { renderTool } from "./toolRegistry";
 import ToolIcon from "./components/ToolIcon";
 import AboutModal from "./components/AboutModal";
@@ -8,6 +8,10 @@ import UpdateChecker from "./components/UpdateChecker";
 import Health from "./tools/Health";
 
 type Tab = "tools" | "health" | "mine";
+
+const QUICK_IDS: ToolId[] = ["calculator", "calendar", "parcel", "qr"];
+const FILE_IDS: ToolId[] = ["ofd", "mergePdf", "pdfTools", "imagesToPdf"];
+const MORE_IDS: ToolId[] = ["meeting", "idPhoto", "markdown", "currency"];
 
 function interfaceHost() {
   try {
@@ -25,9 +29,8 @@ export default function MobileApp() {
   const [tab, setTab] = useState<Tab>("tools");
   const [tool, setTool] = useState<ToolId | "home">("home");
   const [q, setQ] = useState("");
-  const [group, setGroup] = useState("全部");
   const [about, setAbout] = useState(false);
-  const [version, setVersion] = useState("0.6.13");
+  const [version, setVersion] = useState("0.6.15");
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -39,20 +42,19 @@ export default function MobileApp() {
     if (scrollRef.current) scrollRef.current.scrollTop = 0;
   }, [tab, tool]);
 
-  const groups = useMemo(() => mobileGroupTools(), []);
-  const chipTitles = useMemo(() => ["全部", ...groups.map((g) => g.title)], [groups]);
-
   const qq = q.trim().toLowerCase();
-  const filtered = groups
-    .map((g) => ({
-      title: g.title,
-      tools: g.tools.filter((t) => {
-        const okGroup = group === "全部" || g.title === group;
-        const okQ = !qq || (t.name + t.desc).toLowerCase().includes(qq);
-        return okGroup && okQ;
-      }),
-    }))
-    .filter((g) => g.tools.length > 0);
+  const searchResults = qq
+    ? TOOLS.filter((t) => (t.name + t.desc).toLowerCase().includes(qq))
+    : [];
+
+  const pick = (ids: ToolId[]) =>
+    ids
+      .map((id) => TOOLS.find((t) => t.id === id))
+      .filter((t): t is ToolMeta => !!t);
+  const quickTools = pick(QUICK_IDS);
+  const fileTools = pick(FILE_IDS);
+  const moreTools = pick(MORE_IDS);
+  const ocr = TOOLS.find((t) => t.id === "ocr");
 
   const openTool = (id: ToolId) => {
     if (id === "health") {
@@ -96,7 +98,7 @@ export default function MobileApp() {
                     <span className="m-logo">手</span>
                     <span className="m-brand-t">
                       <strong>手边</strong>
-                      <em>{TOOLS.length} 个工具 · 文件只在本机处理</em>
+                      <em>常用工具 · 文件只在本机处理</em>
                     </span>
                   </div>
                   <button className="m-pill" onClick={() => setAbout(true)}>
@@ -119,26 +121,10 @@ export default function MobileApp() {
                   />
                 </div>
 
-                <nav className="m-chips" aria-label="分类">
-                  {chipTitles.map((c) => (
-                    <button
-                      key={c}
-                      className={"m-chip" + (group === c ? " active" : "")}
-                      onClick={() => setGroup(c)}
-                    >
-                      {c}
-                    </button>
-                  ))}
-                </nav>
-
-                {filtered.map((g) => (
-                  <section key={g.title} className="m-group">
-                    <h2 className="m-group-title">
-                      {g.title}
-                      <span>{g.tools.length}</span>
-                    </h2>
+                {qq ? (
+                  <>
                     <div className="m-grid">
-                      {g.tools.map((t) => (
+                      {searchResults.map((t) => (
                         <button key={t.id} className="m-card" onClick={() => openTool(t.id)}>
                           <span className="m-card-top">
                             <ToolIcon id={t.id} />
@@ -149,11 +135,64 @@ export default function MobileApp() {
                         </button>
                       ))}
                     </div>
-                  </section>
-                ))}
+                    {searchResults.length === 0 && (
+                      <p className="m-empty">没有找到相关工具，换个词试试。</p>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <button className="m-hero" onClick={() => openTool("health")}>
+                      <span className="m-hero-kicker">AI · 医学问答</span>
+                      <strong>健康小助手</strong>
+                      <em>上传体检报告 / 化验单，直接问</em>
+                      <span className="m-hero-btn">问一问 →</span>
+                    </button>
 
-                {filtered.length === 0 && (
-                  <p className="m-empty">没有找到相关工具，换个词试试。</p>
+                    <div className="m-sec"><span>常用</span></div>
+                    <div className="m-quick">
+                      {quickTools.map((t) => (
+                        <button key={t.id} className="m-q" onClick={() => openTool(t.id)}>
+                          <ToolIcon id={t.id} className="sm" />
+                          <span>{t.name}</span>
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="m-sec"><span>文件工具</span></div>
+                    <div className="m-files">
+                      {fileTools.map((t) => (
+                        <button
+                          key={t.id}
+                          className={"m-f" + (t.id === "ofd" ? " hl" : "")}
+                          onClick={() => openTool(t.id)}
+                        >
+                          <ToolIcon id={t.id} />
+                          <span className="m-f-name">{t.name}</span>
+                          <span className="m-f-desc">{t.desc}</span>
+                        </button>
+                      ))}
+                      {ocr && (
+                        <button className="m-f wide" onClick={() => openTool("ocr")}>
+                          <ToolIcon id="ocr" />
+                          <span className="m-f-txt">
+                            <span className="m-f-name">{ocr.name}</span>
+                            <span className="m-f-desc">{ocr.desc}</span>
+                          </span>
+                          <span className="m-card-arrow">›</span>
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="m-sec"><span>更多</span></div>
+                    <div className="m-more">
+                      {moreTools.map((t) => (
+                        <button key={t.id} className="m-m" onClick={() => openTool(t.id)}>
+                          <ToolIcon id={t.id} className="sm" />
+                          <span>{t.name}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </>
                 )}
 
                 <p className="m-foot">Android 版 {version} · 文件保存在手机「下载」目录</p>
