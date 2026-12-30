@@ -225,17 +225,15 @@ export default function IDPhoto() {
         <div className="idphoto-cam">
           <video ref={videoRef} className="idphoto-cam-video" autoPlay playsInline muted />
           <div className="idphoto-cam-wrap" aria-hidden="true">
-            <svg viewBox="0 0 300 420">
-              <defs>
-                <mask id="sbCamMask">
-                  <rect x="0" y="0" width="300" height="420" fill="#fff" />
-                  <ellipse cx="150" cy="150" rx="64" ry="78" fill="#000" />
-                  <path d="M40 372 C 40 302 84 258 150 258 C 216 258 260 302 260 372 Z" fill="#000" />
-                </mask>
-              </defs>
-              <rect x="0" y="0" width="300" height="420" fill="rgba(0,0,0,.42)" mask="url(#sbCamMask)" />
-              <ellipse cx="150" cy="150" rx="64" ry="78" fill="none" stroke="rgba(255,255,255,.92)" strokeWidth="2" strokeDasharray="7 5" />
-              <path d="M40 372 C 40 302 84 258 150 258 C 216 258 260 302 260 372" fill="none" stroke="rgba(255,255,255,.92)" strokeWidth="2" strokeDasharray="7 5" />
+            <svg viewBox="0 0 300 380">
+              <path
+                d="M26 356 C 26 292 70 232 120 204 A 60 74 0 1 1 180 204 C 230 232 274 292 274 356"
+                fill="none"
+                stroke="rgba(255,255,255,.95)"
+                strokeWidth="2.6"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
             </svg>
             <span>头部居中、肩膀放入框内</span>
           </div>

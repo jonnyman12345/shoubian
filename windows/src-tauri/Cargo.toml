@@ -1,6 +1,6 @@
 [package]
 name = "shoubian-win"
-version = "0.6.23"
+version = "0.6.24"
 description = "手边 Windows 版"
 authors = ["Shoubian"]
 edition = "2021"
