@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { removeBackground } from "@imgly/background-removal";
 import { saveBytes } from "../lib/save";
 
@@ -29,6 +29,50 @@ export default function IDPhoto() {
   const [error, setError] = useState("");
   const imgRef = useRef<HTMLImageElement | null>(null);
   const fileRef = useRef<File | null>(null);
+  const [camOpen, setCamOpen] = useState(false);
+  const [camErr, setCamErr] = useState("");
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+
+  // 打开相机：取前置摄像头预览，关闭时释放
+  useEffect(() => {
+    if (!camOpen) return;
+    let cancelled = false;
+    setCamErr("");
+    navigator.mediaDevices
+      .getUserMedia({ video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false })
+      .then((stream) => {
+        if (cancelled) {
+          stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+        streamRef.current = stream;
+        if (videoRef.current) videoRef.current.srcObject = stream;
+      })
+      .catch((e) => setCamErr(String(e?.message ?? e)));
+    return () => {
+      cancelled = true;
+      streamRef.current?.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
+    };
+  }, [camOpen]);
+
+  const shoot = () => {
+    const v = videoRef.current;
+    if (!v || !v.videoWidth) {
+      setCamErr("相机还没准备好，请稍候再按快门");
+      return;
+    }
+    const canvas = document.createElement("canvas");
+    canvas.width = v.videoWidth;
+    canvas.height = v.videoHeight;
+    canvas.getContext("2d")!.drawImage(v, 0, 0, canvas.width, canvas.height);
+    canvas.toBlob((blob) => {
+      if (!blob) return;
+      pick(new File([blob], "camera.jpg", { type: "image/jpeg" }));
+      setCamOpen(false);
+    }, "image/jpeg", 0.94);
+  };
 
   const pick = (f: File | null) => {
     if (!f) return;
@@ -122,6 +166,7 @@ export default function IDPhoto() {
             <input type="file" accept="image/*" onChange={(e) => pick(e.target.files?.[0] ?? null)} />
             <span>{srcUrl ? "点击更换照片" : "点击选择一张人像照片"}</span>
           </label>
+          <button className="btn idphoto-cam-btn" onClick={() => setCamOpen(true)}>📷 用相机拍摄（带头部取景框）</button>
           {srcUrl && (
             <>
               <div className="row gap" style={{ marginTop: 14, flexWrap: "wrap" }}>
@@ -170,11 +215,26 @@ export default function IDPhoto() {
         </div>
         <div className="card note-card">
           <h3>说明</h3>
+          <p className="muted">「用相机拍摄」会打开前置摄像头，把头部放进取景框中央后按快门即可。</p>
           <p className="muted">点「去除背景」会下载本地抠图模型（首次需联网），然后选择底色与规格。</p>
           <p className="muted">预览为近似效果，导出会按规格像素重新绘制；可用缩放/上下位置微调。</p>
           <p className="muted">不同机构对头部比例、露耳等有额外要求，请自行确认。</p>
         </div>
       </div>
+      {camOpen && (
+        <div className="idphoto-cam">
+          <video ref={videoRef} className="idphoto-cam-video" autoPlay playsInline muted />
+          <div className="idphoto-cam-guide">
+            <span>头部放入框内</span>
+          </div>
+          <button className="idphoto-cam-cancel" onClick={() => setCamOpen(false)}>取消</button>
+          <div className="idphoto-cam-bottom">
+            <button className="idphoto-cam-shutter" onClick={shoot} aria-label="拍照" />
+            <span className="idphoto-cam-tip">正对镜头 · 光线充足</span>
+          </div>
+          {camErr && <div className="idphoto-cam-err">相机不可用：{camErr}</div>}
+        </div>
+      )}
     </div>
   );
 }
