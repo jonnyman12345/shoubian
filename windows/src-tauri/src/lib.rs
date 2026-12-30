@@ -1,3 +1,4 @@
+mod wifi;
 use serde::{Deserialize, Serialize};
 use tauri::Manager;
 use tauri::Emitter;
@@ -1909,6 +1910,7 @@ pub fn run() {
             video_review,
             save_to_downloads,
             check_app_update,
+            wifi::wifi_diagnose,
             download_update,
             install_update
         ])

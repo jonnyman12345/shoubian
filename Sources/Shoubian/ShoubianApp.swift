@@ -136,6 +136,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let code = MainActor.assumeIsolated { SelfTest.parcelQueryCLI(number: args[i + 1]) }
             exit(code)
         }
+        if args.contains("--wifi-test") {
+            let r = MainActor.assumeIsolated { WiFiEngine.diagnose() }
+            let enc = JSONEncoder()
+            enc.outputFormatting = [.prettyPrinted, .sortedKeys]
+            if let d = try? enc.encode(r), let s = String(data: d, encoding: .utf8) { print(s) }
+            exit(0)
+        }
         if args.contains("--parcel-demo") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
                 NotificationCenter.default.post(name: .shoubianParcelDemo, object: nil)

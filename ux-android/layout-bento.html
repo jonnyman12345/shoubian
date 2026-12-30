@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>手边 · 布局方案 E（Bento 仪表盘）</title>
+<link rel="stylesheet" href="ui-calm.css?v=4">
+<link rel="stylesheet" href="layout-bento.css?v=1">
+<script>
+(function () {
+  var s = new URLSearchParams(location.search).get("style") || "space";
+  var l = document.createElement("link");
+  l.rel = "stylesheet";
+  l.href = "theme-" + s + ".css?v=3";
+  document.head.appendChild(l);
+})();
+</script>
+</head>
+<body>
+<div class="phone">
+  <section class="screen active">
+    <header class="b-top">
+      <span class="b-brand">
+        <span class="b-logo">手</span>
+        <span class="b-name">
+          <strong>手边</strong>
+          <em>14 个工具 · 本机运行</em>
+        </span>
+      </span>
+      <span class="b-ver">v0.6.12</span>
+    </header>
+
+    <div class="search b-search">
+      <span class="search-ico">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+      </span>
+      <input placeholder="搜索工具">
+    </div>
+
+    <!-- Hero：健康小助手 -->
+    <button class="b-hero">
+      <span class="b-kicker">AI · 医学问答</span>
+      <strong>健康小助手</strong>
+      <em>上传体检报告 / 化验单，直接问</em>
+      <span class="b-hero-btn">问一问 →</span>
+    </button>
+
+    <div class="b-sec"><span>常用</span><i>04</i></div>
+    <div class="b-quick">
+      <button class="b-q">
+        <span class="b-q-ico"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="3"/><path d="M8 8h8"/><path d="M8 13h2M14 13h2M8 17h2M14 17h2"/></svg></span>
+        <span>计算器</span>
+      </button>
+      <button class="b-q">
+        <span class="b-q-ico"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M8 3v4M16 3v4"/></svg></span>
+        <span>日历</span>
+      </button>
+      <button class="b-q">
+        <span class="b-q-ico"><svg viewBox="0 0 24 24"><path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4"/><path d="M12 12v8"/></svg></span>
+        <span>快递</span>
+      </button>
+      <button class="b-q">
+        <span class="b-q-ico"><svg viewBox="0 0 24 24"><rect x="5" y="5" width="5" height="5" rx="1"/><rect x="14" y="5" width="5" height="5" rx="1"/><rect x="5" y="14" width="5" height="5" rx="1"/><path d="M14 14h2v2M18 18h1M14 18h1M18 14h1"/></svg></span>
+        <span>二维码</span>
+      </button>
+    </div>
+
+    <div class="b-sec"><span>文件工具</span><i>05</i></div>
+    <div class="b-files">
+      <button class="b-f hl">
+        <span class="b-f-ico"><svg viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/><circle cx="12" cy="14" r="2.6"/></svg></span>
+        <span class="b-f-name">OFD 转换</span>
+        <span class="b-f-desc">OFD 转 PDF，可先看预览</span>
+      </button>
+      <button class="b-f">
+        <span class="b-f-ico"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="11" height="15" rx="2"/><rect x="9" y="6" width="11" height="15" rx="2"/><path d="M12 12h5M12 15h5"/></svg></span>
+        <span class="b-f-name">合并 PDF</span>
+        <span class="b-f-desc">多个 PDF 排序合并</span>
+      </button>
+      <button class="b-f">
+        <span class="b-f-ico"><svg viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/><path d="M10 12h5M10 16h5"/></svg></span>
+        <span class="b-f-name">PDF 工具</span>
+        <span class="b-f-desc">提取 · 删除 · 旋转</span>
+      </button>
+      <button class="b-f">
+        <span class="b-f-ico"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="M4 17l4.5-4 3 2.6 2.5-2.2L20 17"/></svg></span>
+        <span class="b-f-name">图片转 PDF</span>
+        <span class="b-f-desc">JPG / PNG 每张一页</span>
+      </button>
+      <button class="b-f wide">
+        <span class="b-f-ico"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="14" rx="2"/><path d="M8 8h5M8 12h8"/></svg></span>
+        <span class="b-f-txt">
+          <span class="b-f-name">OCR 识字</span>
+          <span class="b-f-desc">截图 / 照片识别中英文</span>
+        </span>
+        <span class="chev">›</span>
+      </button>
+    </div>
+
+    <div class="b-sec"><span>更多</span><i>04</i></div>
+    <div class="b-more">
+      <button class="b-m">
+        <span class="b-m-ico"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M6 11a6 6 0 0 0 12 0"/><path d="M12 17v4M9 21h6"/></svg></span>
+        <span>会议纪要</span>
+      </button>
+      <button class="b-m">
+        <span class="b-m-ico"><svg viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="3"/><circle cx="12" cy="10" r="2.4"/><path d="M8.5 17c.8-1.6 2-2.2 3.5-2.2s2.7.6 3.5 2.2"/></svg></span>
+        <span>证件照</span>
+      </button>
+      <button class="b-m">
+        <span class="b-m-ico"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="3"/><path d="M7 15V9l3 3 3-3v6"/><path d="M16 9v6M14 13l2 2 2-2"/></svg></span>
+        <span>MD 编辑器</span>
+      </button>
+      <button class="b-m">
+        <span class="b-m-ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M9 9.5c0-1.3 1.3-2 3-2s3 .8 3 2-1.3 2-3 2-3 .8-3 2 1.3 2 3 2 3-.8 3-2"/><path d="M12 6v12"/></svg></span>
+        <span>货币换算</span>
+      </button>
+    </div>
+  </section>
+
+  <nav class="tabbar">
+    <button class="tab active">
+      <svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg>
+      <span>工具</span>
+    </button>
+    <button class="tab">
+      <svg viewBox="0 0 24 24"><path d="M20 11.5a7.5 7.5 0 0 1-10.9 6.6L4 19.5l1.5-4.5A7.5 7.5 0 1 1 20 11.5z"/><path d="M9 11h6M12 8v6"/></svg>
+      <span>健康</span>
+    </button>
+    <button class="tab">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.6"/><path d="M5 20c1-3.6 3.8-5.4 7-5.4S18 16.4 19 20"/></svg>
+      <span>我的</span>
+    </button>
+  </nav>
+</div>
+</body>
+</html>

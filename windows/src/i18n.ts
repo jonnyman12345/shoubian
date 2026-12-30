@@ -92,6 +92,8 @@ const EN: Record<string, string> = {
   "录音/音频转写 · Markdown": "Transcribe audio to Markdown",
   "证件照": "ID Photo",
   "抠图 · 底色 · 规格裁剪": "Cutout · background · sizing",
+  "Wi-Fi 排查": "Wi-Fi Checkup",
+  "延迟尖峰 · 信道干扰 · DNS/VPN": "Latency spikes · channel · DNS/VPN",
   "OFD 转换": "OFD to PDF",
   "OFD 转 PDF": "Convert OFD with preview",
   "OCR 识字": "OCR",

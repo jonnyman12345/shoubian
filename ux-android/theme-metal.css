@@ -1,0 +1,61 @@
+/* 方案 D · 钛黑（石墨暗色 + 电光青柠） */
+:root {
+  --bg: #0D0F12;
+  --paper: #16191F;
+  --ink: #E9EDF2;
+  --ink2: #B2BBC6;
+  --ink3: #A6B0BC;
+  --line: rgba(255, 255, 255, .09);
+  --line2: rgba(255, 255, 255, .05);
+  --primary: #C6F432;
+  --primary-soft: rgba(198, 244, 50, .12);
+  --ok: #C6F432;
+  --ok-soft: rgba(198, 244, 50, .12);
+  --sh-soft: 0 1px 2px rgba(0, 0, 0, .4);
+}
+body { background: #07080A; color: var(--ink); }
+.phone {
+  background-color: #0D0F12;
+  background-image:
+    radial-gradient(100% 60% at 50% -10%, rgba(198, 244, 50, .10), transparent 55%),
+    linear-gradient(rgba(255, 255, 255, .035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, .035) 1px, transparent 1px);
+  background-size: auto, 28px 28px, 28px 28px;
+}
+.logo { background: #C6F432; color: #0D0F12; box-shadow: 0 0 0 1px rgba(198, 244, 50, .5), 0 0 22px rgba(198, 244, 50, .25); }
+.logo.soft { background: rgba(198, 244, 50, .12); color: #C6F432; box-shadow: none; }
+.pill { background: #1A1D23; border-color: var(--line); color: var(--ink2); }
+.search { background: #15181D; box-shadow: none; }
+.search-ico svg { stroke: var(--ink3); }
+.tc-icon { background: rgba(198, 244, 50, .10); color: #C6F432; box-shadow: inset 0 0 0 1px rgba(198, 244, 50, .14); }
+.tool-card { background: linear-gradient(180deg, #191C22, #14171C); border-color: var(--line); box-shadow: 0 8px 22px rgba(0, 0, 0, .4); }
+.tool-card:active { background: #1D2127; }
+.tc-arrow, .chev { color: #4B525B; }
+.chip { background: #15181D; }
+.chip.active { background: #C6F432; border-color: #C6F432; color: #0D0F12; }
+.tabbar { background: rgba(11, 13, 16, .95); border-top-color: var(--line); }
+.tab.active { color: #C6F432; }
+.update-card, .list, .file-card, .preview-wrap { background: linear-gradient(180deg, #191C22, #14171C); border-color: var(--line); }
+.row-item { border-bottom-color: var(--line2); }
+.btn.primary { background: #C6F432; color: #0D0F12; box-shadow: 0 8px 22px rgba(198, 244, 50, .22); }
+.btn.ghost { background: #15181D; border-color: var(--line); color: var(--ink2); }
+.att, .composer-row input { background: #12151A; border-color: var(--line); color: var(--ink); }
+.composer { background: rgba(13, 15, 19, .95); border-top-color: var(--line); }
+.msg.me .bubble { background: #C6F432; color: #0D0F12; border-color: transparent; }
+.shot { background: linear-gradient(140deg, #21262D, #171B20); color: #9AA4B0; }
+.ai-note, .muted { color: var(--ink3); }
+.paper { background: #12151A; border-color: var(--line); }
+.p-title { color: #8A93A0; }
+.p-row span { background: #20252C; }
+.p-grid i { background: #1C2127; }
+.p-stamp { border-color: rgba(198, 244, 50, .45); color: rgba(198, 244, 50, .75); }
+.toast { background: #C6F432; color: #0D0F12; }
+.sheet { background: #13161A; }
+.sheet-handle { background: #2A2F36; }
+.send { background: #C6F432; color: #0D0F12; }
+
+/* 钛黑下把蓝色强调统一成青柠 */
+.l-tab.active::after { background: #C6F432; }
+.l-cnt { color: #C6F432; }
+.l-d.active { background: rgba(198, 244, 50, .16); color: #C6F432; }
+.l-ico { background: rgba(198, 244, 50, .10); box-shadow: inset 0 0 0 1px rgba(198, 244, 50, .16); color: #C6F432; }

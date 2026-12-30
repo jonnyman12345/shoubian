@@ -26,6 +26,7 @@ struct HomeView: View {
                         imagesCard
                         idphotoCard
                         parcelCard
+                        wifiCard
                         archiveCard
                         videoCard
                         videoCutCard
@@ -177,6 +178,19 @@ struct HomeView: View {
             dropHint: "支持 20+ 快递公司",
             buttonTitle: "查快递…",
             action: { app.tool = .parcel }
+        )
+    }
+
+    private var wifiCard: some View {
+        ToolCard(
+            title: "Wi-Fi 排查",
+            desc: "只读诊断 Wi-Fi 延迟尖峰、信道干扰与 VPN / DNS，给出优化建议与复测对比。",
+            icon: "wifi",
+            iconColors: [Color(hex: 0x67C7FF), Color(hex: 0x0E7FD6)],
+            glow: Color(hex: 0x0E7FD6).opacity(0.10),
+            dropHint: "只读诊断 · 不改配置",
+            buttonTitle: "开始排查",
+            action: { app.tool = .wifi }
         )
     }
 

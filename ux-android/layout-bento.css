@@ -1,0 +1,142 @@
+/* 布局方案 E · Bento 仪表盘（首页） */
+
+.screen { padding: 16px 16px 0; }
+.phone { padding-bottom: 0; }
+
+.b-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.b-brand { display: flex; align-items: center; gap: 9px; }
+.b-logo {
+  width: 34px; height: 34px; flex: none;
+  border-radius: 10px;
+  background: linear-gradient(145deg, #3B82F6, #22D3EE);
+  color: #fff; font-size: 16px; font-weight: 700;
+  display: grid; place-items: center;
+  box-shadow: 0 0 0 1px rgba(120, 190, 255, .3), 0 4px 14px rgba(50, 120, 255, .4);
+}
+.b-name { display: flex; flex-direction: column; gap: 2px; }
+.b-name strong { font-size: 17px; font-weight: 700; letter-spacing: .3px; line-height: 1.1; }
+.b-name em { font-style: normal; font-size: 10.5px; color: var(--ink3); }
+.b-ver {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10.5px; letter-spacing: .4px;
+  padding: 4px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--line);
+  color: var(--ink3);
+  background: var(--paper);
+}
+
+.b-search { margin-bottom: 14px; }
+
+/* Hero */
+.b-hero {
+  position: relative;
+  display: flex; flex-direction: column; align-items: flex-start;
+  width: 100%;
+  padding: 16px;
+  margin: 0 0 16px;
+  text-align: left;
+  border-radius: 18px;
+  border: 1px solid rgba(96, 150, 255, .32);
+  background:
+    radial-gradient(120% 160% at 100% 0%, rgba(34, 211, 238, .28), transparent 55%),
+    linear-gradient(150deg, rgba(59, 130, 246, .34), rgba(16, 24, 42, .92) 70%);
+  box-shadow: 0 12px 30px rgba(20, 70, 180, .28), inset 0 1px 0 rgba(160, 200, 255, .14);
+  overflow: hidden;
+}
+.b-hero::after {
+  content: "";
+  position: absolute; right: -34px; top: -40px;
+  width: 150px; height: 150px;
+  border-radius: 50%;
+  border: 1px solid rgba(140, 200, 255, .28);
+  box-shadow: 0 0 0 20px rgba(120, 180, 255, .06), 0 0 0 44px rgba(120, 180, 255, .03);
+  pointer-events: none;
+}
+.b-kicker {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px; letter-spacing: 1.6px; text-transform: uppercase;
+  color: #8FC6FF;
+}
+.b-hero strong { margin-top: 6px; font-size: 20px; font-weight: 700; color: var(--ink); letter-spacing: .4px; }
+.b-hero em { margin-top: 4px; font-style: normal; font-size: 12px; color: var(--ink2); }
+.b-hero-btn {
+  margin-top: 13px;
+  height: 34px; padding: 0 14px;
+  border: 0; border-radius: 10px;
+  background: linear-gradient(145deg, #2F6BFF, #35B7FF);
+  color: #fff; font-size: 12.5px; font-weight: 600;
+  box-shadow: 0 6px 16px rgba(50, 130, 255, .4);
+}
+
+/* 分组标题 */
+.b-sec {
+  display: flex; align-items: baseline; justify-content: space-between;
+  margin: 0 2px 9px;
+  font-size: 12.5px; font-weight: 600; color: var(--ink2); letter-spacing: .5px;
+}
+.b-sec i { font-style: normal; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10.5px; color: var(--ink3); }
+
+/* 常用：4 小砖 */
+.b-quick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 18px; }
+.b-q {
+  display: flex; flex-direction: column; align-items: center; gap: 7px;
+  padding: 11px 4px 9px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink2);
+  font-size: 11px;
+  box-shadow: var(--sh-soft);
+}
+.b-q-ico { width: 30px; height: 30px; display: grid; place-items: center; color: var(--primary); }
+.b-q-ico svg, .b-f-ico svg, .b-m-ico svg {
+  width: 22px; height: 22px; fill: none; stroke: currentColor;
+  stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round;
+}
+
+/* 文件工具：Bento 拼块 */
+.b-files { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 18px; }
+.b-f {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 7px;
+  padding: 12px;
+  min-height: 104px;
+  text-align: left;
+  border-radius: 15px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  box-shadow: var(--sh-soft);
+}
+.b-f.hl {
+  border-color: rgba(96, 150, 255, .4);
+  background: linear-gradient(180deg, rgba(59, 130, 246, .22), rgba(14, 22, 38, .92));
+  box-shadow: 0 8px 22px rgba(30, 90, 200, .25), inset 0 1px 0 rgba(160, 200, 255, .12);
+}
+.b-f-ico { color: var(--primary); margin-top: 2px; }
+.b-f.hl .b-f-ico { color: #8FC6FF; }
+.b-f-name { font-size: 13.5px; font-weight: 600; color: var(--ink); }
+.b-f-desc { font-size: 11px; line-height: 1.35; color: var(--ink3); }
+.b-f.wide {
+  grid-column: 1 / -1;
+  flex-direction: row; align-items: center; gap: 12px;
+  min-height: 64px;
+  padding: 12px 14px;
+}
+.b-f-txt { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; }
+
+/* 更多：4 小砖 */
+.b-more { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding-bottom: 96px; }
+.b-m {
+  display: flex; align-items: center; gap: 10px;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 12.5px;
+  text-align: left;
+  box-shadow: var(--sh-soft);
+}
+.b-m-ico { color: var(--primary); flex: none; }
+
+/* 底部导航沿用基础样式 */

@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 import PDFKit
 
 enum Tool: String, CaseIterable, Identifiable {
-    case home, systemInfo, systemOptimize, calculator, calendar, health, ebook, pdfTools, ocr, imageConvert, colorPicker, qrCode, rename, ofd, images, idphoto, parcel, archive, video, videoCut, markdown, currency, meeting
+    case home, systemInfo, systemOptimize, calculator, calendar, health, ebook, pdfTools, ocr, imageConvert, colorPicker, qrCode, rename, ofd, images, idphoto, parcel, archive, video, videoCut, markdown, currency, meeting, wifi
     var id: String { rawValue }
 }
 

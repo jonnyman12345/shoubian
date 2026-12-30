@@ -59,6 +59,8 @@ struct ContentView: View {
                     QRCodeView(store: app.qrCode)
                 case .rename:
                     RenameView(store: app.rename)
+                case .wifi:
+                    WiFiView()
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)

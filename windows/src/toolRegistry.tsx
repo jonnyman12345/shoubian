@@ -23,6 +23,7 @@ import Ofd from "./tools/Ofd";
 import Meeting from "./tools/Meeting";
 import Ebook from "./tools/Ebook";
 import ScreenColor from "./tools/ScreenColor";
+import Wifi from "./tools/Wifi";
 
 export function renderTool(id: ToolId): ReactNode {
   switch (id) {
@@ -64,6 +65,8 @@ export function renderTool(id: ToolId): ReactNode {
       return <SystemOptimize />;
     case "idPhoto":
       return <IDPhoto />;
+    case "wifi":
+      return <Wifi />;
     case "screenColor":
       return <ScreenColor />;
     case "ofd":

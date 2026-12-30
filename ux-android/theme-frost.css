@@ -1,0 +1,39 @@
+/* 方案 C · 冰蓝（冷白 + 蓝青渐变 + 细网格） */
+:root {
+  --bg: #F1F5FB;
+  --paper: #FFFFFF;
+  --ink: #0B1524;
+  --ink2: #4A5D78;
+  --ink3: #8397B0;
+  --line: #DCE5F1;
+  --line2: #EAF0F8;
+  --primary: #0A66FF;
+  --primary-soft: #E4F0FF;
+  --ok: #0E9F6E;
+  --ok-soft: #E4F7EF;
+}
+body { background: #DDE4EE; color: var(--ink); }
+.phone {
+  background-color: #F1F5FB;
+  background-image:
+    radial-gradient(110% 60% at 50% -15%, rgba(10, 102, 255, .16), transparent 60%),
+    linear-gradient(rgba(10, 60, 140, .05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(10, 60, 140, .05) 1px, transparent 1px);
+  background-size: auto, 18px 18px, 18px 18px;
+}
+.logo { background: linear-gradient(145deg, #0A66FF, #0AA8FF); box-shadow: 0 6px 18px rgba(10, 102, 255, .35), 0 0 0 1px rgba(10, 102, 255, .2); }
+.logo.soft { background: var(--primary-soft); color: var(--primary); box-shadow: none; }
+.pill { background: #fff; border-color: var(--line); color: var(--ink2); box-shadow: 0 1px 2px rgba(10, 40, 90, .06); }
+.search { background: #fff; border-color: var(--line); box-shadow: 0 2px 8px rgba(10, 50, 120, .06); }
+.tc-icon { background: linear-gradient(145deg, #0A66FF, #0AA8FF); color: #fff; box-shadow: 0 4px 10px rgba(10, 102, 255, .25); }
+.tool-card { border-color: #D7E3F4; border-radius: 12px; background: linear-gradient(180deg, #FFFFFF, #F7FBFF); box-shadow: 0 1px 0 rgba(10, 102, 255, .06), 0 10px 22px rgba(10, 50, 120, .08); }
+.tc-arrow, .chev { color: #A9BAD0; }
+.chip { background: #fff; }
+.chip.active { background: linear-gradient(145deg, #0A66FF, #0AA8FF); border-color: transparent; color: #fff; box-shadow: 0 4px 12px rgba(10, 102, 255, .3); }
+.tabbar { background: rgba(255, 255, 255, .92); }
+.btn.primary { background: linear-gradient(145deg, #0A66FF, #0AA8FF); box-shadow: 0 8px 20px rgba(10, 102, 255, .32); }
+.send { background: linear-gradient(145deg, #0A66FF, #0AA8FF); }
+.att, .composer-row input { background: #F6F9FE; border-color: #E1EAF6; }
+.update-card, .list, .file-card, .preview-wrap { box-shadow: 0 2px 0 rgba(10, 102, 255, .04), 0 10px 22px rgba(10, 50, 120, .06); }
+.shot { background: linear-gradient(140deg, #E4F0FF, #DFFAFF); color: #6E86A6; }
+.list { background: #fff; }

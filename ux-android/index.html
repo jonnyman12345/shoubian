@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FAF8F4">
+<title>手边 · Android 版界面改版</title>
+<link rel="stylesheet" href="ui-calm.css?v=4">
+<script>
+(function () {
+  var s = new URLSearchParams(location.search).get("style");
+  if (!s) return;
+  var l = document.createElement("link");
+  l.rel = "stylesheet";
+  l.href = "theme-" + s + ".css?v=3";
+  document.head.appendChild(l);
+})();
+</script>
+</head>
+<body>
+<div class="phone" id="phone">
+
+  <!-- ============ 工具首页 ============ -->
+  <section class="screen active" id="screen-tools">
+    <header class="top">
+      <div class="brand">
+        <span class="logo">手</span>
+        <span class="brand-text">
+          <strong>手边</strong>
+          <em>14 个工具 · 文件只在本机处理</em>
+        </span>
+      </div>
+      <button class="pill" id="btn-about">关于</button>
+    </header>
+
+    <div class="search">
+      <span class="search-ico">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+      </span>
+      <input id="q" type="search" placeholder="搜索工具：PDF、证件照、快递…" autocomplete="off">
+    </div>
+
+    <nav class="chips" id="chips"></nav>
+
+    <div id="groups"></div>
+
+    <p class="foot-note">Android 版 0.6.12 · 文件保存在手机「下载」目录</p>
+  </section>
+
+  <!-- ============ 健康小助手 ============ -->
+  <section class="screen" id="screen-health">
+    <header class="top sub">
+      <div class="brand">
+        <span class="logo soft">医</span>
+        <span class="brand-text">
+          <strong>健康小助手</strong>
+          <em>医学问答 · 接口可配置</em>
+        </span>
+      </div>
+      <button class="pill">接口设置</button>
+    </header>
+
+    <div class="chat" id="chat">
+      <div class="msg ai">
+        <div class="bubble">你好，我是健康小助手。可以上传体检报告、化验单或病历（图片 / PDF / Word），也可以直接描述症状。</div>
+      </div>
+      <div class="suggests">
+        <button class="sug">体检报告里胆固醇偏高要注意什么？</button>
+        <button class="sug">最近总是失眠，有哪些可能原因？</button>
+        <button class="sug">血压 145/95 需要马上吃药吗？</button>
+      </div>
+      <div class="msg me">
+        <div class="bubble">
+          <div class="shot"><span>报告照片</span></div>
+          <p>请帮我分析这些图片中的医学信息</p>
+        </div>
+      </div>
+      <div class="msg ai">
+        <div class="bubble">
+          从血常规看，白细胞 6.8、血红蛋白 132 都在正常范围；血小板 158 略低但幅度不大。尿酸 486 偏高，建议少喝含糖饮料和啤酒，多吃蔬菜、多喝水，2 个月后复查一次。
+          <span class="ai-note">以上仅供参考，不能替代面诊。</span>
+        </div>
+      </div>
+    </div>
+
+    <footer class="composer">
+      <div class="attach-row">
+        <button class="att">＋ 图片</button>
+        <button class="att">＋ 拍照</button>
+        <button class="att">＋ 文件</button>
+      </div>
+      <div class="composer-row">
+        <input id="msg-input" placeholder="描述症状或健康问题">
+        <button class="send" id="send">发送</button>
+      </div>
+    </footer>
+  </section>
+
+  <!-- ============ 我的 ============ -->
+  <section class="screen" id="screen-mine">
+    <header class="top">
+      <div class="brand">
+        <span class="logo">手</span>
+        <span class="brand-text">
+          <strong>我的</strong>
+          <em>设置与软件信息</em>
+        </span>
+      </div>
+    </header>
+
+    <div class="update-card">
+      <div class="uc-left">
+        <span class="uc-title">手边 Android 版</span>
+        <span class="uc-ver">0.6.12 · arm64</span>
+      </div>
+      <span class="tag ok">已是最新</span>
+    </div>
+
+    <div class="list">
+      <button class="row-item">
+        <span class="ri-ico">
+          <svg viewBox="0 0 24 24"><path d="M12 4v10"/><path d="M8 10l4 4 4-4"/><path d="M5 19h14"/></svg>
+        </span>
+        <span class="ri-label">检查更新</span>
+        <span class="ri-val">自动</span>
+        <span class="chev">›</span>
+      </button>
+      <button class="row-item">
+        <span class="ri-ico">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 11v5"/><path d="M12 7.6v.2"/></svg>
+        </span>
+        <span class="ri-label">关于软件</span>
+        <span class="chev">›</span>
+      </button>
+      <button class="row-item">
+        <span class="ri-ico">
+          <svg viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/><path d="M10 12h5M10 16h5"/></svg>
+        </span>
+        <span class="ri-label">健康小助手接口</span>
+        <span class="ri-val">166.88.99.160</span>
+        <span class="chev">›</span>
+      </button>
+      <div class="row-item static">
+        <span class="ri-ico">
+          <svg viewBox="0 0 24 24"><path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4"/><path d="M12 12v8"/></svg>
+        </span>
+        <span class="ri-label">文件保存位置</span>
+        <span class="ri-val">Download</span>
+      </div>
+    </div>
+
+    <p class="foot-note">文件只在本机处理，不上传服务器。</p>
+  </section>
+
+  <!-- ============ 工具页（OFD 转换示例） ============ -->
+  <section class="screen" id="screen-tool">
+    <header class="top sub nav-bar">
+      <button class="back" id="btn-back">
+        <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <strong class="bar-title">OFD 转换</strong>
+      <span class="bar-right"></span>
+    </header>
+
+    <div class="file-card" id="file-card">
+      <span class="fc-ico">
+        <svg viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/><circle cx="12" cy="14" r="2.6"/></svg>
+      </span>
+      <span class="fc-text">
+        <strong>test-ofd-invoice.ofd</strong>
+        <em>89 KB · 电子发票</em>
+      </span>
+      <button class="link">更换</button>
+    </div>
+
+    <div class="preview-wrap">
+      <div class="pv-head">
+        <span>文档预览</span>
+        <span class="muted">共 1 页</span>
+      </div>
+      <div class="paper">
+        <div class="p-title">增值税电子普通发票</div>
+        <div class="p-row"><span></span><span></span></div>
+        <div class="p-row"><span class="w70"></span><span></span></div>
+        <div class="p-grid">
+          <i></i><i></i><i></i><i></i><i></i><i></i>
+        </div>
+        <div class="p-stamp">章</div>
+        <span class="p-no">1 / 1</span>
+      </div>
+    </div>
+
+    <p class="tool-hint">本机转换，无需联网 · 字体与版式自动匹配</p>
+
+    <div class="actions">
+      <button class="btn primary big" id="btn-convert">转换并保存 PDF</button>
+      <button class="btn ghost">重新选择文件</button>
+    </div>
+
+    <div class="toast" id="toast">已保存到 Download/test-ofd-invoice.pdf</div>
+  </section>
+
+  <!-- 底部导航 -->
+  <nav class="tabbar" id="tabbar">
+    <button class="tab active" data-tab="tools">
+      <svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg>
+      <span>工具</span>
+    </button>
+    <button class="tab" data-tab="health">
+      <svg viewBox="0 0 24 24"><path d="M20 11.5a7.5 7.5 0 0 1-10.9 6.6L4 19.5l1.5-4.5A7.5 7.5 0 1 1 20 11.5z"/><path d="M9 11h6M12 8v6"/></svg>
+      <span>健康</span>
+    </button>
+    <button class="tab" data-tab="mine">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.6"/><path d="M5 20c1-3.6 3.8-5.4 7-5.4S18 16.4 19 20"/></svg>
+      <span>我的</span>
+    </button>
+  </nav>
+
+  <!-- 关于弹层 -->
+  <div class="sheet-bg" id="sheet-bg">
+    <div class="sheet">
+      <div class="sheet-handle"></div>
+      <span class="logo big-logo">手</span>
+      <h3>手边</h3>
+      <p class="sheet-ver">Android 版 0.6.12（arm64）</p>
+      <p class="sheet-desc">常用小工具合集：OCR、PDF、OFD 转换、证件照、快递查询、健康小助手等 14 个工具，文件只在本机处理。</p>
+      <button class="btn primary big" id="sheet-close">知道了</button>
+    </div>
+  </div>
+</div>
+
+<script src="app.js?v=2"></script>
+</body>
+</html>

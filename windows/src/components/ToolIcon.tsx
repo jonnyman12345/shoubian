@@ -1,6 +1,7 @@
 type Props = { id: string; className?: string };
 
 const PATHS: Record<string, string> = {
+  wifi: '<path d="M3.5 9a13 13 0 0 1 17 0"/><path d="M6.5 12.3a9 9 0 0 1 11 0"/><path d="M9.5 15.6a5 5 0 0 1 5 0"/><circle cx="12" cy="19" r="1"/>',
   calculator: '<rect x="5" y="3" width="14" height="18" rx="3"/><path d="M8 8h8"/><path d="M8 13h2M14 13h2M8 17h2M14 17h2"/>',
   calendar: '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M8 3v4M16 3v4"/>',
   currency: '<circle cx="12" cy="12" r="8"/><path d="M9 9.5c0-1.3 1.3-2 3-2s3 .8 3 2-1.3 2-3 2-3 .8-3 2 1.3 2 3 2 3-.8 3-2"/><path d="M12 6v12"/>',

@@ -12,7 +12,7 @@ type Tab = "tools" | "health" | "mine";
 
 const QUICK_IDS: ToolId[] = ["calculator", "calendar", "parcel", "qr"];
 const FILE_IDS: ToolId[] = ["ofd", "mergePdf", "pdfTools", "imagesToPdf"];
-const MORE_IDS: ToolId[] = ["meeting", "idPhoto", "markdown", "currency"];
+const MORE_IDS: ToolId[] = ["meeting", "idPhoto", "markdown", "currency", "wifi"];
 
 function interfaceHost() {
   try {
@@ -32,7 +32,7 @@ export default function MobileApp() {
   const [tool, setTool] = useState<ToolId | "home">("home");
   const [q, setQ] = useState("");
   const [about, setAbout] = useState(false);
-  const [version, setVersion] = useState("0.6.32");
+  const [version, setVersion] = useState("0.6.33");
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {

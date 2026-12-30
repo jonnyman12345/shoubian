@@ -28,6 +28,7 @@ struct SidebarView: View {
                         navItem(.images, title: "图片转 PDF", icon: "photo.on.rectangle")
                         navItem(.idphoto, title: "证件照", icon: "person.crop.rectangle")
                         navItem(.parcel, title: "快递查询", icon: "shippingbox")
+                        navItem(.wifi, title: "Wi-Fi 排查", icon: "wifi")
                         navItem(.archive, title: "压缩解压", icon: "archivebox")
                         navItem(.video, title: "视频下载", icon: "arrow.down.circle")
                         navItem(.videoCut, title: "视频快剪", icon: "scissors")

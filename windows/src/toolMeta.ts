@@ -24,7 +24,8 @@ export type ToolId =
   | "ofd"
   | "meeting"
   | "ebook"
-  | "screenColor";
+  | "screenColor"
+  | "wifi";
 
 export type ToolMeta = { id: ToolId; name: string; desc: string; icon: string; color: string; group: string };
 
@@ -52,12 +53,13 @@ export const TOOLS_ALL: ToolMeta[] = [
   { id: "ofd", name: "OFD 转换", desc: "OFD 转 PDF", icon: "O", color: "#0E7490", group: "文件" },
   { id: "meeting", name: "会议纪要", desc: "录音/音频转写 · Markdown", icon: "会", color: "#BE185D", group: "文档" },
   { id: "ebook", name: "电子书", desc: "Z-Library 搜索下载", icon: "书", color: "#4338CA", group: "网络" },
+  { id: "wifi", name: "Wi-Fi 排查", desc: "延迟尖峰 · 信道干扰 · DNS/VPN", icon: "信", color: "#0EA5E9", group: "网络" },
 ];
 
 const MOBILE_IDS = new Set<ToolId>([
   "calculator", "calendar", "currency", "qr",
   "mergePdf", "pdfTools", "imagesToPdf",
-  "markdown", "ocr", "health", "parcel", "meeting", "idPhoto", "ofd",
+  "markdown", "ocr", "health", "parcel", "meeting", "idPhoto", "ofd", "wifi",
 ]);
 
 export const TOOLS = isAndroid ? TOOLS_ALL.filter((t) => MOBILE_IDS.has(t.id)) : TOOLS_ALL;
@@ -66,7 +68,7 @@ export const TOOLS = isAndroid ? TOOLS_ALL.filter((t) => MOBILE_IDS.has(t.id)) :
 export const MOBILE_GROUPS: { title: string; ids: ToolId[] }[] = [
   { title: "日常", ids: ["calculator", "calendar", "currency", "qr"] },
   { title: "文件", ids: ["mergePdf", "pdfTools", "imagesToPdf", "ofd", "ocr"] },
-  { title: "生活", ids: ["health", "parcel", "meeting", "idPhoto", "markdown"] },
+  { title: "生活", ids: ["health", "parcel", "meeting", "idPhoto", "markdown", "wifi"] },
 ];
 
 export function mobileGroupTools() {
