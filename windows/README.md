@@ -14,12 +14,12 @@ MSI：
 
 界面预览见 `docs/screenshots/`。
 
-## 下载（Android arm64）
+## 下载（Android arm64，0.6.9）
 
-- 镜像 1：https://gh-proxy.org/https://github.com/jonnyman12345/shoubian-win/releases/download/v0.6.0/Shoubian-0.6.0-android-arm64.apk
-- 镜像 2：https://ghproxy.net/https://github.com/jonnyman12345/shoubian-win/releases/download/v0.6.0/Shoubian-0.6.0-android-arm64.apk
+- 镜像 1：https://gh-proxy.org/https://github.com/jonnyman12345/shoubian/releases/download/v0.31.1/Shoubian-0.6.9-android-arm64.apk
+- 镜像 2：https://ghproxy.net/https://github.com/jonnyman12345/shoubian/releases/download/v0.31.1/Shoubian-0.6.9-android-arm64.apk
 
-Android 版包含 13 个移动端工具（不含视频、OFD、系统、电子书）；文件导出到应用下载目录的 `Shoubian` 文件夹。release 签名，自用测试；首次安装需允许未知来源。
+Android 版包含 14 个移动端工具（含 OFD 转 PDF，本机 JS 转换、无需联网；不含视频、系统、电子书）；文件导出到手机「下载」目录（Download）。release 签名，自用测试；首次安装需允许未知来源。
 
 当前为 0.6.0 完整快剪工具：
 
