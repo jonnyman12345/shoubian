@@ -32,7 +32,7 @@ export default function MobileApp() {
   const [tool, setTool] = useState<ToolId | "home">("home");
   const [q, setQ] = useState("");
   const [about, setAbout] = useState(false);
-  const [version, setVersion] = useState("0.6.26");
+  const [version, setVersion] = useState("0.6.27");
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -97,9 +97,9 @@ export default function MobileApp() {
               <>
                 <header className="m-head">
                   <div className="m-brand">
-                    <span className="m-logo">手</span>
+                    <span className="m-logo">{lang === "en" ? "S" : "手"}</span>
                     <span className="m-brand-t">
-                      <strong>手边</strong>
+                      <strong>{lang === "en" ? "Shoubian" : "手边"}</strong>
                       <em>{tr("常用工具 · 文件只在本机处理")}</em>
                     </span>
                   </div>
@@ -207,7 +207,7 @@ export default function MobileApp() {
               <>
                 <header className="m-head">
                   <div className="m-brand">
-                    <span className="m-logo">手</span>
+                    <span className="m-logo">{lang === "en" ? "S" : "手"}</span>
                     <span className="m-brand-t">
                       <strong>{tr("我的")}</strong>
                       <em>{tr("设置与软件信息")}</em>
