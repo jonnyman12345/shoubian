@@ -34,6 +34,53 @@ function lunarInfo(y: number, m: number, d: number) {
   }
 }
 
+type Almanac = {
+  yi: string[];
+  ji: string[];
+  chong: string;
+  zhiXing: string;
+  tianShen: string;
+  tianShenType: string;
+  tianShenLuck: string;
+  jiShen: string[];
+  xiongSha: string[];
+  pengZuGan: string;
+  pengZuZhi: string;
+  xiu: string;
+  xiuLuck: string;
+  cai: string;
+  xi: string;
+  fu: string;
+  times: { zhi: string; luck: string }[];
+};
+
+function almanac(y: number, m: number, d: number): Almanac | null {
+  try {
+    const lunar = Solar.fromYmd(y, m, d).getLunar();
+    return {
+      yi: lunar.getDayYi(),
+      ji: lunar.getDayJi(),
+      chong: `${lunar.getDayChongDesc()} · 煞${lunar.getDaySha()}`,
+      zhiXing: String(lunar.getZhiXing()),
+      tianShen: String(lunar.getDayTianShen()),
+      tianShenType: String(lunar.getDayTianShenType()),
+      tianShenLuck: String(lunar.getDayTianShenLuck()),
+      jiShen: lunar.getDayJiShen(),
+      xiongSha: lunar.getDayXiongSha(),
+      pengZuGan: String(lunar.getPengZuGan()),
+      pengZuZhi: String(lunar.getPengZuZhi()),
+      xiu: String(lunar.getXiu()),
+      xiuLuck: String(lunar.getXiuLuck()),
+      cai: String(lunar.getDayPositionCaiDesc()),
+      xi: String(lunar.getDayPositionXiDesc()),
+      fu: String(lunar.getDayPositionFuDesc()),
+      times: lunar.getTimes().slice(0, 12).map((t: any) => ({ zhi: String(t.getZhi()), luck: String(t.getTianShenLuck()) })),
+    };
+  } catch {
+    return null;
+  }
+}
+
 export default function Calendar() {
   const today = useMemo(() => new Date(), []);
   const [cursor, setCursor] = useState(() => new Date(today.getFullYear(), today.getMonth(), 1));
@@ -57,6 +104,7 @@ export default function Calendar() {
     d.getFullYear() === selected.getFullYear() && d.getMonth() === selected.getMonth() && d.getDate() === selected.getDate();
 
   const info = lunarInfo(selected.getFullYear(), selected.getMonth() + 1, selected.getDate());
+  const alm = almanac(selected.getFullYear(), selected.getMonth() + 1, selected.getDate());
   const solarText = `${selected.getFullYear()}年${selected.getMonth() + 1}月${selected.getDate()}日`;
   const weekday = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"][selected.getDay()];
 
@@ -65,7 +113,7 @@ export default function Calendar() {
       <div className="tool-head">
         <div>
           <h2>日历</h2>
-          <p>公历、农历与节气</p>
+          <p>公历、农历、节气与黄历</p>
         </div>
         <div className="row gap">
           <button className="btn ghost" onClick={() => setCursor(new Date(today.getFullYear(), today.getMonth(), 1))}>
@@ -144,9 +192,86 @@ export default function Calendar() {
               天
             </b>
           </div>
-          <p className="muted small" style={{ marginTop: 14 }}>
+          <p className="muted small" style={{ marginTop: 10 }}>
             农历数据来自 lunar-javascript，节气当日会替换农历日显示。
           </p>
+          {alm && (
+            <>
+              <div className="divider" />
+              <div className="alm-head">
+                <span className="alm-title">黄历</span>
+                <span className={"alm-badge " + (alm.tianShenLuck === "吉" ? "good" : "bad")}>
+                  {alm.tianShen} · {alm.tianShenType} · {alm.tianShenLuck}
+                </span>
+              </div>
+              <div className="alm-row">
+                <span className="alm-tag good">宜</span>
+                <div className="alm-chips">
+                  {alm.yi.map((x) => (
+                    <span key={x} className="alm-chip good">
+                      {x}
+                    </span>
+                  ))}
+                </div>
+              </div>
+              <div className="alm-row">
+                <span className="alm-tag bad">忌</span>
+                <div className="alm-chips">
+                  {alm.ji.map((x) => (
+                    <span key={x} className="alm-chip bad">
+                      {x}
+                    </span>
+                  ))}
+                </div>
+              </div>
+              <div className="kv">
+                <span>冲煞</span>
+                <b>{alm.chong}</b>
+              </div>
+              <div className="kv">
+                <span>建除</span>
+                <b>{alm.zhiXing}日</b>
+              </div>
+              <div className="kv">
+                <span>星宿</span>
+                <b>
+                  {alm.xiu}宿 · {alm.xiuLuck}
+                </b>
+              </div>
+              <div className="kv">
+                <span>财神 / 喜神 / 福神</span>
+                <b>
+                  {alm.cai} / {alm.xi} / {alm.fu}
+                </b>
+              </div>
+              <div className="kv">
+                <span>吉神宜趋</span>
+                <b className="alm-small">{alm.jiShen.join(" ")}</b>
+              </div>
+              <div className="kv">
+                <span>凶煞宜忌</span>
+                <b className="alm-small">{alm.xiongSha.join(" ")}</b>
+              </div>
+              <div className="kv">
+                <span>彭祖百忌</span>
+                <b className="alm-small">
+                  {alm.pengZuGan}　{alm.pengZuZhi}
+                </b>
+              </div>
+              <div className="alm-sub">时辰吉凶</div>
+              <div className="alm-times">
+                {alm.times.map((t) => (
+                  <div key={t.zhi} className={"alm-time " + (t.luck === "吉" ? "good" : "bad")}>
+                    <b>{t.zhi}</b>
+                    <span>{t.luck}</span>
+                  </div>
+                ))}
+              </div>
+              <p className="muted small" style={{ marginTop: 10 }}>
+                黄历宜忌仅供参考，重要事项请以专业择日为准。
+              </p>
+            </>
+          )}
         </div>
       </div>
     </div>

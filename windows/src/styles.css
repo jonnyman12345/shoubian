@@ -454,3 +454,26 @@ h1, h2, h3 { margin: 0; }
   background: rgba(0, 0, 0, .72); color: #ffd7d7; font-size: 13px;
   padding: 12px 14px; border-radius: 10px; text-align: center;
 }
+
+
+/* 黄历（Calendar） */
+.alm-head { display: flex; align-items: center; gap: 8px; margin: 2px 0 10px; flex-wrap: wrap; }
+.alm-title { font-size: 15px; font-weight: 700; }
+.alm-badge { font-size: 12px; padding: 2px 8px; border-radius: 999px; font-weight: 600; }
+.alm-badge.good { background: #e8f7ee; color: #157347; }
+.alm-badge.bad { background: #fdecec; color: #b42318; }
+.alm-row { display: flex; gap: 8px; align-items: flex-start; margin: 8px 0; }
+.alm-tag { flex: 0 0 24px; width: 24px; height: 24px; border-radius: 8px; font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+.alm-tag.good { background: #e8f7ee; color: #157347; }
+.alm-tag.bad { background: #fdecec; color: #b42318; }
+.alm-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.alm-chip { font-size: 12px; padding: 2px 8px; border-radius: 999px; border: 1px solid transparent; }
+.alm-chip.good { background: #f2fbf6; border-color: #c7ecd8; color: #157347; }
+.alm-chip.bad { background: #fff5f5; border-color: #f7d4d4; color: #b42318; }
+.alm-small { font-size: 12px; font-weight: 500; text-align: right; line-height: 1.5; }
+.alm-sub { margin: 12px 0 6px; font-size: 13px; color: #64748b; }
+.alm-times { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.alm-time { display: flex; flex-direction: column; align-items: center; padding: 6px 0; border-radius: 8px; font-size: 12px; }
+.alm-time b { font-size: 13px; }
+.alm-time.good { background: #f2fbf6; color: #157347; }
+.alm-time.bad { background: #f6f7f9; color: #94a3b8; }
