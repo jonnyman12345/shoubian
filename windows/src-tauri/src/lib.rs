@@ -279,6 +279,57 @@ struct HealthStreamPayload {
     delta: String,
 }
 
+fn describe_reqwest_error(e: &reqwest::Error) -> String {
+    use std::error::Error;
+    let mut out = e.to_string();
+    let mut src: Option<&(dyn Error + 'static)> = e.source();
+    while let Some(s) = src {
+        let msg = s.to_string();
+        if !out.contains(&msg) {
+            out.push_str(" → ");
+            out.push_str(&msg);
+        }
+        src = s.source();
+    }
+    if e.is_timeout() {
+        out.push_str("（超时）");
+    } else if e.is_connect() {
+        out.push_str("（连接失败）");
+    }
+    out
+}
+
+#[tauri::command]
+async fn http_probe(base_url: String, api_key: String) -> Result<String, String> {
+    let base = base_url.trim().trim_end_matches('/');
+    if base.is_empty() {
+        return Err("请先填写接口地址".to_string());
+    }
+    let url = format!("{base}/models");
+    let client = reqwest::Client::builder()
+        .connect_timeout(Duration::from_secs(20))
+        .timeout(Duration::from_secs(35))
+        .build()
+        .map_err(|e| describe_reqwest_error(&e))?;
+    let mut req = client.get(&url);
+    if !api_key.trim().is_empty() {
+        req = req.bearer_auth(api_key.trim());
+    }
+    match req.send().await {
+        Ok(resp) => {
+            let status = resp.status();
+            let text = resp.text().await.unwrap_or_default();
+            let snippet: String = text.chars().take(300).collect();
+            if status.is_success() {
+                Ok(format!("连接成功（HTTP {}）：{}", status.as_u16(), snippet))
+            } else {
+                Err(format!("接口返回 HTTP {}：{}", status.as_u16(), snippet))
+            }
+        }
+        Err(e) => Err(describe_reqwest_error(&e)),
+    }
+}
+
 #[tauri::command]
 async fn chat_completion_stream(
     app: tauri::AppHandle,
@@ -295,10 +346,10 @@ async fn chat_completion_stream(
     let model = if model.trim().is_empty() { "Yixue01".to_string() } else { model.trim().to_string() };
     let url = format!("{base}/chat/completions");
     let client = reqwest::Client::builder()
-        .connect_timeout(Duration::from_secs(20))
+        .connect_timeout(Duration::from_secs(40))
         .read_timeout(Duration::from_secs(300))
         .build()
-        .map_err(|e| format!("初始化请求失败：{e}"))?;
+        .map_err(|e| format!("初始化请求失败：{}", describe_reqwest_error(&e)))?;
     let mut req = client.post(&url).json(&serde_json::json!({
         "model": model,
         "messages": messages,
@@ -309,7 +360,7 @@ async fn chat_completion_stream(
     if !api_key.trim().is_empty() {
         req = req.bearer_auth(api_key.trim());
     }
-    let resp = req.send().await.map_err(|e| format!("请求失败：{e}"))?;
+    let resp = req.send().await.map_err(|e| format!("请求失败：{}", describe_reqwest_error(&e)))?;
     let status = resp.status();
     if !status.is_success() {
         let text = resp.text().await.unwrap_or_default();
@@ -319,7 +370,7 @@ async fn chat_completion_stream(
     let mut buf = String::new();
     let mut sent_any = false;
     while let Some(chunk) = stream.next().await {
-        let bytes = chunk.map_err(|e| format!("读取流失败：{e}"))?;
+        let bytes = chunk.map_err(|e| format!("读取流失败：{}", describe_reqwest_error(&e)))?;
         buf.push_str(&String::from_utf8_lossy(&bytes));
         while let Some(pos) = buf.find('\n') {
             let line = buf[..pos].trim().to_string();
@@ -1786,6 +1837,7 @@ pub fn run() {
             unzip_to,
             chat_completion,
             chat_completion_stream,
+            http_probe,
             parcel_query,
             video_download,
             system_info,

@@ -14,10 +14,10 @@ MSI：
 
 界面预览见 `docs/screenshots/`。
 
-## 下载（Android arm64，0.6.11）
+## 下载（Android arm64，0.6.12）
 
-- 镜像 1：https://gh-proxy.org/https://github.com/jonnyman12345/shoubian/releases/download/v0.31.1/Shoubian-0.6.11-android-arm64.apk
-- 镜像 2：https://ghproxy.net/https://github.com/jonnyman12345/shoubian/releases/download/v0.31.1/Shoubian-0.6.11-android-arm64.apk
+- 镜像 1：https://gh-proxy.org/https://github.com/jonnyman12345/shoubian/releases/download/v0.31.1/Shoubian-0.6.12-android-arm64.apk
+- 镜像 2：https://ghproxy.net/https://github.com/jonnyman12345/shoubian/releases/download/v0.31.1/Shoubian-0.6.12-android-arm64.apk
 
 Android 版包含 14 个移动端工具（含 OFD 转 PDF，选中文件后先显示文档预览，本机 JS 转换、无需联网；健康小助手支持图片 + PDF/Word/TXT 文件；不含视频、系统、电子书）；文件导出到手机「下载」目录（Download）。release 签名，自用测试；首次安装需允许未知来源。
 

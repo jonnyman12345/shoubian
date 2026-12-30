@@ -32,6 +32,8 @@ export default function Health() {
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [probeMsg, setProbeMsg] = useState("");
+  const [probing, setProbing] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -85,6 +87,19 @@ export default function Health() {
       }
     }
     if (next.length) setAttachments((prev) => [...prev, ...next]);
+  };
+
+  const probe = async () => {
+    setProbing(true);
+    setProbeMsg("");
+    try {
+      const msg = await invoke<string>("http_probe", { baseUrl, apiKey });
+      setProbeMsg(msg);
+    } catch (e: any) {
+      setProbeMsg(String(e?.message ?? e));
+    } finally {
+      setProbing(false);
+    }
   };
 
   const send = async (text?: string) => {
@@ -243,8 +258,14 @@ export default function Health() {
           </div>
           <div className="row gap" style={{ marginTop: 12 }}>
             <button className="btn primary" onClick={saveConfig}>保存设置</button>
+            <button className="btn" onClick={probe} disabled={probing}>{probing ? "测试中…" : "测试连接"}</button>
             <span className="muted small">接口兼容 OpenAI 的 /chat/completions；图片需要模型支持视觉（多模态）</span>
           </div>
+          {probeMsg && (
+            <div className={probeMsg.startsWith("连接成功") ? "ok-box" : "error-box"} style={{ marginTop: 10 }}>
+              {probeMsg}
+            </div>
+          )}
         </div>
       )}
 

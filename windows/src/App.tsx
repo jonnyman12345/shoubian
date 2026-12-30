@@ -115,7 +115,7 @@ export default function App() {
           ))}
         </nav>
         <div className="side-footer">
-          <div>{isAndroid ? "手边 Android 版 0.6.11" : "手边 Windows 版 0.6.11"}</div>
+          <div>{isAndroid ? "手边 Android 版 0.6.12" : "手边 Windows 版 0.6.12"}</div>
           <button className="about-link" onClick={() => setShowAbout(true)}>关于软件</button>
           <div className="side-muted">文件只在本机处理</div>
         </div>
