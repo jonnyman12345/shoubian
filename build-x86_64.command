@@ -4,7 +4,7 @@ set -eu
 cd "${0:A:h}"
 
 APP_NAME="手边"
-VERSION="0.31.1"
+VERSION="0.31.2"
 ARCH="x86_64"
 JDK_X64="${JDK_X64:-$HOME/.hermes/cache/scratch/jdkx64/jdk-21.0.13.1+2/Contents/Home}"
 
@@ -16,7 +16,7 @@ if [ -z "${JAVA_HOME:-}" ] && [ -x /opt/homebrew/opt/openjdk@21/libexec/openjdk.
 fi
 export JAVA_HOME
 
-if [ ! -x "$JDK_X64/bin/jlink" ]; then
+if [ ! -x "$JDK_X64/bin/jlink" ] && [ ! -x build/ofd-jre-x64/bin/java ]; then
   echo "错误：未找到 x86_64 JDK 21（$JDK_X64）。请设置 JDK_X64。"
   exit 1
 fi
@@ -31,11 +31,15 @@ echo "==> 2/5 OFD converter jars"
 (cd ofdconverter && ./gradlew --no-daemon --console=plain -q copyDist)
 
 echo "==> 3/5 jlink Intel runtime"
-rm -rf build/ofd-jre-x64
-arch -x86_64 "$JDK_X64/bin/jlink" \
-  --add-modules java.base,java.desktop,java.xml,java.logging,java.naming,java.sql,java.management,java.security.sasl,jdk.crypto.ec,jdk.unsupported,jdk.zipfs,jdk.charsets,jdk.localedata \
-  --strip-debug --no-header-files --no-man-pages --compress=2 \
-  --output build/ofd-jre-x64
+if [ -x build/ofd-jre-x64/bin/java ]; then
+  echo "    复用已有 build/ofd-jre-x64"
+else
+  rm -rf build/ofd-jre-x64
+  arch -x86_64 "$JDK_X64/bin/jlink" \
+    --add-modules java.base,java.desktop,java.xml,java.logging,java.naming,java.sql,java.management,java.security.sasl,jdk.crypto.ec,jdk.unsupported,jdk.zipfs,jdk.charsets,jdk.localedata \
+    --strip-debug --no-header-files --no-man-pages --compress=2 \
+    --output build/ofd-jre-x64
+fi
 
 echo "==> 4/5 assemble app bundle"
 APP="build/x64/${APP_NAME}.app"
