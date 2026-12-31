@@ -136,6 +136,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let code = MainActor.assumeIsolated { SelfTest.parcelQueryCLI(number: args[i + 1]) }
             exit(code)
         }
+        if args.contains("--update-test") {
+            let sem = DispatchSemaphore(value: 0)
+            var out = "ERR"
+            Task.detached {
+                do {
+                    let info = try await UpdateEngine.fetchLatest(feed: UpdateEngine.feedURL)
+                    out = "local=\(UpdateEngine.currentVersion) remote=\(info.version) asset=\(info.assetName) newer=\(UpdateEngine.isNewer(info.version, than: UpdateEngine.currentVersion))"
+                } catch {
+                    out = "ERR \(error)"
+                }
+                sem.signal()
+            }
+            sem.wait()
+            print(out)
+            exit(0)
+        }
         if args.contains("--wifi-test") {
             let r = MainActor.assumeIsolated { WiFiEngine.diagnose() }
             let enc = JSONEncoder()

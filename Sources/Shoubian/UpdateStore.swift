@@ -90,6 +90,18 @@ enum UpdateEngine {
         compareVersions(remote, local) > 0
     }
 
+    /// 从资源文件名里取版本号（如 Shoubian-0.31.2-arm64.dmg → 0.31.2）；
+    /// 取不到时回退到 release tag。这样三端共用同一个 Release tag 时，
+    /// macOS 版仍能按 DMG 文件名判断是否有新版本。
+    static func versionFromAssetName(_ name: String, fallback: String) -> String {
+        for part in name.replacingOccurrences(of: "_", with: "-").split(separator: "-") {
+            let s = String(part)
+            guard let first = s.first, first.isNumber, s.contains(".") else { continue }
+            if s.allSatisfy({ $0.isNumber || $0 == "." }) { return s }
+        }
+        return fallback
+    }
+
     static func fetchLatest(feed: URL) async throws -> UpdateInfo {
         // 默认发布源（api.github.com）只通过镜像查询版本，不直接访问 GitHub。
         if feed.host?.lowercased() == "api.github.com" {
@@ -145,7 +157,8 @@ enum UpdateEngine {
         // 只保存标准 GitHub Release 地址，真正下载时统一由 mirrorURLs 包装成镜像地址。
         let assetURL = URL(string: "https://github.com/jonnyman12345/shoubian/releases/download/\(tag)/\(assetName)")!
         let notes = LF("更新说明：%@", "https://github.com/jonnyman12345/shoubian/releases/tag/\(tag)")
-        return UpdateInfo(version: version,
+        let assetVersion = versionFromAssetName(assetName, fallback: version)
+        return UpdateInfo(version: assetVersion,
                           tag: tag,
                           notes: notes,
                           assetName: assetName,
@@ -189,7 +202,8 @@ enum UpdateEngine {
               let url = URL(string: urlStr) else {
             throw UpdateError.noAsset
         }
-        return UpdateInfo(version: version,
+        let assetVersion = versionFromAssetName(name, fallback: version)
+        return UpdateInfo(version: assetVersion,
                           tag: tag,
                           notes: notes,
                           assetName: name,

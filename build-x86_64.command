@@ -4,7 +4,7 @@ set -eu
 cd "${0:A:h}"
 
 APP_NAME="手边"
-VERSION="0.31.2"
+VERSION="0.31.3"
 ARCH="x86_64"
 JDK_X64="${JDK_X64:-$HOME/.hermes/cache/scratch/jdkx64/jdk-21.0.13.1+2/Contents/Home}"
 
